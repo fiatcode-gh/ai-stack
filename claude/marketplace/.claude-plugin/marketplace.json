@@ -16,6 +16,16 @@
       },
       "category": "knowledge-base",
       "source": "./plugins/logseq"
+    },
+    {
+      "name": "frontend-design",
+      "description": "Distinctive, production-grade frontend UI design — bold aesthetic direction, refined typography, motion, and composition that avoid generic AI-slop output.",
+      "author": {
+        "name": "fiatcode",
+        "email": "103254895+fiatcode-gh@users.noreply.github.com"
+      },
+      "category": "design",
+      "source": "./plugins/frontend-design"
     }
   ]
 }
