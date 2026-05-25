@@ -26,6 +26,16 @@
       },
       "category": "design",
       "source": "./plugins/frontend-design"
+    },
+    {
+      "name": "blog-post",
+      "description": "Draft Astro-format blog posts for fiatcode.dev — calibrates to the user's engineer-direct voice, story-led opening, em-dash rhythm, and punchy closer.",
+      "author": {
+        "name": "fiatcode",
+        "email": "103254895+fiatcode-gh@users.noreply.github.com"
+      },
+      "category": "writing",
+      "source": "./plugins/blog-post"
     }
   ]
 }

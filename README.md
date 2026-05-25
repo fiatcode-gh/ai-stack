@@ -10,11 +10,14 @@ ai-stack/
 │   ├── journal-update/
 │   ├── find-todo/
 │   ├── retrofit/
-│   └── frontend-design/
+│   ├── frontend-design/
+│   └── blog-post/
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/logseq/
     │   └── skills/          symlinks back into ../../../../../skills/
-    └── plugins/frontend-design/
+    ├── plugins/frontend-design/
+    │   └── skills/          symlinks back into ../../../../../skills/
+    └── plugins/blog-post/
         └── skills/          symlinks back into ../../../../../skills/
 ```
 
@@ -53,6 +56,18 @@ Install:
 /plugin install frontend-design@fiatcode
 ```
 
+### Claude Code — `blog-post` plugin
+
+Single-skill plugin for drafting Astro posts on `fiatcode.dev` — calibrates to the user's voice, opening patterns, em-dash rhythm, and closing-line style. Works both at the end of a build/research session and as an intentional start.
+
+- `blog-post:blog-post`
+
+Install:
+
+```sh
+/plugin install blog-post@fiatcode
+```
+
 ### OpenCode
 
 Skills registered at the user-config layer. Logseq family uses a `logseq-` directory prefix (OpenCode lacks Claude Code's `plugin:skill` namespacing); standalone skills like `frontend-design` keep their bare name:
@@ -61,6 +76,7 @@ Skills registered at the user-config layer. Logseq family uses a `logseq-` direc
 - `logseq-find-todo`
 - `logseq-retrofit`
 - `frontend-design`
+- `blog-post`
 
 Symlinks live outside this repo, at `~/.config/opencode/skills/`:
 
@@ -69,6 +85,7 @@ ln -s ~/Development/Projects/fiatcode/ai-stack/skills/journal-update   ~/.config
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/find-todo        ~/.config/opencode/skills/logseq-find-todo
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/retrofit         ~/.config/opencode/skills/logseq-retrofit
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/frontend-design  ~/.config/opencode/skills/frontend-design
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/blog-post        ~/.config/opencode/skills/blog-post
 ```
 
 OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `logseq:journal-update` resolution. Verified working on OpenCode 1.15.5.

@@ -1,0 +1,8 @@
+{
+  "name": "blog-post",
+  "description": "Draft Astro-format blog posts for the user's site at fiatcode.dev — calibrates to the user's engineer-direct voice, story-led opening, em-dash rhythm, and punchy closer. Works at the end of a build/research session or as an intentional start.",
+  "author": {
+    "name": "fiatcode",
+    "email": "103254895+fiatcode-gh@users.noreply.github.com"
+  }
+}
