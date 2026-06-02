@@ -5,8 +5,6 @@ description: Refactor and clean up the user's Logseq graph at ~/Documents/fiat-c
 
 # Logseq — Retrofit
 
-> **If you're reading this file because you Read it directly, stop.** This skill is meant to be invoked through your agent harness's skill mechanism (e.g. Claude Code's `Skill` tool, OpenCode's `skill` tool) so the harness loads it correctly. Invoke the `retrofit` skill via your harness, then continue from the loaded content.
-
 > **Sibling skills** in the same Logseq skill set: `journal-update` is for *new* work logged into today's journal. `find-todo` is for *querying* open TODOs. This skill is for *modifying old content* — promotion, linking, cleanup, distillation. Modify-old-content is the dangerous mode; the other two are append-only.
 
 The user's Logseq graph at `~/Documents/fiat-codex` accretes structure over time. Topics that started as casual mentions earn pagehood once they recur. New pages need their plain-text mentions linked back. Voice and format drift across months of journals. Patterns hide in scattered entries until someone consolidates them. This skill is the careful, dry-run-first tool that handles those refactors.
@@ -22,7 +20,7 @@ Your job, when this skill triggers, is to:
 
 `journal-update` only *appends* to today's journal. `find-todo` only *reads*. This skill *rewrites old content* — months-old journal entries, established pages. Wrong rewrites are toxic in two ways: they fabricate history, and they erode the user's voice. The discipline is **propose first, apply second, never silently modify, always show diffs**. If you're tempted to "just make the obvious fix", stop and propose.
 
-The graph is in git. The user has `logseq-sync` for committing. You don't run git operations — even reverts. If a retrofit goes wrong, the user reverts via their own tooling.
+The graph is in git — you don't run git operations, even reverts. If a retrofit goes wrong, the user reverts via their own tooling. See `references/conventions.md`.
 
 ## Operations
 
@@ -57,7 +55,7 @@ For unprompted promotion-candidate discovery (user said *"any pages I should be 
 **Propose:**
 
 1. Show the count and a few example mentions (1-2 lines each, with their source).
-2. Recommend an archetype (Project/Service, How-to, Concept, Pattern, Glossary stub) per `references/page-archetypes.md` — see [[journal-update]]'s reference. The archetype determines lead-line shape and tag prefix.
+2. Recommend an archetype (Project/Service, How-to, Concept, Pattern, Glossary stub) per `references/page-archetypes.md`. The archetype determines lead-line shape and tag prefix.
 3. Draft the new page (or at minimum the lead line) and show it. Pages should be earned by *substance*, not first-mention — if you can only fill the lead line and a one-liner, it might be a [[Glossary stub]] rather than a real page.
 4. After the user confirms the page, chain into **Retrofit Refs** to swap plain-text mentions to wiki-links. Don't do this silently — confirm.
 
@@ -116,7 +114,7 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 *Over-writing:*
 
 - **Multi-sentence prose bullets.** A bullet with two full sentences or a "moreover/furthermore/additionally" — too long for the journal voice.
-- **AI-stock phrases.** `comprehensive`, `robust`, `seamlessly`, `leveraged`, `streamlined`, `cutting-edge`. The user's prose is plain; these are imports from the wrong register.
+- **AI-stock phrases.** The user's prose is plain; these are imports from the wrong register. Blocklist in `references/conventions.md`.
 - **Em-dash narrative chains.** `X — Y — Z` where each dash starts a new clause, not paired-dashes citation. One em-dash per bullet for trailing context; second one is a sub-bullet candidate.
 
 *Under-writing:*
@@ -128,21 +126,14 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 
 *Residue:*
 
-- **`--` instead of `—`.** ASCII double-hyphen is older-entry residue. Default to em-dash. **Watch out:** `:LOGBOOK:` blocks contain Logseq-generated `CLOCK: [date]--[date]` timestamps — those are *machine-emitted* and out-of-scope for cleanup. Match `--` only outside `:LOGBOOK:` ... `:END:` ranges, code fences, and URLs.
+- **`--` instead of `—`.** ASCII double-hyphen is older-entry residue. Default to em-dash. Match it only outside the scan exclusions in `references/conventions.md` — in particular, `:LOGBOOK:` blocks contain machine-emitted `CLOCK: [date]--[date]` timestamps that are out of scope.
 - **`->` instead of `→`.** Same kind of older-entry residue. Same scan exclusions.
 
 *Content quality:*
 
 - **TODO without an actionable.** A `TODO` whose body is a vague *"think about X"* or *"contribute to Y"* — propose either making it concrete or moving to `LATER` / `[[Inbox]]`.
 
-**Scan exclusions — important.** When scanning for drift, exclude:
-
-- `:LOGBOOK:` ... `:END:` blocks (Logseq-generated time tracking — never user content).
-- Fenced code blocks (``` ``` ``` ```) and inline `` `code` ``.
-- URLs (`http://`, `https://`, `mailto:`).
-- The current page's own filename when it appears as a path (e.g., `pages/Authelia.md` self-mentioning `Authelia`).
-
-A false positive inside any of these turns the proposal into noise the user has to filter, which defeats the purpose of the per-bullet consent flow.
+**Scan exclusions — important.** When scanning for drift, exclude `:LOGBOOK:` blocks, code fences, inline code, URLs, and the current page's own self-mentions. The full list and the reason it matters are in `references/conventions.md`.
 
 **Scope discipline.** Cleanup needs a target range — *"the April journals"*, *"the [[OpenClaw]] page"*, *"everything from before March"*. Whole-graph cleanup is too much to review in one batch; ask for a range if the user didn't give one.
 
@@ -157,7 +148,7 @@ journals/2026_03_22 L17  (rule: AI-stock phrase, prose-bullet)
     - cleanup: drop "leverages", "comprehensive", "seamlessly", "robust"; collapse to one breath; promote the auth detail to a sub-bullet if it has any specifics worth keeping
 ```
 
-**Voice-preservation rule.** When proposing a rewrite, *re-read* the sibling `journal-update` skill's voice section first (invoke it via your harness, then read the "user's writing voice" section). The point of the cleanup is to push toward the user's actual register, not your own polish. If you can't produce a rewrite that sounds like them, leave the line and flag it for the user to handle.
+**Voice-preservation rule.** When proposing a rewrite, read `references/voice.md` first — it's the shared voice spec. The point of the cleanup is to push toward the user's actual register, not your own polish. If you can't produce a rewrite that sounds like them, leave the line and flag it for the user to handle.
 
 **Per-bullet consent.** Cleanup is the most voice-sensitive operation. Apply rewrites one bullet at a time with explicit user approval on each — *"yes, apply"* / *"different rewrite"* / *"skip"*. Batch-apply is for the user's explicit *"yes do all of these"* after they've sampled.
 
@@ -172,7 +163,7 @@ A topic — usually a recurring footgun, a debugging heuristic, or an architectu
 rg --no-heading -n -B 2 -A 6 '<keyword>' ~/Documents/fiat-codex/journals/
 ```
 
-**Substance bar (from page-archetypes).** A new `[[Pattern]]` page needs **2+ sightings**, *or* 1 sighting + an obviously generalizable shape. A single sighting in a single context is a lesson, not a pattern — leave it nested under the DONE bullet. Don't promote prematurely; the bar exists because patterns earn weight by recurrence.
+**Substance bar.** A new `[[Pattern]]` page has to clear the recurrence bar before you draft it — see `references/conventions.md`. Don't promote prematurely; a single sighting is a lesson, not a pattern.
 
 **Propose:**
 
@@ -222,7 +213,7 @@ On user say-so, apply the changes. Match exactly what was proposed — no silent
 - Any sub-bullets or related content that *also* moved (e.g., distillation extracted lessons from old entries into a new page — call that out so the user knows where things went).
 - Any chained follow-ups available (*"shall I retrofit unlinked mentions of the new `[[Pattern Name]]` next?"*).
 
-**Don't run `git commit`. Don't run `logseq-sync`.** Sync is a manual step. Same rule as the journal skill.
+**Don't commit or sync.** Same rule as the journal skill — see `references/conventions.md`.
 
 ### Step 5 — Audit
 
@@ -240,7 +231,7 @@ After a substantial retrofit (>5 files modified or any new page created), do a q
 - Don't **fabricate sightings, mentions, or counts**. Numbers come from the actual scan. If you can't verify a count, say so.
 - Don't **modify code blocks, URLs, or fenced content** during ref-retrofitting. The pattern-detection there is fiddly; default to safe-skip.
 - Don't **promote a topic without the substance bar**. A page that's only its lead line is debt — it'll get archaeologized later. The Glossary stub archetype exists for "I need this to be a link target, no substance yet" — use it instead of empty pages.
-- Don't **use AI-stock phrases in your own proposals**. The retrofit you propose has to read like the user. *"comprehensive"*, *"robust"*, *"seamlessly"*, *"leveraged"* are exactly the words this skill is supposed to be removing.
+- Don't **use AI-stock phrases in your own proposals**. The retrofit you propose has to read like the user — those words (blocklist in `references/conventions.md`) are exactly what this skill is supposed to be removing.
 
 ## When in doubt
 

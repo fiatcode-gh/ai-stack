@@ -5,8 +5,6 @@ description: Surface outstanding TODOs and LATERs from the user's Logseq graph a
 
 # Logseq — Find TODO
 
-> **If you're reading this file because you Read it directly, stop.** This skill is meant to be invoked through your agent harness's skill mechanism (e.g. Claude Code's `Skill` tool, OpenCode's `skill` tool) so the harness loads it correctly. Invoke the `find-todo` skill via your harness, then continue from the loaded content.
-
 > **Sibling skills** in the same Logseq skill set: `journal-update` logs new work into today's journal. `retrofit` cleans up and promotes content across the graph. If the user wants to *add* a TODO or *log work*, that's `journal-update`. If they want to *promote / clean up* notes, that's `retrofit`.
 
 The user's Logseq graph at `~/Documents/fiat-codex` carries open work as `TODO` and `LATER` bullets, scattered across daily journals and a few pages. The graph has no built-in cross-project query UI for them — that's what this skill provides.
@@ -59,7 +57,9 @@ Then filter the matches by topic. For wiki-link topics, prefer exact match on `[
 
 **Sub-bullets matter.** A TODO with nested children is one item; capture the parent line *and* its immediate children (one level deep is enough for triage). Use indentation in the source file to detect nesting — Logseq uses tabs in journals and pages. The nested children carry the *why* and the *next step*; surfacing only the headline drops the most useful context.
 
-**Filter out closed work.** If a `TODO` was later marked `DONE` in the same file (or `DONE` in a more-recent journal that references the original), skip it. Heuristic: scan for `DONE` lines that share substantial token-overlap with the TODO text, or that explicitly reference the original journal date (*"DONE follow-up from `[[2026_04_22]]`"*). When uncertain, include the TODO and let the user decide — under-surfacing is worse than over-surfacing here.
+**Filter out closed work — conservatively.** Drop a TODO only on *unambiguous* evidence it's done: an explicit back-reference (*"DONE follow-up from `[[2026_04_22]]`"*) or a near-verbatim restatement of the TODO marked `DONE`. Plain token-overlap between a `DONE` and a `TODO` is the one brittle heuristic here — it is *not* enough to drop on. When overlap is suggestive but not conclusive, **surface the TODO and flag it** (`possibly done — overlaps with "DONE …"`) so the user adjudicates. Hiding a still-open item is the worse failure.
+
+Note: a deterministic dedup (real block-ref / marker state rather than text matching) would need a Datascript query via the Logseq HTTP API — out of scope for this filesystem-only skill, which is why the rule above stays conservative.
 
 **Date the journal TODOs.** Parse the filename (`yyyy_MM_dd.md`) to compute age in days. Page TODOs are floating — they don't carry an inception date, so show them as `page` without an age.
 
@@ -108,7 +108,7 @@ Only do these on explicit user request; don't proactively rewrite the graph from
 - Don't **invent TODOs** the graph doesn't have. If the user asks for follow-ups on a topic with no open items, say so. Suggesting "you might also want to do X" turns this skill into an idea generator, which it isn't.
 - Don't **lose original phrasing** in the output. The user's bullets carry their voice and their wiki-links; reflect them, don't paraphrase.
 - Don't **silently filter LATER**. They're a different urgency, not a different status — show them, just mark the category.
-- Don't **run `git commit`**. Same rule as the journal skill — sync is the user's call via `logseq-sync`.
+- Don't **commit or sync**. Same rule as the journal skill — see `references/conventions.md`.
 - Don't **trigger on external task queries**. *"what's on my ClickUp queue?"* is not this skill. *"what's in my notes about that ClickUp task?"* might be — read the cue carefully.
 
 ## When in doubt

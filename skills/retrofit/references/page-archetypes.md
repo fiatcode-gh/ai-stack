@@ -1,0 +1,1 @@
+../../journal-update/references/page-archetypes.md
