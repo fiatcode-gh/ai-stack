@@ -127,6 +127,12 @@ Process:
 4. Show the full proposed hub diff, confirm, then write. Leave the native
    `memory/` dirs in place (don't delete) so nothing is lost if recall needs
    tuning.
+5. **After** migration confirms, disable Claude Code native memory globally so
+   the two stores can't diverge — set `"autoMemoryEnabled": false` in
+   `~/.claude/settings.json` (stops Claude reading/writing the `memory/` dir;
+   leaves user-authored `CLAUDE.md` loading untouched). Claude-Code-only; other
+   harnesses are unaffected. Verified mechanism as of Claude Code v2.1.59+;
+   env-var equivalent is `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
 
 ## Out of scope (YAGNI)
 
