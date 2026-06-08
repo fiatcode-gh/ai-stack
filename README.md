@@ -32,7 +32,7 @@ Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint n
 
 ### Claude Code — `logseq` plugin
 
-Three skills targeting the Logseq graph at `~/Documents/fiat-codex`:
+Five skills targeting the Logseq graph at `~/Documents/fiat-codex`:
 
 - `logseq:journal-update` — append today's bullet, manage wiki-linked pages
 - `logseq:find-todo` — surface open `TODO`/`LATER` bullets (read-only)
