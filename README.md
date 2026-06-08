@@ -10,8 +10,11 @@ ai-stack/
 │   ├── journal-update/
 │   ├── find-todo/
 │   ├── retrofit/
+│   ├── memory-update/
+│   ├── recall-memory/
 │   ├── frontend-design/
 │   └── blog-post/
+├── hooks/                   harness-neutral hook scripts
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/logseq/
     │   └── skills/          symlinks back into ../../../../../skills/
@@ -34,6 +37,8 @@ Three skills targeting the Logseq graph at `~/Documents/fiat-codex`:
 - `logseq:journal-update` — append today's bullet, manage wiki-linked pages
 - `logseq:find-todo` — surface open `TODO`/`LATER` bullets (read-only)
 - `logseq:retrofit` — propose-first refactor of existing notes (promote, retrofit refs, cleanup, distill)
+- `logseq:memory-update` — write a durable AI memory to the hub page `pages/AI Memory.md` (explicit + proactive-offer)
+- `logseq:recall-memory` — read stored AI memories back, filtered by topic/scope (read-only)
 
 Install:
 
@@ -43,6 +48,8 @@ Install:
 ```
 
 After any `SKILL.md` edit, run `/reload-plugins`.
+
+The plugin also ships a `SessionStart` hook (`hooks/hooks.json` → `hooks/claude-session-start.sh`) that injects the AI Memory hub page (`~/Documents/fiat-codex/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `logseq:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — Logseq `{{query}}` blocks are never on it.
 
 ### Claude Code — `frontend-design` plugin
 
@@ -75,6 +82,8 @@ Skills registered at the user-config layer. Logseq family uses a `logseq-` direc
 - `logseq-journal-update`
 - `logseq-find-todo`
 - `logseq-retrofit`
+- `logseq-memory-update`
+- `logseq-recall-memory`
 - `frontend-design`
 - `blog-post`
 
@@ -84,11 +93,15 @@ Symlinks live outside this repo, at `~/.config/opencode/skills/`:
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/journal-update   ~/.config/opencode/skills/logseq-journal-update
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/find-todo        ~/.config/opencode/skills/logseq-find-todo
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/retrofit         ~/.config/opencode/skills/logseq-retrofit
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/memory-update  ~/.config/opencode/skills/logseq-memory-update
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/recall-memory  ~/.config/opencode/skills/logseq-recall-memory
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/frontend-design  ~/.config/opencode/skills/frontend-design
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/blog-post        ~/.config/opencode/skills/blog-post
 ```
 
 OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `logseq:journal-update` resolution. Verified working on OpenCode 1.15.5.
+
+For memory recall, OpenCode uses its `instructions` config field instead of a hook: an entry in `~/.config/opencode/opencode.json` points at `~/Documents/fiat-codex/pages/AI Memory.md`, so OpenCode loads the hub as ambient context each session (the file is read directly — `load-ai-memory.sh` is not needed here). The `logseq-recall-memory` skill provides on-demand depth, same as on Claude Code. The hub file is created by the memory migration; until then the `instructions` entry is simply skipped.
 
 ## Identity
 
