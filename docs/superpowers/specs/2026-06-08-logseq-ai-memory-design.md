@@ -34,7 +34,7 @@ top-level bullet carrying Logseq block properties:
   type:: feedback
   scope:: global
   source:: [[Fruit Tracker]]
-  created:: [[2026-06-08]]
+  created:: [[2026_06_08]]
 ```
 
 - `type::` ∈ `preference | feedback | project | reference` — mirrors native

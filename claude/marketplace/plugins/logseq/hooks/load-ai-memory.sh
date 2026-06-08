@@ -1,0 +1,1 @@
+../../../../../hooks/load-ai-memory.sh
