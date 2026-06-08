@@ -15,7 +15,7 @@ Each memory is one top-level bullet with plaintext block properties:
   type:: feedback
   scope:: global
   source:: [[Fruit Tracker]]
-  created:: [[2026-06-08]]
+  created:: [[2026_06_08]]
 ```
 
 - The bullet text **is** the memory — one line, the user's terse register
