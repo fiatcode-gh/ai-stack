@@ -17,9 +17,22 @@ you never write here.
 
 ## When to use
 
-- Before acting on something the user may have a stored preference about.
-- When a session-start memory line is terse and you need its nested detail.
-- When the user asks what's remembered about a topic, project, or preference.
+The session-start hook (Claude Code) and the `instructions` config (OpenCode)
+already inject the **full hub** into context each session — so you normally
+have every hub bullet without this skill. Invoke it only when you need *more*
+than that baseline gives you:
+
+- A relevant bullet points to a graduated `[[AI Memory/<slug>]]` page and you
+  need that page's detail.
+- The baseline wasn't loaded this session (a tool without the hook/instructions,
+  or the hook didn't fire) and you need the hub itself.
+- The user explicitly asks you to check the live hub.
+
+Do **not** invoke it — and don't offer to "pull the full detail" — just to
+re-read bullets already in your context. If the bullets relevant to the topic
+carry no `[[AI Memory/<slug>]]` pointer, the baseline is already complete for
+that topic; answer from it directly. The hook reloads fresh every session, so
+the baseline is never stale mid-session.
 
 ## Process
 
