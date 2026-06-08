@@ -33,6 +33,7 @@ top-level bullet carrying Logseq block properties:
 - prefers fvm-prefixed flutter/dart commands when .fvmrc present
   type:: feedback
   scope:: global
+  source:: [[Fruit Tracker]]
   created:: [[2026-06-08]]
 ```
 
@@ -40,6 +41,10 @@ top-level bullet carrying Logseq block properties:
   memory's taxonomy.
 - `scope::` = `global` or a `[[Project]]` wiki-link, so recall can filter by
   what the user is working on.
+- `source::` = where the memory was learned — a `[[Project]]` wiki-link, a
+  session, or `migration` for facts imported from native memory. Provenance for
+  later auditing; distinct from `scope::` (a global preference can have a
+  project source).
 - The bullet text **is** the memory — one line, in the user's terse register.
 - Substantial memories nest detail sub-bullets.
 - A memory graduates to its own `[[AI Memory/<slug>]]` namespaced page **only
@@ -102,20 +107,42 @@ identical to the existing three. Shared `references/` (conventions, voice) are
 reused. Update `README.md` to list the two new skills and their OpenCode
 symlink lines.
 
+## One-time migration of existing native memory
+
+At the end of the session that ships this, import existing Claude Code native
+memory into the new hub. Current inventory (2026-06-08): **10 projects** with a
+`memory/` dir, **26 per-fact files** plus their `MEMORY.md` indexes, under
+`~/.claude/projects/<slug>/memory/`.
+
+Process:
+1. Read each project's `memory/*.md` (per-fact files carry `type:` frontmatter;
+   `MEMORY.md` is just the index — migrate the facts, not the index).
+2. Map each fact to a hub bullet: keep its `type::`; set `scope::` to the
+   matching `[[Project]]` page (`server-stack` → `[[Server Stack]]`,
+   `FruitTracker*` → `[[Fruit Tracker]]`, `klik-app` → `[[Klik App]]`,
+   `peekseq` → `[[peekseq]]`, …) or `global` for tool-agnostic preferences;
+   set `source:: migration`; `created::` = today.
+3. Dedupe across projects — the same preference learned in three repos collapses
+   to one `global` bullet.
+4. Show the full proposed hub diff, confirm, then write. Leave the native
+   `memory/` dirs in place (don't delete) so nothing is lost if recall needs
+   tuning.
+
 ## Out of scope (YAGNI)
 
 - No MCP server, no semantic search, no external service (supermemory/mem0).
-- No automatic migration of existing native memories (a one-time manual import
-  can be done later if wanted).
 - No reliance on Logseq `{{query}}` rendering for recall.
+- No deletion of native memory dirs after migration (leave as fallback).
+
+## Decisions
+
+- **`recall-memory` stays a separate skill** from `find-todo` — different intent
+  (agent-memory vs. open TODOs), different target region. Not merged.
 
 ## Open sub-points to resolve during planning
 
 - **Exact hook wiring per harness** — Claude Code `SessionStart` hook command
   and config location; OpenCode equivalent. Confirm the hook reads the file
   cheaply and degrades gracefully when the file/graph is absent.
-- **`recall-memory` vs `find-todo` merge** — both are read-only graph queries.
-  Decide whether to merge into one read skill or keep separate (leaning
-  separate: different intent, different target region).
 - **Dedup/update heuristic for `memory-update`** — how to match an incoming
   fact to an existing bullet for update-in-place vs. new-bullet.
