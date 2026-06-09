@@ -6,6 +6,8 @@ Personal AI tooling stack — parallel to `server-stack` for self-hosted service
 
 ```
 ai-stack/
+├── agents/                  canonical global doctrine (harness-agnostic)
+│   └── GLOBAL.md            symlinked to ~/.claude/CLAUDE.md + ~/.config/opencode/AGENTS.md
 ├── skills/                  canonical SKILL.md sources (harness-agnostic)
 │   ├── journal-update/
 │   ├── find-todo/
@@ -27,6 +29,17 @@ ai-stack/
 `skills/` is the single source of truth. Each harness's expected skill-discovery path symlinks back into `skills/` — `claude/marketplace/plugins/<plugin>/skills/<name>` inside this repo for Claude Code, `~/.config/opencode/skills/<name>` outside this repo for OpenCode. Edits happen in `skills/`; both harnesses pick up the change.
 
 Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint names both Claude Code's `Skill` tool and OpenCode's `skill` tool, sibling-skill references use bare names (`journal-update`, not `logseq:journal-update`).
+
+### Global doctrine — `agents/GLOBAL.md`
+
+`agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so both are symlinks back to this one:
+
+```sh
+ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.claude/CLAUDE.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.config/opencode/AGENTS.md
+```
+
+This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`~/Documents/fiat-codex/pages/AI Memory.md`, written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
 
 ## Tenants
 
