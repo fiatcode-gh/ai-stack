@@ -120,6 +120,8 @@ Ask: "Anything to tweak?" Wait for the green light before treating the entry as 
 
 **Retrofit follow-up after page creation.** If you created a new page in Step 4, also scan existing pages and journals for plain-text mentions of its title (`grep -l "<title>" pages/ journals/` is the cheap check). Flag matches as retrofit candidates in the same diff — the user can accept all, accept some, or defer to organic accrual via Logseq's *Unlinked References*. Prevents the *"I just created `[[X]]` but it's still plain text in 14 other places"* archaeology session later.
 
+**Hash self-check before declaring done.** Issue/PR/numeric refs (`#21`, `#13a`) and any literal `#word` left unbackticked get tag-parsed by Logseq into junk tag pages. Wrap them in backticks (`` `#21` ``), and run the bare-hash grep over the files you touched before treating the entry as final — the rule and the command are in `references/conventions.md` ("Logseq syntax hazards").
+
 Never commit or sync — see `references/conventions.md`.
 
 ## What to never do
@@ -127,6 +129,7 @@ Never commit or sync — see `references/conventions.md`.
 - Don't write multi-sentence prose bullets. If a bullet has three commas and a "moreover," rewrite it.
 - Don't fabricate ClickUp/GitHub/PR links. If you don't have the URL, omit the link or leave a `TODO link` placeholder for the user.
 - Don't use AI-stock phrases. The user's prose is plain; yours should be too — the blocklist is in `references/conventions.md`.
+- Don't leave a bare `#NN` issue/PR ref — or any literal `#token` — unbackticked. Logseq tag-parses them into junk tag pages; backtick them (see "Logseq syntax hazards" in `references/conventions.md`).
 - Don't reformat or delete existing *substantive* bullets in today's journal. Append only, unless the user asks for cleanup.
 - The one exception: `- nothing notable` is a placeholder for an empty day, not real content. If the day has actual work to log now, replace the stub with the new bullet. Don't keep `- nothing notable` sitting above real entries — it reads as a contradiction. Same for `- nothing happened` or other obvious empty-day stubs the user has used.
 

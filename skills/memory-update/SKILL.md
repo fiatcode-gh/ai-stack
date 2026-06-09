@@ -64,7 +64,9 @@ TZ='Asia/Jakarta' date '+%Y_%m_%d'   # for created:: [[yyyy_MM_dd]]
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
 (`references/voice.md`). One line. No AI-stock phrases (blocklist in
-`references/conventions.md`).
+`references/conventions.md`). Backtick any literal `#token` — a bare `#21` /
+`#13a` / `#perf` gets tag-parsed by Logseq into a junk tag page (see "Logseq
+syntax hazards" in `references/conventions.md`).
 
 ### Step 4 — Show diff and confirm
 
@@ -74,8 +76,10 @@ write is final. If they push back on wording or scope, fix it.
 
 ### Step 5 — Write
 
-Append the new bullet (or edit in place). Never commit, never sync
-(`references/conventions.md`).
+Append the new bullet (or edit in place). Before treating the write as final,
+run the bare-hash grep over the hub page to catch any unbackticked `#token`
+("Logseq syntax hazards" in `references/conventions.md`). Never commit, never
+sync (`references/conventions.md`).
 
 ## What to never do
 
@@ -83,6 +87,8 @@ Append the new bullet (or edit in place). Never commit, never sync
 - Don't write silently on a proactive trigger — always diff and confirm.
 - Don't duplicate an existing memory — update in place.
 - Don't use AI-stock phrases (`references/conventions.md`).
+- Don't leave a bare `#NN`/`#token` unbackticked — Logseq tag-parses it into a
+  junk tag page (`references/conventions.md`, "Logseq syntax hazards").
 - Don't commit or sync the graph.
 - Don't put recall-critical info inside a `{{query}}` block — the recall path is
   plaintext (`references/memory-schema.md`).

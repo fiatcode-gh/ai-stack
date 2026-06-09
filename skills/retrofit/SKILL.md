@@ -128,6 +128,7 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 
 - **`--` instead of `—`.** ASCII double-hyphen is older-entry residue. Default to em-dash. Match it only outside the scan exclusions in `references/conventions.md` — in particular, `:LOGBOOK:` blocks contain machine-emitted `CLOCK: [date]--[date]` timestamps that are out of scope.
 - **`->` instead of `→`.** Same kind of older-entry residue. Same scan exclusions.
+- **Bare `#NN` / `#token`.** An unbackticked issue/PR ref (`#21`, `#13a`) or any literal `#word` (`#perf`, `#bug`) written as prose — Logseq tag-parses it into a junk tag page. Propose wrapping it in backticks (`` `#21` ``). The scan is `rg -n '(^|[^\`])#\w'` over the range, minus the scan exclusions above; the full rule is in `references/conventions.md` ("Logseq syntax hazards"). This residue is the most worth catching at scale — one bad session can spray spurious tag pages across many entries.
 
 *Content quality:*
 
@@ -232,6 +233,7 @@ After a substantial retrofit (>5 files modified or any new page created), do a q
 - Don't **modify code blocks, URLs, or fenced content** during ref-retrofitting. The pattern-detection there is fiddly; default to safe-skip.
 - Don't **promote a topic without the substance bar**. A page that's only its lead line is debt — it'll get archaeologized later. The Glossary stub archetype exists for "I need this to be a link target, no substance yet" — use it instead of empty pages.
 - Don't **use AI-stock phrases in your own proposals**. The retrofit you propose has to read like the user — those words (blocklist in `references/conventions.md`) are exactly what this skill is supposed to be removing.
+- Don't **emit a bare `#NN`/`#token` in your own rewrites**, and run the bare-hash grep over touched files before declaring done — a cleanup that backticks one hazard while introducing another defeats the point (`references/conventions.md`, "Logseq syntax hazards").
 
 ## When in doubt
 
