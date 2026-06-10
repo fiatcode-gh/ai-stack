@@ -42,3 +42,7 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
   - Run `flutter test` project-wide to match what CI checks.
   - Run `flutter analyze`, try to fix errors and warnings to match what CI checks.
   - Run `dart format --set-exit-if-changed .` project-wide (not just on touched files) to match what CI checks.
+
+## Forgejo (git.fiatcode.dev)
+
+- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, which wraps the `tea` CLI. Auth is the libsecret PAT seeded into `tea`. GitHub repos still use `gh`.
