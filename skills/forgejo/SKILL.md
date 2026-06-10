@@ -22,24 +22,26 @@ git remote get-url origin
 - No remote / different host → ask the user which instance they mean, or use
   `tea --repo <owner>/<repo>` explicitly.
 
-## Setup (one-time, self-healing)
+## Setup (one-time)
 
-`tea` keeps its own config (`~/.config/tea/config.yml`). Check whether the
-login exists; seed it once from the stored libsecret PAT if not:
+`tea` keeps its own config (`~/.config/tea/config.yml`) and needs a **dedicated
+API token**. The git-push credential in libsecret is scoped for push only —
+`tea login add` rejects it with `token does not have ... [read:user]`. So this
+uses its own token, not the push cred.
+
+One-time: create a token in Forgejo → Settings → Applications with scopes
+`read:user`, `read/write:repository`, `read/write:issue`, and
+`read/write:notification`, then register it:
 
 ```bash
-# Is the instance already registered?
-tea logins | grep -q git.fiatcode.dev || {
-  # Pull the API-capable PAT from libsecret (the stored push credential)
-  PAT=$(printf 'protocol=https\nhost=git.fiatcode.dev\n\n' \
-    | git credential fill | sed -n 's/^password=//p')
-  tea login add --name fiatcode --url https://git.fiatcode.dev --token "$PAT"
-}
+tea logins | grep -q git.fiatcode.dev || \
+  tea login add --name fiatcode --url https://git.fiatcode.dev --token <TOKEN>
 ```
 
-After seeding, `tea` discovers the right login from each repo's git remote
-(`--remote`), so inside a cloned `git.fiatcode.dev` repo the commands below
-"just work" with no per-call credential dance.
+If `tea logins` already lists `git.fiatcode.dev`, setup is done — don't
+re-register. After registering, `tea` discovers the right login from each repo's
+git remote (`--remote`), so inside a cloned `git.fiatcode.dev` repo the commands
+below "just work".
 
 ## The everyday loop (`gh` → `tea`)
 

@@ -78,17 +78,25 @@ A new `forgejo` plugin in the local `fiatcode` marketplace, mirroring the
 
 ### Auth / setup model
 
-One-time, self-healing. On invocation the skill checks `tea login list`; if
-`git.fiatcode.dev` is absent it seeds it once:
+**Field-trial finding (2026-06-10):** the original plan to reuse the libsecret
+push credential does **not** work for `tea` — that token is push-scoped, and
+`tea login add` rejects it (`token does not have ... [read:user]`). It works for
+the repository-scoped curl fallback ops (which is why the migration's curl calls
+succeeded), but not for `tea`'s `/user` validation or the PR/issue/notification
+loop. So `tea` uses a **dedicated token**, not the push cred.
 
-1. `git credential fill` against `git.fiatcode.dev` → the stored libsecret PAT
-   (already API-capable — no separate token needed)
-2. `tea login add --name fiatcode --url https://git.fiatcode.dev --token <PAT>`
+One-time setup: create a token in Forgejo → Settings → Applications with scopes
+`read:user`, `read/write:repository`, `read/write:issue`,
+`read/write:notification`, then register it once:
 
-After seeding, `tea` is self-sufficient (token in `~/.config/tea/config.yml`)
+```
+tea login add --name fiatcode --url https://git.fiatcode.dev --token <TOKEN>
+```
+
+After registering, `tea` is self-sufficient (token in `~/.config/tea/config.yml`)
 and discovers the right login from each repo's git remote via `--remote` — so
-inside a cloned `git.fiatcode.dev` repo, `tea pr` just works, no per-call
-credential dance.
+inside a cloned `git.fiatcode.dev` repo, `tea pr` just works. The curl fallback
+keeps using the libsecret push cred, since its ops are repository-scoped.
 
 ## Scope
 

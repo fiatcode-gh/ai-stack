@@ -45,4 +45,4 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
 
 ## Forgejo (git.fiatcode.dev)
 
-- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, which wraps the `tea` CLI. Auth is the libsecret PAT seeded into `tea`. GitHub repos still use `gh`.
+- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, which wraps the `tea` CLI. Auth is a dedicated scoped token registered in `tea` (one-time). GitHub repos still use `gh`.

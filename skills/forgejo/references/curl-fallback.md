@@ -1,7 +1,9 @@
 # Curl fallback — API-only ops `tea` doesn't expose
 
-Use only when `tea` has no command for what you need. Auth reuses the stored
-libsecret PAT (the push credential is API-capable), so no separate token.
+Use only when `tea` has no command for what you need. The ops below are all
+**repository-scoped**, which the stored libsecret push credential covers — so
+they reuse it via `git credential fill`, no separate token. (If a call ever
+403s on scope, use the dedicated `tea` token instead — see SKILL.md Setup.)
 
 ```bash
 # Pull the PAT once into the shell
