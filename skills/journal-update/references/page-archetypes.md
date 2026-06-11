@@ -138,6 +138,30 @@ Reference: `pages/Inbox.md`.
 
 Use this when the user is dumping research or speculative work — don't create a new page for unstructured exploration; extend `Inbox.md` instead.
 
+## Archetype 6 — Person / Collaborator
+
+For a recurring person — a teammate, reviewer, client contact — who's earned a node by appearing across multiple entries. The page captures *who they are relative to the user's work* and the *working relationship*, not biography.
+
+```markdown
+- <Role> on [[Project]] — <one-line identity: what they do, which repos/areas>
+- Working model
+	- <how the collaboration runs — review seam, ownership split, handoff shape>
+	- <what they own>
+	- <what the user owns that touches them>
+- Review catches worth remembering   (optional — only if real, recurring, and specific)
+	- <a specific catch/decision, with the underlying reason and a [[date]] backlink>
+- See also: [[Project]], [[Related Page]]
+```
+
+Reference: `pages/Jimmy.md`.
+
+Tone notes:
+- **No tag prefix.** People aren't a category index in the graph — leave them untagged, same rule as top-level projects.
+- **Casing:** the page name is the person's name as the user writes it (`Jimmy`), filename `pages/<Name>.md`.
+- Identity is *relative to the user's work* — "fellow dev on the RBAC epic", not a résumé. If you don't know something, don't invent it.
+- The "Review catches" section is optional and held to the same bar as a journal `lesson:` — specific, surprising, with a backlink to the sighting. Drop it entirely for a lean identity page; never pad it.
+- Distill from the user's existing journal language about the person — voice is pre-calibrated and the facts are pre-validated. Don't fabricate interactions to fill the page.
+
 ## Picking an archetype
 
 | Signal in the work | Likely archetype |
@@ -147,5 +171,6 @@ Use this when the user is dumping research or speculative work — don't create 
 | Tool was tested and a verdict reached | Evaluation/comparison |
 | Concept needs to be a wiki-link target but is shallow | Glossary/stub |
 | Ideas, links, "look at later" | Capture (extend `Inbox.md`) |
+| A recurring teammate/reviewer/contact earns a node | Person/Collaborator |
 
 If the work doesn't cleanly fit any archetype, don't force one — just write the journal bullet and let the user decide if it needs a page next time it comes up.
