@@ -6,6 +6,20 @@ Operational rules common to journal-update, find-todo, and retrofit. Loaded on d
 
 The graph at `~/Documents/fiat-codex` is in git. Do not run `git commit`. Do not run `logseq-sync`. Sync is a manual step the user owns — even reverts are theirs. If a write goes wrong, the user reverts via their own tooling.
 
+## Block indentation — 2 spaces per nesting level
+
+Nest child blocks with **2 spaces per level** — never a tab, never 4 spaces. A level-1 child is 2 spaces, level-2 is 4, level-3 is 6. Block properties (`type::`, `scope::`, …) sit 2 spaces in from their parent bullet's text, so a property under a level-1 bullet is 4 spaces total (2 nesting + 2 alignment).
+
+```
+- top-level bullet
+  - child (2 spaces)
+    - grandchild (4 spaces)
+  - child with a property
+    type:: feedback        # 2 (nesting) + 2 (property alignment) = 4 spaces
+```
+
+Logseq parses both tabs and spaces, so 2-space stays Logseq-readable — but the graph is normalized to 2-space and mixed indentation reads as drift. Don't emit tabs even though Logseq's *desktop app* writes them on save; the user edits via peekseq + these skills, not the desktop app. Code **inside** fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence under its bullet follows the 2-space rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.
+
 ## Scan exclusions
 
 When scanning for drift, plain-text mentions, residue, or markers, exclude these — a false positive inside any of them turns a proposal into noise the user has to filter, which defeats the purpose of the per-bullet consent flow:
