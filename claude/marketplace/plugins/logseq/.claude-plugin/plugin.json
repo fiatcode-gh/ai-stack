@@ -1,8 +1,0 @@
-{
-  "name": "logseq",
-  "description": "Helpers for the user's Logseq graph at ~/Documents/fiat-codex: journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + session-start injection).",
-  "author": {
-    "name": "fiatcode",
-    "email": "103254895+fiatcode-gh@users.noreply.github.com"
-  }
-}

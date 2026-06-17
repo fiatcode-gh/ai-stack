@@ -1,9 +1,9 @@
 ---
 name: recall-memory
-description: Read back the user's stored AI memories from their Logseq graph at ~/Documents/fiat-codex — searches the hub page pages/AI Memory.md (and any graduated AI Memory/<slug> pages) for durable facts the agent recorded earlier: preferences, working-style feedback, project constraints, external references. Trigger when you need to know whether something about the user or a project was remembered before acting ("what do I know about how they like X?", "any stored preferences for this project?"), or when a session-start memory line looks relevant and you need its detail. Read-only — never writes (that is memory-update). Distinct from find-todo, which surfaces open TODOs from the human journal, not agent memory.
+description: Read back the user's stored AI memories from their weft graph at ~/Documents/fiat-codex — searches the hub page pages/AI Memory.md (and any graduated AI Memory/<slug> pages) for durable facts the agent recorded earlier: preferences, working-style feedback, project constraints, external references. Trigger when you need to know whether something about the user or a project was remembered before acting ("what do I know about how they like X?", "any stored preferences for this project?"), or when a session-start memory line looks relevant and you need its detail. Read-only — never writes (that is memory-update). Distinct from find-todo, which surfaces open TODOs from the human journal, not agent memory.
 ---
 
-# Logseq — Recall Memory
+# weft — Recall Memory
 
 > **Sibling skills.** `memory-update` writes this store (use it to record a new
 > fact). `find-todo` surfaces open `TODO`/`LATER` from the human journal — a
@@ -46,7 +46,7 @@ memories yet — say so and stop.
 Match on topic (bullet text + wiki-links) and on `scope::`:
 
 ```bash
-# scope-filter examples (plaintext — no Logseq engine needed)
+# scope-filter examples (plaintext — no graph engine needed)
 grep -A4 'scope:: global'            ~/Documents/fiat-codex/pages/AI\ Memory.md
 grep -A4 'scope:: \[\[Fruit Tracker' ~/Documents/fiat-codex/pages/AI\ Memory.md
 grep -rin '<topic>'                  ~/Documents/fiat-codex/pages/AI\ Memory.md
@@ -58,8 +58,8 @@ worked on. Ignore `{{query}}` blocks — they're human-browsing sugar, not data.
 ### Step 3 — Follow promoted pages
 
 If a relevant bullet points to `[[AI Memory/<slug>]]`, read
-`pages/AI Memory/<slug>.md` (Logseq stores the namespace file as
-`AI Memory___<slug>.md`) for the detail.
+`pages/AI Memory/<slug>.md` (weft stores the namespace file as
+`AI Memory___<slug>.md` — the `___` encoding adapted from Logseq) for the detail.
 
 ### Step 4 — Report
 

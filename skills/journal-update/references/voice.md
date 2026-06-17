@@ -1,4 +1,4 @@
-# The user's writing voice — Logseq journal register
+# The user's writing voice — weft journal register
 
 Shared by journal-update (writing) and retrofit (rewriting to match). The steady-state pattern below is scaffolding; the live graph is ground truth — recalibrate against recent entries every time.
 
@@ -36,7 +36,7 @@ Default to keeping the verb when uncertain — the graph tolerates a `shipped`/`
 The compression trap to watch for is *the multi-part intro*: shipping a new thing whose value is *"it has N pieces"* — a plugin with three skills, a service with four endpoints, a refactor that touched five subsystems. The temptation is to name all the pieces in the headline because *"the count is the point"*. It isn't. The headline names *the thing that shipped* and *where*; the pieces go in a roster sub-bullet. Concretely:
 
 ```
-- DONE port [[Update Logseq Journal]] into [[Logseq Plugin]] under [[Claude]]'s `fiatcode` marketplace
+- DONE port [[journal-update]] into the [[weft]] plugin under [[Claude]]'s `fiatcode` marketplace
 	- roster — three skills under one plugin: `journal-update` (the port), `find-todo` (surfaces open TODOs by topic or session), `retrofit` (promotes nouns to pages, cleans voice drift, distills patterns)
 	- why: ...
 ```
@@ -44,10 +44,10 @@ The compression trap to watch for is *the multi-part intro*: shipping a new thin
 Not:
 
 ```
-- DONE port [[Update Logseq Journal]] into the new [[Logseq Plugin]] under [[Claude]]'s local marketplace — `~/Development/Projects/fiatcode/ai-stack/claude/marketplace/` registered as `fiatcode`, plugin id `logseq`, three skills: `journal-update` (the port), `find-todo` (new — surfaces open TODOs from the graph by topic or session context), `retrofit` (new — ...)
+- DONE port [[journal-update]] into the new [[weft]] plugin under [[Claude]]'s local marketplace — `~/Development/Projects/fiatcode/ai-stack/claude/marketplace/` registered as `fiatcode`, plugin id `weft`, three skills: `journal-update` (the port), `find-todo` (new — surfaces open TODOs from the graph by topic or session context), `retrofit` (new — ...)
 ```
 
-That second form is the trap. The headline becomes a paragraph because every piece *feels essential*; in fact only *"ported into [[Logseq Plugin]]"* is the headline, and the rest is roster + path detail that any reader can pick up by tabbing into the sub-bullets.
+That second form is the trap. The headline becomes a paragraph because every piece *feels essential*; in fact only *"ported into [[weft]] plugin"* is the headline, and the rest is roster + path detail that any reader can pick up by tabbing into the sub-bullets.
 
 **Em-dash discipline — one parenthetical, then split.** A bullet earns one em-dash for trailing context. Reaching for a second em-dash mid-clause, or chaining `— X — Y → Z`, is the signal to break into a nested bullet. The narrow exception is inline citation: paired dashes around an apposite example (*"specific bugs — *padding defaults*, *missing await* — get dressed up as lessons"*) reads as a single parenthetical even with two dashes. What's banned is *narrative* chains where each dash starts a new clause.
 

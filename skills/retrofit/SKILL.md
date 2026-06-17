@@ -1,13 +1,13 @@
 ---
 name: retrofit
-description: Refactor and clean up the user's Logseq graph at ~/Documents/fiat-codex — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
+description: Refactor and clean up the user's weft graph at ~/Documents/fiat-codex — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
 ---
 
-# Logseq — Retrofit
+# weft — Retrofit
 
-> **Sibling skills** in the same Logseq skill set: `journal-update` is for *new* work logged into today's journal. `find-todo` is for *querying* open TODOs. This skill is for *modifying old content* — promotion, linking, cleanup, distillation. Modify-old-content is the dangerous mode; the other two are append-only.
+> **Sibling skills** in the same weft skill set: `journal-update` is for *new* work logged into today's journal. `find-todo` is for *querying* open TODOs. This skill is for *modifying old content* — promotion, linking, cleanup, distillation. Modify-old-content is the dangerous mode; the other two are append-only.
 
-The user's Logseq graph at `~/Documents/fiat-codex` accretes structure over time. Topics that started as casual mentions earn pagehood once they recur. New pages need their plain-text mentions linked back. Voice and format drift across months of journals. Patterns hide in scattered entries until someone consolidates them. This skill is the careful, dry-run-first tool that handles those refactors.
+The user's weft graph at `~/Documents/fiat-codex` accretes structure over time. Topics that started as casual mentions earn pagehood once they recur. New pages need their plain-text mentions linked back. Voice and format drift across months of journals. Patterns hide in scattered entries until someone consolidates them. This skill is the careful, dry-run-first tool that handles those refactors.
 
 Your job, when this skill triggers, is to:
 
@@ -74,7 +74,7 @@ rg --no-heading -n --pcre2 '(?<!\[\[)\bAuthelia\b(?!\]\])' ~/Documents/fiat-code
 
 Refinements:
 
-- **Case-sensitive by default.** Wiki-links are case-sensitive in Logseq. `authelia` lowercased is a different ref than `Authelia` — don't auto-link the lowercase. Show it in the proposal as a question.
+- **Case-sensitive by default.** Wiki-links are case-sensitive in weft. `authelia` lowercased is a different ref than `Authelia` — don't auto-link the lowercase. Show it in the proposal as a question.
 - **Exclude code blocks and URLs.** Detect fenced ```` ``` ```` blocks, inline `` `code` ``, and URLs (`http://` / `https://`). Don't link inside these — that breaks rendering and corrupts paths.
 - **Exclude the page's own self-mentions.** Don't link `Authelia` inside `pages/Authelia.md`.
 - **Watch for near-misses.** `[[Authelia]]'s dashboard` vs `the Authelia dashboard` is fair to link. `the authelia config flag is...` (lowercase, technical reference) is not — flag it for the user.
@@ -128,7 +128,6 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 
 - **`--` instead of `—`.** ASCII double-hyphen is older-entry residue. Default to em-dash. Match it only outside the scan exclusions in `references/conventions.md` — in particular, `:LOGBOOK:` blocks contain machine-emitted `CLOCK: [date]--[date]` timestamps that are out of scope.
 - **`->` instead of `→`.** Same kind of older-entry residue. Same scan exclusions.
-- **Bare `#NN` / `#token`.** An unbackticked issue/PR ref (`#21`, `#13a`) or any literal `#word` (`#perf`, `#bug`) written as prose — Logseq tag-parses it into a junk tag page. Propose wrapping it in backticks (`` `#21` ``). The scan is `rg -n '(^|[^\`])#\w'` over the range, minus the scan exclusions above; the full rule is in `references/conventions.md` ("Logseq syntax hazards"). This residue is the most worth catching at scale — one bad session can spray spurious tag pages across many entries.
 
 *Content quality:*
 
@@ -233,7 +232,6 @@ After a substantial retrofit (>5 files modified or any new page created), do a q
 - Don't **modify code blocks, URLs, or fenced content** during ref-retrofitting. The pattern-detection there is fiddly; default to safe-skip.
 - Don't **promote a topic without the substance bar**. A page that's only its lead line is debt — it'll get archaeologized later. The Glossary stub archetype exists for "I need this to be a link target, no substance yet" — use it instead of empty pages.
 - Don't **use AI-stock phrases in your own proposals**. The retrofit you propose has to read like the user — those words (blocklist in `references/conventions.md`) are exactly what this skill is supposed to be removing.
-- Don't **emit a bare `#NN`/`#token` in your own rewrites**, and run the bare-hash grep over touched files before declaring done — a cleanup that backticks one hazard while introducing another defeats the point (`references/conventions.md`, "Logseq syntax hazards").
 
 ## When in doubt
 

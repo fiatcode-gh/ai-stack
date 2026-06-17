@@ -18,7 +18,7 @@ ai-stack/
 │   └── blog-post/
 ├── hooks/                   harness-neutral hook scripts
 └── claude/marketplace/      Claude Code local marketplace
-    ├── plugins/logseq/
+    ├── plugins/weft/
     │   └── skills/          symlinks back into ../../../../../skills/
     ├── plugins/frontend-design/
     │   └── skills/          symlinks back into ../../../../../skills/
@@ -28,7 +28,7 @@ ai-stack/
 
 `skills/` is the single source of truth. Each harness's expected skill-discovery path symlinks back into `skills/` — `claude/marketplace/plugins/<plugin>/skills/<name>` inside this repo for Claude Code, `~/.config/opencode/skills/<name>` outside this repo for OpenCode. Edits happen in `skills/`; both harnesses pick up the change.
 
-Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint names both Claude Code's `Skill` tool and OpenCode's `skill` tool, sibling-skill references use bare names (`journal-update`, not `logseq:journal-update`).
+Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint names both Claude Code's `Skill` tool and OpenCode's `skill` tool, sibling-skill references use bare names (`journal-update`, not `weft:journal-update`).
 
 ### Global doctrine — `agents/GLOBAL.md`
 
@@ -43,26 +43,26 @@ This is the doctrine layer — hand-authored, stable, loaded natively (not via a
 
 ## Tenants
 
-### Claude Code — `logseq` plugin
+### Claude Code — `weft` plugin
 
-Five skills targeting the Logseq graph at `~/Documents/fiat-codex`:
+Five skills targeting the weft graph at `~/Documents/fiat-codex`:
 
-- `logseq:journal-update` — append today's bullet, manage wiki-linked pages
-- `logseq:find-todo` — surface open `TODO`/`LATER` bullets (read-only)
-- `logseq:retrofit` — propose-first refactor of existing notes (promote, retrofit refs, cleanup, distill)
-- `logseq:memory-update` — write a durable AI memory to the hub page `pages/AI Memory.md` (explicit + proactive-offer)
-- `logseq:recall-memory` — read stored AI memories back, filtered by topic/scope (read-only)
+- `weft:journal-update` — append today's bullet, manage wiki-linked pages
+- `weft:find-todo` — surface open `TODO`/`LATER` bullets (read-only)
+- `weft:retrofit` — propose-first refactor of existing notes (promote, retrofit refs, cleanup, distill)
+- `weft:memory-update` — write a durable AI memory to the hub page `pages/AI Memory.md` (explicit + proactive-offer)
+- `weft:recall-memory` — read stored AI memories back, filtered by topic/scope (read-only)
 
 Install:
 
 ```sh
 /plugin marketplace add ~/Development/Projects/fiatcode/ai-stack/claude/marketplace
-/plugin install logseq@fiatcode
+/plugin install weft@fiatcode
 ```
 
 After any `SKILL.md` edit, run `/reload-plugins`.
 
-The plugin also ships a `SessionStart` hook (`hooks/hooks.json` → `hooks/claude-session-start.sh`) that injects the AI Memory hub page (`~/Documents/fiat-codex/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `logseq:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — Logseq `{{query}}` blocks are never on it.
+The plugin also ships a `SessionStart` hook (`hooks/hooks.json` → `hooks/claude-session-start.sh`) that injects the AI Memory hub page (`~/Documents/fiat-codex/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
 
 ### Claude Code — `frontend-design` plugin
 
@@ -90,31 +90,31 @@ Install:
 
 ### OpenCode
 
-Skills registered at the user-config layer. Logseq family uses a `logseq-` directory prefix (OpenCode lacks Claude Code's `plugin:skill` namespacing); standalone skills like `frontend-design` keep their bare name:
+Skills registered at the user-config layer. The weft family uses a `weft-` directory prefix (OpenCode lacks Claude Code's `plugin:skill` namespacing); standalone skills like `frontend-design` keep their bare name:
 
-- `logseq-journal-update`
-- `logseq-find-todo`
-- `logseq-retrofit`
-- `logseq-memory-update`
-- `logseq-recall-memory`
+- `weft-journal-update`
+- `weft-find-todo`
+- `weft-retrofit`
+- `weft-memory-update`
+- `weft-recall-memory`
 - `frontend-design`
 - `blog-post`
 
 Symlinks live outside this repo, at `~/.config/opencode/skills/`:
 
 ```sh
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/journal-update   ~/.config/opencode/skills/logseq-journal-update
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/find-todo        ~/.config/opencode/skills/logseq-find-todo
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/retrofit         ~/.config/opencode/skills/logseq-retrofit
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/memory-update  ~/.config/opencode/skills/logseq-memory-update
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/recall-memory  ~/.config/opencode/skills/logseq-recall-memory
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/journal-update   ~/.config/opencode/skills/weft-journal-update
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/find-todo        ~/.config/opencode/skills/weft-find-todo
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/retrofit         ~/.config/opencode/skills/weft-retrofit
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/memory-update  ~/.config/opencode/skills/weft-memory-update
+ln -s ~/Development/Projects/fiatcode/ai-stack/skills/recall-memory  ~/.config/opencode/skills/weft-recall-memory
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/frontend-design  ~/.config/opencode/skills/frontend-design
 ln -s ~/Development/Projects/fiatcode/ai-stack/skills/blog-post        ~/.config/opencode/skills/blog-post
 ```
 
-OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `logseq:journal-update` resolution. Verified working on OpenCode 1.15.5.
+OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `weft:journal-update` resolution. Verified working on OpenCode 1.15.5.
 
-For memory recall, OpenCode uses its `instructions` config field instead of a hook: an entry in `~/.config/opencode/opencode.json` points at `~/Documents/fiat-codex/pages/AI Memory.md`, so OpenCode loads the hub as ambient context each session (the file is read directly — `load-ai-memory.sh` is not needed here). The `logseq-recall-memory` skill provides on-demand depth, same as on Claude Code. The hub file is created by the memory migration; until then the `instructions` entry is simply skipped.
+For memory recall, OpenCode uses its `instructions` config field instead of a hook: an entry in `~/.config/opencode/opencode.json` points at `~/Documents/fiat-codex/pages/AI Memory.md`, so OpenCode loads the hub as ambient context each session (the file is read directly — `load-ai-memory.sh` is not needed here). The `weft-recall-memory` skill provides on-demand depth, same as on Claude Code. The hub file is created by the memory migration; until then the `instructions` entry is simply skipped.
 
 ## Identity
 

@@ -1,15 +1,15 @@
 ---
 name: blog-post
-description: Write an Astro-format blog post for the user's site at ~/Development/Projects/fiatcode/site/src/content/blog — match the user's engineer-direct voice, concrete-situation opening, em-dash rhythm, story-led body, and punchy closer. Trigger this whenever the user asks to write, draft, or "blog about" something for their site ("write a blog post", "draft a post about X", "let's blog this", "write this up for the site"), or signals just-finished work is worth publishing ("that'd make a good post", "this should go on the blog"). Also trigger proactively at the end of a substantive build or research session when the work has a clean narrative arc and a real lesson — even if the user hasn't explicitly framed it as a post. Do not trigger for Logseq journal entries (that's `journal-update`), for one-line fixes, or for work the user hasn't approved as publishable.
+description: Write an Astro-format blog post for the user's site at ~/Development/Projects/fiatcode/site/src/content/blog — match the user's engineer-direct voice, concrete-situation opening, em-dash rhythm, story-led body, and punchy closer. Trigger this whenever the user asks to write, draft, or "blog about" something for their site ("write a blog post", "draft a post about X", "let's blog this", "write this up for the site"), or signals just-finished work is worth publishing ("that'd make a good post", "this should go on the blog"). Also trigger proactively at the end of a substantive build or research session when the work has a clean narrative arc and a real lesson — even if the user hasn't explicitly framed it as a post. Do not trigger for weft journal entries (that's `journal-update`), for one-line fixes, or for work the user hasn't approved as publishable.
 ---
 
 # Blog Post — fiatcode.dev
 
 > **If you're reading this file because you Read it directly, stop.** This skill is meant to be invoked through your agent harness's skill mechanism (Claude Code's `Skill` tool, OpenCode's `skill` tool) so the harness knows it's active. Reading SKILL.md inline routes around the skill machinery and tends to silently drop guardrails.
 
-> **Sibling skill** — `journal-update` is for the user's Logseq graph (terse, lowercase bullets). This skill is for *publishable* writing on `fiatcode.dev`. If the user says "log this" or "update logseq", that's the other skill. If they say "write a post" or "blog this", you're in the right place.
+> **Sibling skill** — `journal-update` is for the user's weft graph (terse, lowercase bullets). This skill is for *publishable* writing on `fiatcode.dev`. If the user says "log this" or "update weft", that's the other skill. If they say "write a post" or "blog this", you're in the right place.
 
-The user runs a personal blog at `fiatcode.dev`. It's an Astro site; posts live at `~/Development/Projects/fiatcode/site/src/content/blog/` as Markdown files with YAML frontmatter. Each post is a piece of *finished* writing — opinionated, technical, narrative — distinct from Logseq journal bullets which are just receipts of work.
+The user runs a personal blog at `fiatcode.dev`. It's an Astro site; posts live at `~/Development/Projects/fiatcode/site/src/content/blog/` as Markdown files with YAML frontmatter. Each post is a piece of *finished* writing — opinionated, technical, narrative — distinct from weft journal bullets which are just receipts of work.
 
 ## Who the author is (background anchor)
 

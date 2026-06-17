@@ -1,16 +1,16 @@
 ---
 name: memory-update
-description: Write a durable AI memory into the user's Logseq graph at ~/Documents/fiat-codex — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a property-tagged bullet. Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
+description: Write a durable AI memory into the user's weft graph at ~/Documents/fiat-codex — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a property-tagged bullet. Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
 ---
 
-# Logseq — Memory Update
+# weft — Memory Update
 
 > **Sibling skills.** `recall-memory` reads this store back (use it when you need
 > to find what's already remembered). `journal-update` writes the human-facing
 > worklog/knowledge base — a different region of the same graph. If the user is
 > logging *what they did*, that's `journal-update`, not this.
 
-The user keeps agent-facing memory in one Logseq page,
+The user keeps agent-facing memory in one weft page,
 `~/Documents/fiat-codex/pages/AI Memory.md`. This is the cross-tool, cross-session
 store: anything written here is meant to be recalled by any AI harness later.
 Your job when this skill triggers is to capture one durable fact as a
@@ -64,9 +64,7 @@ TZ='Asia/Jakarta' date '+%Y_%m_%d'   # for created:: [[yyyy_MM_dd]]
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
 (`references/voice.md`). One line. No AI-stock phrases (blocklist in
-`references/conventions.md`). Backtick any literal `#token` — a bare `#21` /
-`#13a` / `#perf` gets tag-parsed by Logseq into a junk tag page (see "Logseq
-syntax hazards" in `references/conventions.md`).
+`references/conventions.md`).
 
 ### Step 4 — Show diff and confirm
 
@@ -76,9 +74,7 @@ write is final. If they push back on wording or scope, fix it.
 
 ### Step 5 — Write
 
-Append the new bullet (or edit in place). Before treating the write as final,
-run the bare-hash grep over the hub page to catch any unbackticked `#token`
-("Logseq syntax hazards" in `references/conventions.md`). Never commit, never
+Append the new bullet (or edit in place). Never commit, never
 sync (`references/conventions.md`).
 
 ## What to never do
@@ -87,8 +83,6 @@ sync (`references/conventions.md`).
 - Don't write silently on a proactive trigger — always diff and confirm.
 - Don't duplicate an existing memory — update in place.
 - Don't use AI-stock phrases (`references/conventions.md`).
-- Don't leave a bare `#NN`/`#token` unbackticked — Logseq tag-parses it into a
-  junk tag page (`references/conventions.md`, "Logseq syntax hazards").
 - Don't commit or sync the graph.
 - Don't put recall-critical info inside a `{{query}}` block — the recall path is
   plaintext (`references/memory-schema.md`).

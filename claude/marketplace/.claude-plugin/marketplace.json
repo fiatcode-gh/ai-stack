@@ -8,14 +8,14 @@
   },
   "plugins": [
     {
-      "name": "logseq",
-      "description": "Logseq graph helpers for the fiat-codex graph: journal updates, TODO surfacing, and retrofit cleanup.",
+      "name": "weft",
+      "description": "weft graph helpers for the fiat-codex graph: journal updates, TODO surfacing, and retrofit cleanup.",
       "author": {
         "name": "fiatcode",
         "email": "103254895+fiatcode-gh@users.noreply.github.com"
       },
       "category": "knowledge-base",
-      "source": "./plugins/logseq"
+      "source": "./plugins/weft"
     },
     {
       "name": "frontend-design",

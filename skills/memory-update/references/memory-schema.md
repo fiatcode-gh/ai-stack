@@ -1,7 +1,7 @@
 # AI Memory — hub schema
 
 Shared by `memory-update` (writes) and `recall-memory` (reads). The store is a
-single Logseq page, `~/Documents/fiat-codex/pages/AI Memory.md`. This is
+single weft page, `~/Documents/fiat-codex/pages/AI Memory.md`. This is
 **agent-facing memory** — what an AI tool should recall to serve the user
 better — kept separate from the human-facing journal/knowledge pages that
 `journal-update` writes.
@@ -33,11 +33,12 @@ Each memory is one top-level bullet with plaintext block properties:
   `scope::` — a `global` preference can still record where it was learned.
 - `created::` — `[[yyyy_MM_dd]]` date page, pinned to WIB (see conventions).
 
-## Plaintext-first — the recall path never needs Logseq
+## Plaintext-first — the recall path never needs weft
 
 Block properties are literal text in the `.md` file. Any tool, `grep`, or `cat`
-reads them directly — no Logseq engine required. `{{query …}}` blocks render
-**only** inside Logseq and must **never** be part of the agent's recall path.
+reads them directly — no graph engine required. `{{query …}}` blocks are a
+Logseq-era rendering affordance (weft doesn't evaluate them) and must **never**
+be part of the agent's recall path.
 The hub may carry one or two as a human-browsing affordance; the agent ignores
 them.
 

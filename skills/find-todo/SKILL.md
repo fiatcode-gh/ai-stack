@@ -1,13 +1,13 @@
 ---
 name: find-todo
-description: Surface outstanding TODOs and LATERs from the user's Logseq graph at ~/Documents/fiat-codex — either filtered by a topic the user names ("what's open for Fruit Tracker?", "any TODOs on OpenClaw?", "show me my pending logseq tasks about X") or auto-pulled at the end of a session to remind the user of follow-ups touching whatever they just worked on. Trigger this whenever the user asks what's left to do, what's outstanding, what they were going to follow up on, or what pending items exist in their notes — phrasings include "what's open", "follow-ups", "pending", "still to do", "what was I going to revisit", and "show me TODOs". Also trigger proactively at the end of substantive work on a project to surface any stale TODOs touching it. Do not trigger when the user is asking about external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
+description: Surface outstanding TODOs and LATERs from the user's weft graph at ~/Documents/fiat-codex — either filtered by a topic the user names ("what's open for Fruit Tracker?", "any TODOs on OpenClaw?", "show me my pending weft tasks about X") or auto-pulled at the end of a session to remind the user of follow-ups touching whatever they just worked on. Trigger this whenever the user asks what's left to do, what's outstanding, what they were going to follow up on, or what pending items exist in their notes — phrasings include "what's open", "follow-ups", "pending", "still to do", "what was I going to revisit", and "show me TODOs". Also trigger proactively at the end of substantive work on a project to surface any stale TODOs touching it. Do not trigger when the user is asking about external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
 ---
 
-# Logseq — Find TODO
+# weft — Find TODO
 
-> **Sibling skills** in the same Logseq skill set: `journal-update` logs new work into today's journal. `retrofit` cleans up and promotes content across the graph. If the user wants to *add* a TODO or *log work*, that's `journal-update`. If they want to *promote / clean up* notes, that's `retrofit`.
+> **Sibling skills** in the same weft skill set: `journal-update` logs new work into today's journal. `retrofit` cleans up and promotes content across the graph. If the user wants to *add* a TODO or *log work*, that's `journal-update`. If they want to *promote / clean up* notes, that's `retrofit`.
 
-The user's Logseq graph at `~/Documents/fiat-codex` carries open work as `TODO` and `LATER` bullets, scattered across daily journals and a few pages. The graph has no built-in cross-project query UI for them — that's what this skill provides.
+The user's weft graph at `~/Documents/fiat-codex` carries open work as `TODO` and `LATER` bullets, scattered across daily journals and a few pages. The graph has no built-in cross-project query UI for them — that's what this skill provides.
 
 Your job, when this skill triggers, is to:
 
@@ -55,11 +55,11 @@ rg --line-number -e '^\s*-\s+(TODO|LATER)\b' ~/Documents/fiat-codex/journals/ ~/
 
 Then filter the matches by topic. For wiki-link topics, prefer exact match on `[[Topic]]` — that's the deliberate, indexed reference. Also accept bare-token mentions in the same bullet text (the user often writes a topic without bracketing when it's the obvious subject), but treat those as weaker evidence — flag them in the output so the user can spot false positives.
 
-**Sub-bullets matter.** A TODO with nested children is one item; capture the parent line *and* its immediate children (one level deep is enough for triage). Use indentation in the source file to detect nesting — Logseq uses tabs in journals and pages. The nested children carry the *why* and the *next step*; surfacing only the headline drops the most useful context.
+**Sub-bullets matter.** A TODO with nested children is one item; capture the parent line *and* its immediate children (one level deep is enough for triage). Use indentation in the source file to detect nesting — the graph mixes tabs (older desktop-era entries) and 2-space nesting (newer skill-written ones). The nested children carry the *why* and the *next step*; surfacing only the headline drops the most useful context.
 
 **Filter out closed work — conservatively.** Drop a TODO only on *unambiguous* evidence it's done: an explicit back-reference (*"DONE follow-up from `[[2026_04_22]]`"*) or a near-verbatim restatement of the TODO marked `DONE`. Plain token-overlap between a `DONE` and a `TODO` is the one brittle heuristic here — it is *not* enough to drop on. When overlap is suggestive but not conclusive, **surface the TODO and flag it** (`possibly done — overlaps with "DONE …"`) so the user adjudicates. Hiding a still-open item is the worse failure.
 
-Note: a deterministic dedup (real block-ref / marker state rather than text matching) would need a Datascript query via the Logseq HTTP API — out of scope for this filesystem-only skill, which is why the rule above stays conservative.
+Note: a deterministic dedup (real marker state rather than text matching) has no query engine to lean on — weft is a filesystem navigator, not a database — which is why the rule above stays conservative.
 
 **Date the journal TODOs.** Parse the filename (`yyyy_MM_dd.md`) to compute age in days. Page TODOs are floating — they don't carry an inception date, so show them as `page` without an age.
 
@@ -97,7 +97,7 @@ If the scope yielded **many** (>15), summarize at the top by sub-topic — *"5 t
 
 After presenting, offer the actions the user is most likely to want:
 
-- **"Mark X done."** Find the bullet, flip `TODO`/`LATER` to `DONE`, and (if the user did the work in this session) hand off to the `journal-update` skill to log it properly. Don't add a "done on [date]" stamp — Logseq tracks that itself via the marker change.
+- **"Mark X done."** Find the bullet, flip `TODO`/`LATER` to `DONE`, and (if the user did the work in this session) hand off to the `journal-update` skill to log it properly. Don't add a "done on [date]" stamp — the marker change is the record, and the journal date already locates it.
 - **"Pull X into today."** Append the TODO as a fresh bullet under today's journal so it shows up as active work. Leave the original in place — the user's graph treats the journal as an append-only log; rewriting old entries is for the `retrofit` skill, not this skill.
 - **"Promote X to a page-level TODO."** Move from journal to a relevant page (e.g. `[[Fruit Tracker]]`'s page) when the work is *unscheduled but worth not forgetting*. Confirm the destination page first.
 

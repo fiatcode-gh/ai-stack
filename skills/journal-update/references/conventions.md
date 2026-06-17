@@ -1,10 +1,10 @@
-# Logseq skill set — shared conventions
+# weft skill set — shared conventions
 
 Operational rules common to journal-update, find-todo, and retrofit. Loaded on demand; the SKILL.md files point here instead of restating them.
 
 ## Git and sync — never commit, never sync
 
-The graph at `~/Documents/fiat-codex` is in git. Do not run `git commit`. Do not run `logseq-sync`. Sync is a manual step the user owns — even reverts are theirs. If a write goes wrong, the user reverts via their own tooling.
+The graph at `~/Documents/fiat-codex` is in git. Do not run `git commit`. Do not sync the graph. Sync is a manual step the user owns — even reverts are theirs. If a write goes wrong, the user reverts via their own tooling.
 
 ## Block indentation — 2 spaces per nesting level
 
@@ -18,7 +18,7 @@ Nest child blocks with **2 spaces per level** — never a tab, never 4 spaces. A
     type:: feedback        # 2 (nesting) + 2 (property alignment) = 4 spaces
 ```
 
-Logseq parses both tabs and spaces, so 2-space stays Logseq-readable — but the graph is normalized to 2-space and mixed indentation reads as drift. Don't emit tabs even though Logseq's *desktop app* writes them on save; the user edits via peekseq + these skills, not the desktop app. Code **inside** fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence under its bullet follows the 2-space rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.
+weft parses both tabs and spaces, so 2-space stays readable — but the graph is normalized to 2-space and mixed indentation reads as drift. Don't emit tabs; older entries carry them from the retired Logseq desktop app (which wrote tabs on save), but the user now edits via weft + these skills. Code **inside** fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence under its bullet follows the 2-space rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.
 
 ## Scan exclusions
 
@@ -33,24 +33,16 @@ When scanning for drift, plain-text mentions, residue, or markers, exclude these
 
 `comprehensive`, `robust`, `seamlessly`, `leveraged`, `streamlined`, `cutting-edge`. The user's prose is plain; these are imports from the wrong register. retrofit's Cleanup treats them as scan targets; journal-update and retrofit both keep them out of their own output.
 
-## Logseq syntax hazards — backtick literal hashes
+## weft syntax hazards — backtick literal `[[links]]`
 
-Logseq tag-parses any bare `#token` in content into a tag page. A bare `#21`, `#13a`, `#188`, `#perf`, or `#bug` written as plain prose silently spawns a spurious tag page (`21`, `13a`, `perf`, …) that pollutes the graph's tag index — and cleaning it up later is a hand-backticking slog across every journal and page that emitted one. So: issue/PR/numeric refs and any literal `#word` you write as text must be wrapped in backticks, so they render as inline code instead of tags.
+weft renders a bare `[[X]]` in content as a live link *and* indexes it as a backlink. So a literal wiki-link *example* written as prose — naming the syntax, not actually linking the page — becomes a real link and spawns a spurious backlink on `pages/X.md`. When you mean the link form itself, wrap it in backticks so it renders as inline code; reserve a bare `[[Page Name]]` for when you genuinely intend the live link.
 
 ```
-✅  cleared the review backlog `#21`–`#26`; `#13a` fixed the archiver hang
-❌  cleared the review backlog #21–#26; #13a fixed the archiver hang
+✅  every `[[Page Name]]` you write becomes a backlink — match an existing page exactly
+❌  every [[Page Name]] you write becomes a backlink — match an existing page exactly
 ```
 
-The rule generalizes past digits: **backtick literal hashes unless a Logseq tag is genuinely intended.** Reserve unbackticked `#tag` / `#[[Multi Word]]` ONLY for a real tag you mean to create — for these worklog skills that is essentially never.
-
-**Self-check before declaring done.** After writing, grep the files you touched for an unbackticked hash and backtick any hit (excluding the scan exclusions above — a `#` inside a fenced block or URL is fine):
-
-```bash
-rg -n '(^|[^`])#\w' <files you touched>   # each hit = a #token Logseq will tag-parse; backtick it unless it's a deliberate tag
-```
-
-This is the same spirit as the "show diff and confirm" gate — a fast mechanical pass that catches the hazard before the user has to.
+(The old bare-`#NN` / `#token` backtick rule is retired: it existed only because Logseq desktop tag-parsed `#21` into a junk page, and Logseq desktop is gone — weft treats `#` as plain text, nothing tag-parses it.)
 
 ## Substance bar — page promotion
 
