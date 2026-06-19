@@ -132,6 +132,7 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 *Content quality:*
 
 - **TODO without an actionable.** A `TODO` whose body is a vague *"think about X"* or *"contribute to Y"* — propose either making it concrete or moving to `LATER` / `[[Inbox]]`.
+- **Process-recital bullets.** A `process —` sub-bullet that only restates the standard pipeline (`brainstorm → spec → plan → subagent-driven-development → ship`) or lists model-tier assignments (*"haiku implementers, sonnet reviewers, opus review"*), with no finding the process actually produced — boilerplate; propose deletion. Keep `process —` bullets that carry a real finding (a review that caught a bug, a resume mechanic that bit, a pre-publish state-check). See the "Don't recite the process" rule in `references/voice.md`.
 
 **Scan exclusions — important.** When scanning for drift, exclude `:LOGBOOK:` blocks, code fences, inline code, URLs, and the current page's own self-mentions. The full list and the reason it matters are in `references/conventions.md`.
 

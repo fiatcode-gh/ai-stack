@@ -71,6 +71,8 @@ Default ordering when the shape isn't obvious: `symptom → fix → why → diff
 
 Capture only what's real. Don't invent a `difficulty:` to fill a slot if nothing was hard; don't add `validated by:` if you didn't actually verify. The roles are scaffolding, not a form to fill in.
 
+**Don't recite the process.** The standard execution workflow — brainstorm → spec → plan → subagent-driven-development → TDD → ship — is durable AI Memory, not per-entry worklog. A `process —` bullet earns its place only when the process *produced something worth recording*: a review that caught a real bug, a resume mechanic that bit, a state-check that mattered before publishing. A bare pipeline recital (`brainstorm → spec → plan → N TDD tasks → ship`) or a model-tier roster (*"haiku implementers, sonnet reviewers, opus whole-branch review"*) is session mechanics — drop it. Test: strip the arrows and skill/model names; if nothing but *"I followed my usual workflow"* remains, the bullet is boilerplate. Contrast — `process — subagent-driven (1 task, TDD); review caught a missing client-side null guard + two thin test asserts, fixed before close` keeps its place because the finding, not the pipeline, is the content.
+
 **Always nest sub-bullets directly under the DONE bullet.** Task-scoped notes stay attached to the task they're about — there is no separate `Lessons from [[X]]` anchor pattern; just nest. Example:
 
 ```
