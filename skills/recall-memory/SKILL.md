@@ -1,6 +1,6 @@
 ---
 name: recall-memory
-description: Read back the user's stored AI memories from their weft graph at ~/Documents/fiat-codex — searches the hub page pages/AI Memory.md (and any graduated AI Memory/<slug> pages) for durable facts the agent recorded earlier: preferences, working-style feedback, project constraints, external references. Trigger when you need to know whether something about the user or a project was remembered before acting ("what do I know about how they like X?", "any stored preferences for this project?"), or when a session-start memory line looks relevant and you need its detail. Read-only — never writes (that is memory-update). Distinct from find-todo, which surfaces open TODOs from the human journal, not agent memory.
+description: "Read back the user's stored AI memories from their weft graph at ~/Documents/fiat-codex — searches the hub page pages/AI Memory.md (and any graduated AI Memory/<slug> pages) for durable facts the agent recorded earlier: preferences, working-style feedback, project constraints, external references. Trigger when you need to know whether something about the user or a project was remembered before acting (\"what do I know about how they like X?\", \"any stored preferences for this project?\"), or when a session-start memory line looks relevant and you need its detail. Read-only — never writes (that is memory-update). Distinct from find-todo, which surfaces open TODOs from the human journal, not agent memory."
 ---
 
 # weft — Recall Memory
