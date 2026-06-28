@@ -59,7 +59,7 @@ For unprompted promotion-candidate discovery (user said *"any pages I should be 
 3. Draft the new page (or at minimum the lead line) and show it. Pages should be earned by *substance*, not first-mention — if you can only fill the lead line and a one-liner, it might be a [[Glossary stub]] rather than a real page.
 4. After the user confirms the page, chain into **Retrofit Refs** to swap plain-text mentions to wiki-links. Don't do this silently — confirm.
 
-**Distill before authoring.** Before drafting a fresh page, `rg <topic>` across journals and pages and pull whatever the user already wrote about it. Distill from their existing language — voice is pre-calibrated and the facts are pre-validated. Fresh prose is the higher-risk path; fall back to it only when no ambient material exists, and lean on Context7 / WebFetch when the page is about an external tool whose current behavior may have drifted from memory.
+**Distill before authoring.** Before drafting a fresh page, `rg <topic>` across journals and pages and pull whatever the user already wrote about it. Distill from their existing language — voice is pre-calibrated and the facts are pre-validated. Fresh prose is the higher-risk path; fall back to it only when no ambient material exists, and lean on your harness's web/library-doc tooling when the page is about an external tool whose current behavior may have drifted from memory.
 
 ### Operation 2 — Retrofit Refs
 

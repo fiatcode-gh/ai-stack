@@ -1,0 +1,8 @@
+{
+  "skills": [
+    "~/Development/Projects/fiatcode/ai-stack/skills"
+  ],
+  "extensions": [
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"
+  ]
+}

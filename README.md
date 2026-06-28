@@ -116,6 +116,35 @@ OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` fi
 
 For memory recall, OpenCode uses its `instructions` config field instead of a hook: an entry in `~/.config/opencode/opencode.json` points at `~/Documents/fiat-codex/pages/AI Memory.md`, so OpenCode loads the hub as ambient context each session (the file is read directly — `load-ai-memory.sh` is not needed here). The `weft-recall-memory` skill provides on-demand depth, same as on Claude Code. The hub file is created by the memory migration; until then the `instructions` entry is simply skipped.
 
+### Pi
+
+Minimal adapter — a thin port of the `weft` hook layer onto the
+[@earendil-works/pi-coding-agent](https://pi.dev) terminal harness, plus
+the same single-source-of-truth wiring Claude Code and OpenCode use.
+
+Install: two lines in `~/.pi/agent/settings.json` (merge with whatever's
+there) plus one AGENTS.md symlink. See [`pi/README.md`](./pi/README.md)
+for the full instructions.
+
+What it does:
+
+- **Skills** — discovered from `skills/` via a single `skills:` array
+entry. pi implements the [Agent Skills standard](https://agentskills.io/specification),
+so the same SKILL.md files work across all three harnesses with no
+per-harness edits. Two SKILL.md files lost their Claude-Code-specific
+tool names in favor of harness-agnostic phrasing when this adapter
+landed — keep them out going forward.
+- **Doctrine** — `agents/GLOBAL.md` is symlinked to
+`~/.pi/agent/AGENTS.md` (pi reads it natively).
+- **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
+`hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
+appends `~/Documents/fiat-codex/pages/AI Memory.md` to the system
+prompt on every turn. Silent no-op when the hub is missing or empty —
+same failure-mode contract as the shell hook. `recall-memory` is the
+on-demand depth layer, same as on the other harnesses.
+- **Not** a `pi install`-able package. ai-stack stays a directory repo
+so all three harnesses share one artifact.
+
 ## Identity
 
 Marketplace and plugin authored as `fiatcode <103254895+fiatcode-gh@users.noreply.github.com>` — personal persona, distinct from the work identity used in work repos.

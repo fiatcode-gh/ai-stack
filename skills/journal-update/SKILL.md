@@ -55,7 +55,7 @@ Tier the recon to the work; run the reads in parallel.
 
 Compute today's date pinned to WIB (the `TZ='Asia/Jakarta' date …` commands in Graph layout). If today's journal already has content, read it carefully. You're appending, not overwriting. Don't duplicate an entry that's already there in a different phrasing.
 
-**When uncertain about an external fact** — a tool's current behavior, an upstream version, an API's syntax, a service's auth modes — don't speculate. Query Context7 (`mcp__plugin_context7_context7__query-docs`) for library/SDK docs, or use WebFetch for upstream README/release notes. Stale model knowledge on fast-moving tools is a real risk and the graph's value is accuracy — a wrong "gotcha" written into a page is harder to spot later than no gotcha at all.
+**When uncertain about an external fact** — a tool's current behavior, an upstream version, an API's syntax, a service's auth modes — don't speculate. Use whatever web/library-doc tooling your harness ships for upstream docs and release notes. Stale model knowledge on fast-moving tools is a real risk and the graph's value is accuracy — a wrong "gotcha" written into a page is harder to spot later than no gotcha at all.
 
 ### Step 2 — Distill what happened
 
@@ -93,7 +93,7 @@ When you do create or extend a page, match one of these patterns. Read `referenc
 - **Glossary/stub** — one or two lines pointing at the canonical page. Example: `Fedora Kinoite.md` → `Fedora Kinoite Installation.md`.
 - **Pattern** — `[[Pattern]] — *when it bites:*` opener; then `Why it sneaks in` / `Why it's easy to miss`, `Sightings` (with date pages and PR links), `Heuristics`, `See also`. Examples: `Controller-Widget Wiring Split.md`, `Bounded Fan-out.md`, `Lifecycle-Aware State Versioning.md`. **Substance bar** for promoting a sighting to a `[[Pattern]]` page: see `references/conventions.md`.
 
-**Distill before authoring.** Before drafting a new page from scratch, grep existing pages and journals for ambient mentions of the topic. If multiple mentions exist, distill them into the new page — the voice is already calibrated and the facts are pre-validated. Author fresh only when no ambient material exists; in that case, lean on Context7 / WebFetch for accuracy. The lowest-risk pages today were the [[Service]] pages distilled from `Server Stack.md` and `OpenClaw.md`; the highest-risk were [[Tool]] pages that needed fresh "how I use it" content.
+**Distill before authoring.** Before drafting a new page from scratch, grep existing pages and journals for ambient mentions of the topic. If multiple mentions exist, distill them into the new page — the voice is already calibrated and the facts are pre-validated. Author fresh only when no ambient material exists; in that case, lean on your harness's web/library-doc tooling for accuracy. The lowest-risk pages today were the [[Service]] pages distilled from `Server Stack.md` and `OpenClaw.md`; the highest-risk were [[Tool]] pages that needed fresh "how I use it" content.
 
 **Tag prefix for new pages.** Every new page (except top-level projects) opens with a tag wiki-link that categorizes it for the graph's index pages. The graph currently has five tags:
 
