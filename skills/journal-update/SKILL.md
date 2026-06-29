@@ -53,7 +53,7 @@ Tier the recon to the work; run the reads in parallel.
 - **Appending a DONE bullet to an existing day** (light): read today's journal plus one recent non-empty day to re-calibrate voice, and `ls ~/Documents/fiat-codex/pages/` so your wiki-links match existing page names. That's enough to match the register and avoid forking a page name.
 - **Creating or extending a page** (full): also read 3 recent journal entries (today + 2 prior non-empty days) and the 2 pages closest to what you're touching — you need their structure before you mirror it, and the extra context is what prevents duplicate pages and shape drift.
 
-Compute today's date pinned to WIB (the `TZ='Asia/Jakarta' date …` commands in Graph layout). If today's journal already has content, read it carefully. You're appending, not overwriting. Don't duplicate an entry that's already there in a different phrasing.
+Compute today's date pinned to WIB (the `TZ='Asia/Jakarta' date …` commands in Graph layout). **Re-run the date commands on every invocation** — a session can roll across midnight, in which case a date cached from a prior turn targets yesterday's file and the write succeeds silently under the wrong day. If today's journal already has content, read it carefully — you're inserting into an existing structure (Step 5b), not overwriting it. Don't duplicate an entry that's already there in a different phrasing.
 
 **When uncertain about an external fact** — a tool's current behavior, an upstream version, an API's syntax, a service's auth modes — don't speculate. Use whatever web/library-doc tooling your harness ships for upstream docs and release notes. Stale model knowledge on fast-moving tools is a real risk and the graph's value is accuracy — a wrong "gotcha" written into a page is harder to spot later than no gotcha at all.
 
@@ -93,14 +93,14 @@ When you do create or extend a page, match one of these patterns. Read `referenc
 - **Glossary/stub** — one or two lines pointing at the canonical page. Example: `Fedora Kinoite.md` → `Fedora Kinoite Installation.md`.
 - **Pattern** — `[[Pattern]] — *when it bites:*` opener; then `Why it sneaks in` / `Why it's easy to miss`, `Sightings` (with date pages and PR links), `Heuristics`, `See also`. Examples: `Controller-Widget Wiring Split.md`, `Bounded Fan-out.md`, `Lifecycle-Aware State Versioning.md`. **Substance bar** for promoting a sighting to a `[[Pattern]]` page: see `references/conventions.md`.
 
-**Distill before authoring.** Before drafting a new page from scratch, grep existing pages and journals for ambient mentions of the topic. If multiple mentions exist, distill them into the new page — the voice is already calibrated and the facts are pre-validated. Author fresh only when no ambient material exists; in that case, lean on your harness's web/library-doc tooling for accuracy. The lowest-risk pages today were the [[Service]] pages distilled from `Server Stack.md` and `OpenClaw.md`; the highest-risk were [[Tool]] pages that needed fresh "how I use it" content.
+**Distill before authoring.** Before drafting a new page from scratch, grep existing pages and journals for ambient mentions of the topic. If multiple mentions exist, distill them into the new page — the voice is already calibrated and the facts are pre-validated. Author fresh only when no ambient material exists; in that case, lean on your harness's web/library-doc tooling for accuracy. The lowest-risk pages today were the `[[Service]]` pages distilled from `Server Stack.md` and `OpenClaw.md`; the highest-risk were `[[Tool]]` pages that needed fresh "how I use it" content.
 
 **Tag prefix for new pages.** Every new page (except top-level projects) opens with a tag wiki-link that categorizes it for the graph's index pages. The graph currently has five tags:
 
 | Tag | When to use | Examples |
 |---|---|---|
 | `[[Tool]]` | Programs, languages, frameworks, CLIs you use | Flutter, Spring, weft, Fish |
-| `[[Service]]` | Self-hosted services running in [[Server Stack]] | Authelia, Traefik, ntfy, Vaultwarden |
+| `[[Service]]` | Self-hosted services running in `[[Server Stack]]` | Authelia, Traefik, ntfy, Vaultwarden |
 | `[[Concept]]` | Domain ideas, architectural patterns worth remembering | (empty index — populate as you go) |
 | `[[Pattern]]` | Recurring gotchas, debugging heuristics, architectural shapes | Controller-Widget Wiring Split, Bounded Fan-out, Lifecycle-Aware State Versioning |
 | `[[How-to]]` | Procedural notes worth replaying | Logseq Sync Using Git, Tailscale Exit Node Setup |
@@ -109,9 +109,23 @@ Top-level projects like `[[Fruit Tracker]]`, `[[OpenClaw]]`, `[[Server Stack]]` 
 
 ### Step 5 — Write and show
 
-Make the edits. Then show the user a focused diff:
+The write has three sub-steps in order. **Don't skip the insertion-point decision** — that's the bug this skill exists to prevent (see the rationale at the end of this section).
 
-- The journal entries you added (full text of new bullets).
+**5a. Re-pin today's date and filename.** Run the `TZ='Asia/Jakarta' date` commands again. A long session can roll across midnight, in which case the filename from Step 1 is stale and a write would land in yesterday's file silently. Show the resolved filename in your proposal — *which file you're about to write* is part of the diff, not an implementation detail.
+
+**5b. Decide the insertion point.** The day's journal is grouped, not streamed. Read the existing file before writing (you already did in Step 1; re-read if it has grown since). Apply these rules in order:
+
+1. **Existing project group matches the bullet's primary wiki-link** → insert at the end of that group, immediately after the last same-project bullet and before the next project's group.
+2. **No matching group, but other project groups are present** → create a new project group. Default placement: above any meta/skill/housekeeping block at the bottom; otherwise at the bottom.
+3. **Empty file, or only meta/housekeeping entries** → append at the bottom (the project group *is* the new content).
+
+*Primary wiki-link* = the first root-level project page (`[[Eventur]]`, `[[Neovim]]`, `[[AI Stack]]`, etc.) appearing in the DONE headline. Cross-project bullets go under the primary project; secondary links stay inline in the headline.
+
+Meta entries — skill iterations, graph housekeeping, retrospectives — sort to the bottom of the day regardless of when they happened. They don't break up project groups; the project signal stays clean above them.
+
+**5c. Apply and show.** Make the edit. Then show the user a focused diff:
+
+- The journal entries you added (full text of new bullets), with the line range they now occupy and the project group they're slotted into.
 - Each page touched, with a one-line summary of what changed.
 
 Ask: "Anything to tweak?" Wait for the green light before treating the entry as final. If they push back on phrasing or wiki-link choice, fix it — the goal is voice match, not your draft surviving.
@@ -122,12 +136,16 @@ Ask: "Anything to tweak?" Wait for the green light before treating the entry as 
 
 Never commit or sync — see `references/conventions.md`.
 
+**Why the insertion-point decision is binding, not stylistic.** When each invocation appends to the literal end of the file, the day's journal becomes a stream with no project signal — a `[[Neovim]]` fix lands next to an `[[Eventur]]` follow-up which lands next to a `[[Fruit Tracker]]` PR review. Reading top-to-bottom bounces between contexts and the cross-reference patterns in `references/voice.md` ("same wiring-split footgun as the polygon fix earlier today") stop working, because *earlier* and *later* are no longer meaningful positions in the file. The grouping is the journal's primary navigation aid; the append-at-end habit erodes it on every re-invocation. Step 5b is the explicit fix.
+
 ## What to never do
 
 - Don't write multi-sentence prose bullets. If a bullet has three commas and a "moreover," rewrite it.
 - Don't fabricate ClickUp/GitHub/PR links. If you don't have the URL, omit the link or leave a `TODO link` placeholder for the user.
 - Don't use AI-stock phrases. The user's prose is plain; yours should be too — the blocklist is in `references/conventions.md`.
-- Don't reformat or delete existing *substantive* bullets in today's journal. Append only, unless the user asks for cleanup.
+- **Don't append to the literal end of the file when today's journal already has a project group for the bullet's project** — slot into that group per Step 5b rule 1. The append-at-end pattern is the exact bug this skill exists to prevent; "Append only" was the wrong binding directive because it encouraged it.
+- **Don't trust a cached date from a prior turn.** Re-run `TZ='Asia/Jakarta' date` in Step 5a before opening the file; a long session can roll across midnight and target yesterday's file silently. The user's journal entry logged under the wrong date is one of the harder bugs to spot later.
+- Don't reformat or delete existing *substantive* bullets in today's journal, unless the user asks for cleanup. Inserting into a project group is not reformatting; rewriting existing prose is.
 - The one exception: `- nothing notable` is a placeholder for an empty day, not real content. If the day has actual work to log now, replace the stub with the new bullet. Don't keep `- nothing notable` sitting above real entries — it reads as a contradiction. Same for `- nothing happened` or other obvious empty-day stubs the user has used.
 
 ## When in doubt
