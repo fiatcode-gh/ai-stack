@@ -5,13 +5,14 @@ Minimal port of [ai-stack](../README.md) onto the
 
 ## Install
 
-Two lines in `~/.pi/agent/settings.json` (merge with whatever's already
-there):
+Lines to merge into `~/.pi/agent/settings.json` (preserve any other keys
+already there):
 
 ```json
 {
   "skills": [
-    "~/Development/Projects/fiatcode/ai-stack/skills"
+    "~/Development/Projects/fiatcode/ai-stack/skills",
+    "~/Development/Projects/fiatcode/ai-stack/pi/skills"
   ],
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"
@@ -19,37 +20,62 @@ there):
 }
 ```
 
+The first `skills` path is the harness-agnostic layer (read by Claude
+Code and OpenCode via their own adapters). The second is the pi-native
+workflow-skill layer (`pi-sdd`, `pi-plans`, `pi-parallel`, `pi-review`)
+that names `pi-subagents` roles by type and wouldn't translate to the
+other harnesses.
+
 Plus one symlink so pi picks up the global doctrine:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ```
 
-After editing `settings.json`, restart pi (or `/reload`) for the changes to
-take effect. The startup header should list all eight skills
-(`/skill:journal-update` etc. should autocomplete).
+After editing `settings.json`, restart pi (or `/reload`) for the changes
+to take effect. The startup header should list every skill — the
+harness-agnostic ones (`/skill:journal-update`, etc.) and the pi-native
+workflow ones (`/skill:pi-sdd`, etc.).
 
 ## What this is (and isn't)
 
 This is **not** a `pi install`-able package. ai-stack stays a directory
 repo, the same one Claude Code and OpenCode already symlink into. The
-`pi/` directory holds the thin adapter surface pi needs:
+`pi/` directory holds the pi-specific adapter surface:
 
 - `extensions/ai-memory.ts` — the pi port of `hooks/load-ai-memory.sh`.
   Reads `~/Documents/fiat-codex/pages/AI Memory.md` on every turn and
   appends it to the system prompt. Silent no-op when the hub is missing
   or empty (same failure-mode contract as the shell hook). The
   `recall-memory` skill is the on-demand depth layer in both harnesses.
+- `skills/<name>/SKILL.md` — pi-native workflow skills (currently
+  `pi-sdd`; `pi-plans`, `pi-parallel`, and `pi-review` to follow).
+  These can name `pi-subagents` roles by type and reference pi-specific
+  tooling, unlike the harness-agnostic skills at `../skills/` which
+  must describe behavior in tool-neutral terms. Registered in
+  `settings.json` via the `skills` array, alongside the harness-agnostic
+  path. The family uses a `pi-` prefix to keep the namespace obvious in
+  `/skill:` autocomplete and `ls` listings.
 
 The Claude Code `hooks/` directory and `claude/marketplace/` tree stay
 Claude-Code-only. Pi doesn't import or symlink any of that.
 
 ## Maintenance
 
-- **Edit a skill?** It's in `skills/<name>/SKILL.md` — same canonical
-  source Claude Code and OpenCode read. No pi-specific edits needed
-  unless the prose mentions a Claude-Code-only tool name (those were
-  removed when this adapter landed; keep them out).
+- **Edit a harness-agnostic skill?** It's in `skills/<name>/SKILL.md` —
+  same canonical source Claude Code and OpenCode read. Three-way
+  consumers, no pi-specific edits. The existing pi-discovery path
+  (`skills:` array in settings.json) auto-registers changes after
+  `/reload`.
+- **Edit a pi-native workflow skill?** It's in
+  `pi/skills/<name>/SKILL.md` and references `pi-subagents` by role
+  name and tool signature. Keep it pi-only: do not move it to `skills/`,
+  it won't make sense on Claude Code or OpenCode. The `pi-skills` path
+  in `settings.json` registers it after `/reload`.
+- **Add a new pi-* skill?** Keep the `pi-` prefix so the family
+  clusters visually. Read [`pi/skills/pi-sdd/references/sdd-role-mapping.md`](skills/pi-sdd/references/sdd-role-mapping.md)
+  before authoring — it's the single source for slot→role mapping and
+  dispatch-shape gotchas every pi-* skill must respect.
 - **Edit `agents/GLOBAL.md`?** Symlinked, no work needed.
 - **Edit the hub path?** `pi/extensions/ai-memory.ts`, the `HUB`
   constant at the top. No other surface cares about that path.
