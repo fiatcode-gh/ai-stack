@@ -18,6 +18,8 @@
 
 Doctrine citation sweep completed 2026-06-30 across `pi-sdd`, `pi-executing-plans`, `pi-plans`, `pi-review` — all references now resolve to local `pi-*` doctrine skills. No more upstream-style names.
 
+**Correction 2026-07-02:** the 2026-06-30 sweep missed the workflow hand-off names — pi-sdd cited finishing-a-development-branch and pi-plans routed to upstream executing-plans/writing-plans until the 2026-07-02 hardening pass fixed them. Sweeps must grep for ALL upstream names, not just the doctrine trio (see PROMPT-UPSTREAM-SYNC.md step 6).
+
 ## Field-validation matrix
 
 Per-skill status as of 2026-07-01:
@@ -225,3 +227,13 @@ No standalone port needed. The pi-subagents dispatch flag is the equivalent of t
 4. ✅ pi-executing-plans vs pi-sdd: distinct execution modes, not supersession — both ports needed
 
 No open questions remain for the port plan. Next phase: field-test the 11-skill set end-to-end (see `FIELD-TEST-PREP.md`).
+
+## Sync state (used by pi/PROMPT-UPSTREAM-SYNC.md)
+
+| Upstream | Pinned | Where |
+|---|---|---|
+| obra/superpowers | `896224c` (v6.0.3) | `~/Development/Projects/_temp/superpowers` |
+| pi-subagents | `0.32.0` | `~/.pi/agent/npm/node_modules/pi-subagents` |
+| pi (@earendil-works/pi-coding-agent) | `0.80.3` | extension API surface used by pi/extensions/*.ts |
+
+Last synced: 2026-07-02. Update this table on every sync run.

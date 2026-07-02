@@ -59,8 +59,7 @@ repo, the same one Claude Code and OpenCode already symlink into. The
   language skill triggering is best-effort per pi's docs ("models don't
   always read the SKILL.md body") — the bootstrap primes the model to
   consult skills rather than improvising with bash.
-- `skills/<name>/SKILL.md` — pi-native workflow skills (currently
-  `pi-sdd`; `pi-plans`, `pi-parallel`, and `pi-review` to follow).
+- `skills/<name>/SKILL.md` — pi-native workflow skills — the full 11-skill pi-* family (see `skills/`); PORT-PLAN.md has the coverage map.
   These can name `pi-subagents` roles by type and reference pi-specific
   tooling, unlike the harness-agnostic skills at `../skills/` which
   must describe behavior in tool-neutral terms. Registered in
@@ -81,8 +80,8 @@ Claude-Code-only. Pi doesn't import or symlink any of that.
 - **Edit a pi-native workflow skill?** It's in
   `pi/skills/<name>/SKILL.md` and references `pi-subagents` by role
   name and tool signature. Keep it pi-only: do not move it to `skills/`,
-  it won't make sense on Claude Code or OpenCode. The `pi-skills` path
-  in `settings.json` registers it after `/reload`.
+  it won't make sense on Claude Code or OpenCode. The second entry in
+  `settings.json`'s `skills` array registers it after `/reload`.
 - **Add a new pi-* skill?** Keep the `pi-` prefix so the family
   clusters visually. Read [`pi/skills/pi-sdd/references/sdd-role-mapping.md`](skills/pi-sdd/references/sdd-role-mapping.md)
   before authoring — it's the single source for slot→role mapping and
