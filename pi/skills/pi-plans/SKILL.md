@@ -1,6 +1,6 @@
 ---
 name: pi-plans
-description: "AUTO-INVOKE when the user has a spec ready and needs an implementation plan — when handing off from `pi-brainstorming` (a spec just got written to `docs/specs/`), when the user asks to `plan this`, `break this down`, `decompose this`, `draft an implementation plan`, or when the user has a spec and says `next step`. Produces a plan at `docs/plans/YYYY-MM-DD-<feature>.md` with bite-sized tasks — 3-5 tasks for `pi-executing-plans` (simple, inline execution) or 7+ tasks for `pi-sdd` (per-task subagent dispatch). Each task self-contained with TDD steps, file paths, and verification commands. Skip when no spec exists (use `pi-brainstorming` first), when the spec is already a plan (use `pi-executing-plans` to execute), or for 1-line fixes."
+description: "AUTO-INVOKE when the user has a spec ready and needs an implementation plan — when handing off from `pi-brainstorming` (a spec just got written to `docs/specs/`), when the user asks to `plan this`, `break this down`, `decompose this`, `draft an implementation plan`, or when the user has a spec and says `next step`. Produces a plan at `docs/plans/YYYY-MM-DD-<feature>.md` with bite-sized tasks — 3–6 tasks for `pi-executing-plans` (simple, inline execution) or 7+ tasks for `pi-sdd` (per-task subagent dispatch). Each task self-contained with TDD steps, file paths, and verification commands. Skip when no spec exists (use `pi-brainstorming` first), when the spec is already a plan (use `pi-executing-plans` to execute), or for 1-line fixes."
 ---
 
 # pi-plans — Plan Authoring in pi
@@ -11,7 +11,7 @@ description: "AUTO-INVOKE when the user has a spec ready and needs an implementa
 
 ## What this is
 
-Authoring work, not execution work. You produce a plan file that `pi-sdd` consumes. The plan must be complete enough that a fresh-implementer subagent (`worker`) can execute each task with zero codebase context and questionable taste. Read upstream `writing-plans/SKILL.md` for the full methodology; this document annotates the pi-specific deltas and condenses the rules.
+Authoring work, not execution work. You produce a plan file that `pi-sdd` consumes. The plan must be complete enough that a fresh-implementer subagent (`worker`) can execute each task with zero codebase context and questionable taste. The full methodology is condensed below (provenance: upstream writing-plans); this document is self-contained.
 
 **Announce at start:** "I'm using `pi-plans` to author the implementation plan."
 
@@ -133,7 +133,7 @@ Every plan starts with this header. The required-sub-skill line points at `pi-sd
 ```markdown
 # [Feature Name] Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use pi-sdd (recommended) or the upstream `executing-plans` skill to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use pi-sdd (7+ tasks, recommended) or pi-executing-plans (3–6 tasks, inline) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** [One sentence describing what this builds]
 
@@ -250,15 +250,15 @@ After saving the plan, offer the execution choice:
 >
 > **1. Subagent-Driven (`pi-sdd`, recommended)** — I dispatch a fresh subagent per task, review between each task in pi, fix wave, final whole-branch review. Stays in this session.
 >
-> **2. Cross-Session Execution (`executing-plans` upstream)** — Execute the plan in a parallel session, batch execution with checkpoints.
+> **2. Inline Execution (`pi-executing-plans`)** — I execute the plan step-by-step in this session as a single agent, you review at task checkpoints. Right-sized for 3–6 task plans.
 >
 > **Which approach?"**
 
 **If pi-sdd is chosen:** REQUIRED SUB-SKILL: use `pi-sdd`. The plan is consumed as the input plan file; the rest is the SDD process.
 
-**If `executing-plans` is chosen:** REQUIRED SUB-SKILL: use upstream `executing-plans`. Cross-session handoff requires the human's involvement at checkpoints.
+**If `pi-executing-plans` is chosen:** REQUIRED SUB-SKILL: use `pi-executing-plans`. The plan is consumed as the input plan file; user reviews at task boundaries.
 
-**Default to `pi-sdd` unless the human is asking for cross-session execution.** The cross-session flow is the exception (multi-hour plans where the user wants to step away).
+**Default to `pi-sdd` for 7+ task plans, `pi-executing-plans` for 3–6.** Cross-session execution (a parallel pi session running pi-executing-plans on the same plan file) is the exception for multi-hour plans where the user steps away.
 
 ## Red flags / never do
 
