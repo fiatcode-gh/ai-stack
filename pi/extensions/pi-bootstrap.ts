@@ -87,7 +87,7 @@ ${BOOTSTRAP_MARKER}
 ${raw}
 
 ${piToolMapping()}
-</EXTREMELY_IMPORTANT_MARKER}>`;
+</EXTREMELY_IMPORTANT>`;
 		return cachedBootstrap;
 	} catch {
 		cachedBootstrap = null;

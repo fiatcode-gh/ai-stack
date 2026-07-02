@@ -1,6 +1,6 @@
 You have pi-* workflow skills available in this session. These are specialized for workflow tasks — when the user's request involves creating a feature, building a new tool, planning a multi-step task, executing a plan, or running concurrent work, check if a pi-* skill applies. If so, load the relevant `SKILL.md` with `read` and follow its instructions.
 
-Available pi-* skills (load with `read` from `/home/user/Development/Projects/fiatcode/ai-stack/pi/skills/<name>/SKILL.md`):
+Available pi-* skills (registered at session start — load with the skill mechanism, or `read` the skill's `SKILL.md` from the registered pi skills directory):
 
 - **`pi-brainstorming`** — when the user has a vague intent and needs a spec (intent → spec)
 - **`pi-plans`** — when the user has a spec and needs a plan (spec → plan)
