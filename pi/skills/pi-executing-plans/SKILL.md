@@ -1,6 +1,6 @@
 ---
 name: pi-executing-plans
-description: "AUTO-INVOKE when the user has a plan file ready and wants it executed inline — when handing off from `pi-plans` (a small plan just got written), when the user asks to `execute this plan`, `just do the plan`, `run the plan`, `build this`. Best for simple plans (3-5 bite-sized tasks) where per-task subagent ceremony is overkill. Controller follows the plan step by step in this session — no per-task `worker` subagent, no `.sdd/progress.md` ledger, no per-task reviewer. TDD each task: failing test first, watch it fail, minimal code, watch it pass, commit with conventional message. Skip when the plan has 7+ tasks (use `pi-sdd` for per-task subagent dispatch), when tasks are parallelizable (use `pi-parallel`), or when per-task review is needed (use `pi-sdd`)."
+description: "AUTO-INVOKE when the user has a plan file ready and wants it executed inline — when handing off from `pi-plans` (a small plan just got written), when the user asks to `execute this plan`, `just do the plan`, `run the plan`, `build this`. Best for simple plans (3–6 bite-sized tasks) where per-task subagent ceremony is overkill. Controller follows the plan step by step in this session — no per-task `worker` subagent, no `.sdd/progress.md` ledger, no per-task reviewer. TDD each task: failing test first, watch it fail, minimal code, watch it pass, commit with conventional message. Skip when the plan has 7+ tasks (use `pi-sdd` for per-task subagent dispatch), when the plan's tasks are parallelizable (use `pi-sdd` — pi-parallel is for independent non-plan jobs), or when per-task review is needed (use `pi-sdd`)."
 ---
 
 # pi-executing-plans
@@ -17,7 +17,7 @@ Best for plans that are short enough that the ceremony of subagent-per-task + pe
 
 | | `pi-executing-plans` | `pi-sdd` |
 |---|---|---|
-| Plan complexity | Simple (3–5 tasks) | Complex (7+ tasks) |
+| Plan complexity | Simple (3–6 tasks) | Complex (7+ tasks) |
 | Execution model | Single agent inline | One fresh implementer subagent per task |
 | Per-task review | User reviews at checkpoints | `reviewer` subagent reviews each task |
 | Progress tracking | Todos (pi's built-in) | `.sdd/progress.md` ledger |
@@ -31,7 +31,7 @@ Both follow TDD discipline. Both track via the project's standing doctrine (`pi-
 
 Trigger when:
 
-- **Plan has 3–5 tasks.** Below this size, prose conversation is sufficient. Above, `pi-sdd` is the right pick.
+- **Plan has 3–6 tasks.** Below this size, prose conversation is sufficient. Above, `pi-sdd` is the right pick.
 - **Tasks are sequential with no parallelization.** Inline execution means each task blocks the next.
 - **User says so explicitly.** "Just execute this inline," "no subagents needed," "do the plan as one agent."
 - **No role-differentiated reviews needed.** Tasks are small enough that "reviewer per task" is overkill — user review at task boundaries is sufficient.
@@ -92,6 +92,10 @@ The doctrine skills (`pi-tdd`, `pi-systematic-debugging`, `pi-verification-befor
 - **Verification-before-completion:** before marking a task complete, run the verification command and confirm the output. Evidence before assertions.
 
 These are local pi-* doctrine skills; discipline content matches the upstream versions (faithful lifts).
+
+## Never
+
+- **Start executing a plan on `main`/`master` without explicit user consent.** Create a feature branch first — `pi-finishing-branch` handles integration at the end.
 
 ## When to stop and ask
 
