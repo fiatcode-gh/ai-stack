@@ -164,7 +164,8 @@ For each issue: file:line, what's wrong, why it matters, how to fix
 **Reasoning:** [1-2 sentence technical assessment]
 
 **Placeholders:**
-- `[MODEL]` — REQUIRED: reviewer model per SKILL.md Model Selection
+- `[MODEL]` — set in the dispatch shape, not a fill-in: reviewers default to
+  `minimax/MiniMax-M3` per the role-mapping ladder; never omitted.
 - `[BRIEF_FILE]` — REQUIRED: the task brief file (the brief path from the
   controller (.sdd/<plan-stem>-task-<N>-brief.md); same file the implementer
   worked from)
