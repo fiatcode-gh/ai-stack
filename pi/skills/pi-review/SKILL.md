@@ -5,7 +5,7 @@ description: Dispatch a `reviewer` subagent for adversarial code review of compl
 
 # pi-review — Code Review in pi
 
-> **Harness:** pi-only. The `reviewer` role in `pi-subagents` v0.31.0+ already carries the upstream two-verdict (spec compliance + code quality) and severity-graded (Critical / Important / Minor) review methodology in its system prompt. This skill encodes the *dispatch shape* and *response handling* — the methodology itself doesn't need to be re-typed.
+> **Harness:** pi-only. Compose the review dispatch from [`references/code-reviewer.md`](references/code-reviewer.md) — the packaged reviewer role is generic; the What-to-Check matrix, calibration, and DO/DON'T rules live in the template. This skill encodes the *dispatch shape* and *response handling*.
 >
 > **Load first:** [`references/sdd-role-mapping.md`](references/sdd-role-mapping.md) — the reviewer dispatch rules (explicit `model:`, `context: "fresh"`, file handoff, no pre-judging findings) are enforced there.
 
@@ -53,6 +53,8 @@ pi-review supports two diff sources, picked by the BASE/HEAD pair:
 ### Per-task review (BASE = pre-task commit, HEAD = current)
 
 Review a single task's commits against the task's brief. This is the SDD per-task reviewer dispatch (also used standalone).
+
+Compose the review dispatch from [`references/code-reviewer.md`](references/code-reviewer.md) — the packaged reviewer role is generic; the What-to-Check matrix, calibration, and DO/DON'T rules live in the template.
 
 ```ts
 // BASE = the commit recorded before the implementer was dispatched.
@@ -121,7 +123,7 @@ Never paste diffs into the dispatch prompt. Always generate a diff package and p
 
 ```ts
 // pi-sdd has a helper for this — see references. For standalone reviews:
-const diffPath = `<repo>/.sdd/<base7>..<head7>.diff`
+const diffPath = `<repo>/.sdd/review-<base7>..<head7>.diff`
 // File contents:
 //   - commit list between BASE and HEAD
 //   - stat summary
@@ -165,7 +167,7 @@ subagent({
   task: `Apply ONLY the Critical findings from ${reviewerFindingsPath}. Do not introduce new scope. Re-run the covering tests and append results to ${implementerReportPath}.`,
   context: "fresh",
   async: true,
-  model: "minimax/MiniMax-M2.7",  // fix is mechanical; default to cheap
+  model: fixModel,  // per fix complexity (role-mapping ladder): mechanical/localized → "minimax/MiniMax-M2.7"; judgment or architectural → "minimax/MiniMax-M3". Critical findings default UP, not down.
 })
 ```
 
