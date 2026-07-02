@@ -6,6 +6,8 @@ description: "AUTO-INVOKE before any creative work — when the user wants to ad
 # pi-brainstorming
 
 > **Harness:** pi-only. The brainstorming methodology is the upstream `brainstorming` pattern; the dispatch shape (multi-perspective parallel reconnaissance → planner synthesis) is the pi-subagents-native variant. Pi's role set (`scout`, `oracle`, `researcher`, `planner`) maps naturally to "recon the codebase / challenge assumptions / pull external facts / synthesize spec" — which is exactly the brainstorming shape. Upstream's generic `Subagent (general-purpose)` template cannot dispatch these roles by name; this skill wires the right role to each step.
+>
+> **Load first:** [`references/sdd-role-mapping.md`](references/sdd-role-mapping.md) — single source for the roles and dispatch gotchas used in this skill.
 
 ## What this is
 
@@ -49,29 +51,38 @@ Two-pass orchestration: parallel recon, then sequential synthesis.
 ```javascript
 // Dispatch three roles concurrently. Concurrency 3 is fine; each subagent
 // is independent and there's no shared state between them.
-{
+subagent({
   tasks: [
     {
       agent: "scout",
       task: "Recon codebase: does this feature/concept already exist? " +
             "What patterns does the codebase use? Where would this fit? " +
             "Return a structured summary: existing related code, naming " +
-            "conventions, integration points."
+            "conventions, integration points.",
+      context: "fresh",
+      async: true,
+      model: "minimax/MiniMax-M2.7",
     },
     {
       agent: "oracle",
       task: "Challenge the user's stated assumptions about this intent. " +
             "Surface contradictions, unstated constraints, hidden dependencies. " +
-            "Return a structured list: assumption / counter-evidence / implication."
+            "Return a structured list: assumption / counter-evidence / implication.",
+      context: "fresh",
+      async: true,
+      model: "minimax/MiniMax-M3",
     },
     {
       agent: "researcher",
       task: "Pull external facts: library docs, prior art, ecosystem state, " +
             "version compatibility. (Skip if recon surfaces no external unknowns.) " +
-            "Return a structured list: fact / source / relevance."
+            "Return a structured list: fact / source / relevance.",
+      context: "fresh",
+      async: true,
+      model: "minimax/MiniMax-M2.7",
     }
   ]
-}
+})
 ```
 
 The `researcher` task is conditional — if scout and oracle don't surface external unknowns, skip it. Pi-subagents' parallel dispatch lets you include it always and let the subagent no-op gracefully, or omit it entirely; pick based on how clean you want the orchestration to be. (Omit when brainstorming has no clear external dimension.)
@@ -81,13 +92,14 @@ The `researcher` task is conditional — if scout and oracle don't surface exter
 ```javascript
 // After all three (or two) recon tasks return, dispatch planner.
 // Planner reads the recon outputs and writes the spec file.
-{
+subagent({
   agent: "planner",
+  context: "fresh", async: true, model: "minimax/MiniMax-M3",
   task: "Synthesize the recon + challenges + external facts into a structured " +
         "spec file at <repo>/docs/specs/<feature>.md. Follow the spec structure " +
         "in this skill. Do NOT include a NO-GO verdict unless recon + oracle " +
-        "unanimously agree the feature shouldn't be built."
-}
+        "unanimously agree the feature shouldn't be built.",
+})
 ```
 
 The controller reads the recon outputs and passes them as context to the planner dispatch. Planner doesn't re-recon — it synthesizes.
@@ -148,6 +160,18 @@ What to do instead (use existing X, defer to Y, narrow scope to Z).
 
 The `— NO-GO` suffix makes it grep-able so the user doesn't re-brainstorm. The controller's chat output acknowledges the no-go verdict and does **not** hand off to `pi-plans` — there's no plan to draft.
 
+## Approval gate (hard — before any hand-off)
+
+The spec is a proposal until the user approves it. After planner writes the spec file:
+
+1. Present a compact decision summary in chat: chosen direction, key constraints, rejected alternatives (one line each), open questions.
+2. Ask: **"Spec written to `docs/specs/<feature>.md`. Approve to hand off to `pi-plans`, or tell me what to change?"**
+3. Wait for explicit approval. Silence, a topic change, or a new instruction is not approval.
+4. On requested changes: re-dispatch `planner` with the delta (do not patch the spec inline in the controller), then re-present.
+5. Only after approval: hand off to `pi-plans`.
+
+NO-GO specs skip the gate — there is nothing to build; acknowledge the verdict and stop. Explicit user instruction ("write the spec and plan it, don't ask") overrides the gate, same as the existing explicit-invocation override.
+
 ## Hand-off to pi-plans
 
 Once the spec file is written (default outcome), the next step is `pi-plans` reading the spec and decomposing it into a plan. The spec must contain enough information for `pi-plans` to decompose cleanly:
@@ -190,7 +214,7 @@ If the orchestration fails:
 
 - **Input:** intent (user-stated, may be vague)
 - **Output:** spec file at `<repo>/docs/specs/<feature>.md` (or NO-GO variant)
-- **Hand-off:** `pi-plans` reads the spec, produces a plan file at `<repo>/docs/plans/YYYY-MM-DD-<feature>.md`
+- **Hand-off:** after user approval at the gate, `pi-plans` reads the spec, produces a plan file at `<repo>/docs/plans/YYYY-MM-DD-<feature>.md`
 - **Adjacent:** `pi-executing-plans` or `pi-sdd` then executes the plan
 
 ## Provenance
