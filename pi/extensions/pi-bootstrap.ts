@@ -85,26 +85,12 @@ function getBootstrapContent(): string | null {
 ${BOOTSTRAP_MARKER}
 
 ${raw}
-
-${piToolMapping()}
 </EXTREMELY_IMPORTANT>`;
 		return cachedBootstrap;
 	} catch {
 		cachedBootstrap = null;
 		return null;
 	}
-}
-
-function piToolMapping(): string {
-	return `## Pi tool mapping
-
-Pi has native skills but does not expose Claude Code's \`Skill\` tool. When a pi-* instruction says to invoke a skill, use Pi's native skill system: load the relevant \`SKILL.md\` with \`read\` when the skill applies, or invoke \`/skill:name\` explicitly.
-
-Pi's built-in coding tools are lowercase: \`read\`, \`write\`, \`edit\`, \`bash\`, plus optional \`grep\`, \`find\`, and \`ls\`. Use those for the corresponding actions.
-
-Pi does not ship a standard subagent tool by default. If \`subagent\` from \`pi-subagents\` is available, use it for subagent workflows. If no subagent tool is available, do the work in this session or explain the missing capability.
-
-Pi does not ship a standard task-list tool. If an installed todo/task tool is available, use it. Otherwise track work in plan files or a repo-local \`TODO.md\`.`;
 }
 
 function messageContainsBootstrap(message: unknown): boolean {
