@@ -15,7 +15,8 @@ already there):
     "~/Development/Projects/fiatcode/ai-stack/pi/skills"
   ],
   "extensions": [
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-bootstrap.ts"
   ]
 }
 ```
@@ -48,6 +49,16 @@ repo, the same one Claude Code and OpenCode already symlink into. The
   appends it to the system prompt. Silent no-op when the hub is missing
   or empty (same failure-mode contract as the shell hook). The
   `recall-memory` skill is the on-demand depth layer in both harnesses.
+- `extensions/pi-bootstrap.ts` + `extensions/_bootstrap.md` — mirrors
+  upstream superpowers' `.pi/extensions/superpowers.ts` mechanism:
+  auto-injects a bootstrap message on `session_start` and
+  `session_compact`, wrapped in `<EXTREMELY_IMPORTANT>` markers, so the
+  model always consults the pi-* skills before responding. The bootstrap
+  content lives in `_bootstrap.md` (editable); the extension code
+  doesn't need to change when the content changes. Without this, natural-
+  language skill triggering is best-effort per pi's docs ("models don't
+  always read the SKILL.md body") — the bootstrap primes the model to
+  consult skills rather than improvising with bash.
 - `skills/<name>/SKILL.md` — pi-native workflow skills (currently
   `pi-sdd`; `pi-plans`, `pi-parallel`, and `pi-review` to follow).
   These can name `pi-subagents` roles by type and reference pi-specific

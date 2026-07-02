@@ -1,6 +1,6 @@
 ---
 name: pi-plans
-description: Write a comprehensive, bite-sized, TDD-driven implementation plan as `docs/plans/YYYY-MM-DD-<feature>.md` — assuming the implementer has zero codebase context and questionable taste. Use when you have a spec or requirements for a multi-step task, before any code is written. Triggers on "write a plan", "plan this feature", "decompose this", "break this into tasks", "draft an implementation plan", "pi-plans". Do NOT trigger for executing an existing plan (`pi-sdd`), review without plan context (`pi-review`), or planning chat before spec is settled (brainstorming first).
+description: "AUTO-INVOKE when the user has a spec ready and needs an implementation plan — when handing off from `pi-brainstorming` (a spec just got written to `docs/specs/`), when the user asks to `plan this`, `break this down`, `decompose this`, `draft an implementation plan`, or when the user has a spec and says `next step`. Produces a plan at `docs/plans/YYYY-MM-DD-<feature>.md` with bite-sized tasks — 3-5 tasks for `pi-executing-plans` (simple, inline execution) or 7+ tasks for `pi-sdd` (per-task subagent dispatch). Each task self-contained with TDD steps, file paths, and verification commands. Skip when no spec exists (use `pi-brainstorming` first), when the spec is already a plan (use `pi-executing-plans` to execute), or for 1-line fixes."
 ---
 
 # pi-plans — Plan Authoring in pi

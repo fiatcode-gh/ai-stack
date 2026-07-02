@@ -1,6 +1,6 @@
 ---
 name: pi-sdd
-description: Execute an approved implementation plan end-to-end in the current pi session by dispatching one subagent per task — implementer, per-task review, fix wave, final whole-branch review. Tracks progress in `<repo>/.sdd/progress.md`; brief/report/review files at `<repo>/.sdd/<feature>-task-<N>-{brief,report,review}.md`. Use when you have a plan with mostly-independent tasks. Triggers on `execute this plan`, `drive this plan with subagents`, `use pi-sdd`, `subagent-driven development`. Don't trigger for plan-authoring (`pi-plans`), standalone review (`pi-review`), parallel jobs (`pi-parallel`), brainstorming, or single-edit execution.
+description: "AUTO-INVOKE when the user has a complex plan (7+ bite-sized tasks) and wants per-task subagent orchestration — when handing off from `pi-plans` (a complex plan just got written), when the user asks to `execute this plan`, `drive this plan with subagents`, `use pi-sdd`, `subagent-driven development`, or when the user has a multi-task plan and says `next step`. Dispatches a fresh `worker` subagent per task with per-task brief at `.sdd/<feature>-task-<N>-brief.md`, plus per-task `reviewer` for spec-compliance + code-quality verdicts. Maintains `.sdd/progress.md` ledger across the chain. Final whole-branch review at the end. Skip when the plan is small (3-5 tasks — use `pi-executing-plans` for inline), when tasks are parallelizable (use `pi-parallel` for concurrent fan-out), or for plan-authoring (use `pi-plans`)."
 ---
 
 # pi-sdd — Subagent-Driven Development in pi

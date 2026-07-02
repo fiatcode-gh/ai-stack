@@ -1,6 +1,6 @@
 ---
 name: pi-parallel
-description: Dispatch multiple independent jobs to pi-subagents concurrently — for fan-out across independent problem domains where each subagent has its own scope and no shared state. Use when 3+ independent failures need investigation, multiple subsystems need simultaneous work, or you have a known list of structured targets to fan out across. Triggers on "do these in parallel", "fan out reviewers", "dispatch in parallel", "investigate these concurrently", "run these at the same time", "pi-parallel". Do NOT trigger for SDD per-task dispatch (sequential — that's pi-sdd), single dispatch (one agent, one task), or jobs with shared state that would conflict.
+description: "AUTO-INVOKE when the user wants concurrent fan-out across independent jobs — when investigating N independent components, implementing N independent files/modules, running N independent checks in parallel, or when the user says `do these in parallel`, `fan out`, `investigate concurrently`, `run these at the same time`. Each task runs in a fresh subagent with `context: 'fresh'`. Tool scope is per-file: pin each task to its own path (`go test ./pkg/X/...`, not `go test ./...`; `ruff format path/to/file.py`, not `ruff format .`). Worker DONE must verify deliverable file exists (`test -f`) before claiming done. Skip for SDD per-task dispatch (sequential — use `pi-sdd`), single dispatches (no value in parallel), or jobs with shared state that would conflict."
 ---
 
 # pi-parallel — Parallel Dispatch in pi

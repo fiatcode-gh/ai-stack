@@ -1,6 +1,6 @@
 ---
 name: pi-brainstorming
-description: "AUTO-INVOKE WHEN USER SAYS: 'I want to add X', 'add X to Y', 'build X', 'let's brainstorm Y', 'think through Z', 'design a way to', or any phrasing with vague intent and unexplored design space. Dispatches `scout` (codebase recon), `oracle` (challenge assumptions), `researcher` (external facts), and `planner` (synthesize spec). Writes output to `<repo>/docs/specs/<feature>.md` for handoff to `pi-plans`. Do NOT explore the codebase directly (`ls`, `git log`, `cat README.md`) — that's scout's job, dispatched by this skill. Don't trigger when a spec already exists, intent is a one-line fix, or prose conversation is sufficient."
+description: "AUTO-INVOKE before any creative work — when the user wants to add a feature, build a new tool, design a new component, change behavior, or has a vague intent with unexplored design space. Dispatches `scout` (codebase recon), `oracle` (challenge assumptions), `researcher` (external facts), and `planner` (synthesize spec) to `<repo>/docs/specs/<feature>.md` for handoff to `pi-plans`. Do NOT explore the codebase directly (`ls`, `git log`, `cat README.md`) — that's scout's job. Skip when a spec already exists, intent is a one-line fix, or prose conversation is sufficient."
 ---
 
 # pi-brainstorming

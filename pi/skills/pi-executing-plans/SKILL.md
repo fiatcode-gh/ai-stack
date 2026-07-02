@@ -1,6 +1,6 @@
 ---
 name: pi-executing-plans
-description: Execute an approved implementation plan inline as a single agent — for simple plans (3–5 tasks) where per-task subagent orchestration is overkill. Follows plan steps exactly with user review checkpoints between tasks; TDD discipline; handoff to `pi-finishing-branch` on completion. Tracks progress via todos (no `.sdd/progress.md` ledger). Triggers on "execute this plan inline", "just do the plan", "simple plan execution", "no subagents for this one". Don't use for complex plans (7+ tasks, parallelizable sub-tasks, role-differentiated reviews) — use `pi-sdd` for those.
+description: "AUTO-INVOKE when the user has a plan file ready and wants it executed inline — when handing off from `pi-plans` (a small plan just got written), when the user asks to `execute this plan`, `just do the plan`, `run the plan`, `build this`. Best for simple plans (3-5 bite-sized tasks) where per-task subagent ceremony is overkill. Controller follows the plan step by step in this session — no per-task `worker` subagent, no `.sdd/progress.md` ledger, no per-task reviewer. TDD each task: failing test first, watch it fail, minimal code, watch it pass, commit with conventional message. Skip when the plan has 7+ tasks (use `pi-sdd` for per-task subagent dispatch), when tasks are parallelizable (use `pi-parallel`), or when per-task review is needed (use `pi-sdd`)."
 ---
 
 # pi-executing-plans
