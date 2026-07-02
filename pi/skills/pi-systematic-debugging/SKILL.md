@@ -93,6 +93,8 @@ You MUST complete each phase before proceeding to the next.
    - Keep tracing up until you find the source
    - Fix at source, not at symptom
 
+   Full technique: [`references/root-cause-tracing.md`](references/root-cause-tracing.md).
+
 ### Phase 2: Pattern Analysis
 
 **Find the pattern before fixing:**
@@ -255,6 +257,13 @@ From debugging sessions:
 - Random fixes approach: 2-3 hours of thrashing
 - First-time fix rate: 95% vs 40%
 - New bugs introduced: near zero vs common
+
+## Supporting techniques
+
+- [`references/root-cause-tracing.md`](references/root-cause-tracing.md) — trace symptoms backward to the original trigger
+- [`references/defense-in-depth.md`](references/defense-in-depth.md) — four-layer validation after the root cause is found
+- [`references/condition-based-waiting.md`](references/condition-based-waiting.md) — replace sleep/timing guesses with condition polls
+- [`references/find-polluter.sh`](references/find-polluter.sh) — bisect which earlier test pollutes shared state
 
 ## Provenance
 

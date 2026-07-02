@@ -87,6 +87,8 @@ test('retry works', async () => {
 - Clear name
 - Real code (mocks only if unavoidable)
 
+Before writing mocks or test-only production methods, read [`references/testing-anti-patterns.md`](references/testing-anti-patterns.md) — five anti-patterns with gate functions.
+
 ### Verify RED — Watch It Fail
 
 **Mandatory. Never skip.**
