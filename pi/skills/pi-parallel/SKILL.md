@@ -30,7 +30,7 @@ digraph when_to_use {
     "Multiple independent jobs?" -> "Sequential via pi-sdd or single dispatch" [label="no - one job"];
     "Are they actually independent?" -> "Would they share state if dispatched together?" [label="yes"];
     "Are they actually independent?" -> "Sequential via pi-sdd or single dispatch" [label="no - related jobs"];
-    "Would they share state if dispatched together?" -> "Worktree-isolated pi-parallel" [shape=box];
+    "Would they share state if dispatched together?" -> "Worktree-isolated pi-parallel" [label="yes - isolate"];
     "Would they share state if dispatched together?" -> "pi-parallel" [label="no - read-only or different files"];
 }
 ```
@@ -204,7 +204,7 @@ The "Good" version: scope (one test file), symptom (the actual error), goal (roo
 | **No context** — "Fix the race condition" | Paste the failure symptom and the file. The agent doesn't know where to look. |
 | **No constraint** — agent refactors everything | "Do NOT change production code." or "Fix tests only." |
 | **Vague output** — "Fix it" | "Return: root cause summary, files changed, test results." |
-| **Forgetting isolation** — multiple writers, same worktree | Use `worktree: true` (the default!). |
+| **Forgetting isolation** — multiple writers, same worktree | Set `worktree: true` explicitly — it is NOT the default (`worktree` defaults to `false`). |
 | **Sharing state accidentally** — same DB row, same file, same external resource | Either isolate via `worktree: true`, or sequence the conflicting tasks. |
 | **Inheriting parent context** — parallel task pollutes neighbor with own findings | Pass `context: "fresh"` explicitly. Don't trust defaults. |
 | **Reporting DONE without writing the report file** — agent's inline return says "done" but `.sdd/parallel-X-report.md` was never created | Before claiming DONE, verify the deliverable file exists at the path the brief specified (`test -f <path>`). Inline "done" messages are not completion evidence; the file is. |
@@ -228,7 +228,7 @@ For worktree-isolated parallel runs, integration into the main branch is the con
 - Fan out a single fix across multiple agents for the same problem — over-decomposed, you'll lose the integration picture.
 - Use `expand` with prose output — only structured output feeds the dynamic fanout.
 - Skip conflict review. Parallel agents can produce findings that contradict each other (one agent's "fix" is another agent's regression). The orchestrator adjudicates; the runtime doesn't.
-- Dispatch in parallel when the user expects synchronous results — parallel is asynchronous by default (`async: true` on every task). If the user is waiting, run sequential.
+- Dispatch in parallel when the user expects synchronous results — parallel runs are async because this skill sets `async: true` explicitly on every task (the pi-subagents default is `async: false`). If the user is waiting, run sequential.
 
 **If parallel dispatch fails partway:**
 - The runtime pauses the remaining tasks. Inspect what completed, decide on the failures (re-dispatch with adjusted context, or take it back to the user).
