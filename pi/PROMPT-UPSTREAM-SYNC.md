@@ -40,7 +40,7 @@ Verify `pi/extensions/pi-bootstrap.ts` and `pi/extensions/ai-memory.ts` against 
 
 ## 5. Apply + verify
 
-Make the decided edits. Then run the citation sweep — expect zero hits outside Provenance footers and PORT-PLAN's own history notes:
+Make the decided edits. Then run the citation sweep — hits are acceptable only in Provenance footers, PORT-PLAN's history notes, and prose that describes lineage (e.g. "the well-known subagent-driven-development process contract"). Any hit that ROUTES the reader to an upstream skill — a REQUIRED SUB-SKILL line, a hand-off, a "use X" — is a failure:
 
     grep -rnE "superpowers:|finishing-a-development-branch|subagent-driven-development|dispatching-parallel-agents|requesting-code-review|receiving-code-review|using-git-worktrees|using-superpowers|writing-plans/SKILL" pi/skills/*/SKILL.md
 

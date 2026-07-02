@@ -4,7 +4,7 @@ Available pi-* skills (registered at session start — load with the skill mecha
 
 - **`pi-brainstorming`** — when the user has a vague intent and needs a spec (intent → spec)
 - **`pi-plans`** — when the user has a spec and needs a plan (spec → plan)
-- **`pi-executing-plans`** — for simple plans (3-5 tasks), inline execution
+- **`pi-executing-plans`** — for simple plans (3–6 tasks), inline execution
 - **`pi-sdd`** — for complex plans (7+ tasks), per-task subagent dispatch + fix wave + final review
 - **`pi-parallel`** — for fan-out across 3+ independent jobs concurrently
 - **`pi-review`** — adversarial post-completion code review (two verdicts, severity-graded findings)

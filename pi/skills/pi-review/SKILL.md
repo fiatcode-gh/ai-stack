@@ -76,7 +76,7 @@ Global constraints from the plan/spec that bind this task: ${globalConstraints}
 
 Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way.
 
-Return two verdicts: Spec Compliance ✅/❌ (with ⚠️ Cannot-verify items alongside for cross-task invariants), and Task Quality (Approved / Needs fixes / Ready with minor). Cite file:line for every finding.`,
+Return two verdicts: Spec Compliance ✅/❌ (with ⚠️ Cannot-verify items alongside for cross-task invariants), and Task Quality (Approved / Needs fixes). Cite file:line for every finding. Do not use your edit/write tools; fixes go to a worker.`,
   context: "fresh",
   async: true,
   model: "minimax/MiniMax-M3",
@@ -106,7 +106,7 @@ subagent({
 
 Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way.
 
-Return a verdict: ✅ Ready to merge / ⚠️ Ready with minor fixes / ❌ Needs fixes, plus Critical / Important / Minor findings with file:line references.`,
+Return a verdict: ✅ Ready to merge / ⚠️ Ready with minor fixes / ❌ Needs fixes, plus Critical / Important / Minor findings with file:line references. Do not use your edit/write tools; fixes go to a worker.`,
   context: "fresh",
   async: true,
   model: "minimax/MiniMax-M3",

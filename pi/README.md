@@ -23,9 +23,9 @@ already there):
 
 The first `skills` path is the harness-agnostic layer (read by Claude
 Code and OpenCode via their own adapters). The second is the pi-native
-workflow-skill layer (`pi-sdd`, `pi-plans`, `pi-parallel`, `pi-review`)
-that names `pi-subagents` roles by type and wouldn't translate to the
-other harnesses.
+workflow-skill layer (`pi-sdd`, `pi-plans`, `pi-parallel`, `pi-review`,
+and the rest of the 11-skill pi-* family) that names `pi-subagents`
+roles by type and wouldn't translate to the other harnesses.
 
 Plus one symlink so pi picks up the global doctrine:
 

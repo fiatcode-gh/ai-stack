@@ -53,8 +53,8 @@ digraph when_to_use {
 ```ts
 subagent({
   tasks: [
-    { agent: "scout",     task: "<scoped investigation 1>", context: "fresh", async: true },
-    { agent: "scout",     task: "<scoped investigation 2>", context: "fresh", async: true },
+    { agent: "scout",     task: "<scoped investigation 1>", context: "fresh", async: true, model: "minimax/MiniMax-M2.7" },
+    { agent: "scout",     task: "<scoped investigation 2>", context: "fresh", async: true, model: "minimax/MiniMax-M2.7" },
     { agent: "reviewer",  task: "<scoped review 1>",        context: "fresh", async: true, model: "minimax/MiniMax-M3" },
     { agent: "reviewer",  task: "<scoped review 2>",        context: "fresh", async: true, model: "minimax/MiniMax-M3" },
   ],

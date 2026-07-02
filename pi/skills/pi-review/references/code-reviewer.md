@@ -28,6 +28,8 @@ git diff --stat [BASE_SHA]..[HEAD_SHA]
 git diff [BASE_SHA]..[HEAD_SHA]
 ```
 
+If a `[DIFF_FILE]` path is provided, read that file instead of running these commands.
+
 ## Read-Only Review
 
 Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way. Use tools like `git show`, `git diff`, and `git log` to inspect history. If you need a working copy of a different revision, check it out into a separate temporary directory (e.g. `git worktree add /tmp/review-[SHA] [SHA]`) — never move HEAD on this checkout.
@@ -129,6 +131,7 @@ When a plan/spec was provided, also state the two pi verdicts explicitly: Spec C
 - `[PLAN_OR_REQUIREMENTS]` — what it should do (plan file path, task text, or requirements)
 - `[BASE_SHA]` — starting commit
 - `[HEAD_SHA]` — ending commit
+- `[DIFF_FILE]` — optional: path to a pre-built diff package (`.sdd/review-<base7>..<head7>.diff`); when provided, read it instead of running the git commands above.
 
 **Reviewer returns:** Strengths, Issues (Critical / Important / Minor), Recommendations, Assessment
 

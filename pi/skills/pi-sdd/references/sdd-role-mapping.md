@@ -17,8 +17,8 @@ Without a single source, every pi-* skill would re-derive the slot→role mappin
 | Plan-level context gathering (what files exist, where the entry points are) | `scout` | Read-only recon, cheap extraction | `minimax/MiniMax-M2.7` |
 | Plan-level external fact-check (lib version, API change, behavior of an external system) | `researcher` | Verifies external sources with citations | `minimax/MiniMax-M2.7` |
 | Plan author (decomposes scope into ordered tasks with contracts) | `planner` | Built for plan decomposition | `minimax/MiniMax-M3` |
-| **Per-task implementer** | `worker` | Built for code-with-evidence: TDD, commits, self-report, status protocol | per task complexity — see ladder below |
-| **Per-task reviewer (spec compliance + code quality)** | `reviewer` | Two-verdict persona, fresh context, adversarial diff review | `minimax/MiniMax-M3` |
+| **Per-task implementer** | `worker` | Generic implementer role; the TDD/self-review/status contract comes from references/implementer-prompt.md in the dispatch | per task complexity — see ladder below |
+| **Per-task reviewer (spec compliance + code quality)** | `reviewer` | Generic review role; the two-verdict contract and calibration come from references/task-reviewer-prompt.md (pi-sdd) / references/code-reviewer.md (pi-review) | `minimax/MiniMax-M3` |
 | Per-task fix subagent | `worker` | **Same role as implementer, per upstream SDD invariant** ("same subagent fixes them"). Setting this slot to anything else is a bug. | per fix complexity |
 | Controller-side triage when implementer asks before/during implementation ("where is X?", "what calls Y?") | `scout` | Offloads read-only questions from controller context | `minimax/MiniMax-M2.7` |
 | Controller-side triage when implementer BLOCKED on an external fact | `researcher` | Cheaper than a re-dispatch with a more capable model | `minimax/MiniMax-M2.7` |
@@ -65,7 +65,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 4. **Use file handoff for large artifacts.** The implementer's report and the reviewer's diff package can both be large; passing them through `output: "<file>"` + `outputMode: "file-only"` keeps the controller's context clean. Concatenate them into parent context only if explicitly needed.
 
-5. **Name report files after brief files.** Convention: `task-N-brief.md` (input) → `task-N-report.md` (output). Reviewers find the report by convention.
+5. **Name report files after brief files.** Convention: `.sdd/<plan-stem>-task-<N>-brief.md` (input) → `task-N-report.md` (output). Reviewers find the report by convention.
 
 6. **Prefer `async: true` for every dispatch.** The parent should keep moving while children work. Foreground dispatches only when synchronous coordination is genuinely required (rare in SDD).
 
@@ -76,6 +76,8 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 9. **Never pre-judge reviewer findings in dispatch prompts.** No "treat this as Minor at most," "do not flag X," "the plan chose Y." That overrides the reviewer's judgment and is a hallmark of pre-judging (per upstream's calibration guidance). Let the reviewer raise what they raise; adjudicate in the review loop.
 
 10. **Dispatching from a skill ≠ running a skill.** This file's gotchas apply when the **controller** (the parent session invoking a pi-* skill) calls `subagent(...)`. The pi-* skills themselves are workflow instructions, not agents — they don't run themselves.
+
+11. **pi-subagents defaults: `worktree: false`, `async: false`** — both must be set explicitly when needed.
 
 ## Diagnostic commands
 
