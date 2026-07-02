@@ -11,7 +11,7 @@ description: "AUTO-INVOKE when the user has a complex plan (7+ bite-sized tasks)
 
 ## What this is
 
-Implements the well-known subagent-driven-development process contract — one fresh implementer per task, per-task review (spec compliance + code quality), fix wave, final whole-branch review — with the four controller-side slots wired to specific pi-subagents roles instead of the upstream generic `Subagent (general-purpose)` template. The benefit: the controller dispatches `agent: "reviewer"` for reviews (which has the two-verdict persona built in), `agent: "worker"` for implementation (which has TDD + commit + self-report built in), and so on. Reviews are no longer "worker doing a review." See Provenance at the end for the methodology lineage.
+Implements the well-known subagent-driven-development process contract — one fresh implementer per task, per-task review (spec compliance + code quality), fix wave, final whole-branch review — with the four controller-side slots wired to specific pi-subagents roles instead of the upstream generic `Subagent (general-purpose)` template. The benefit: the controller dispatches `agent: "reviewer"` for reviews (dispatched with the two-verdict template at references/task-reviewer-prompt.md), `agent: "worker"` for implementation (dispatched with the TDD + self-review template at references/implementer-prompt.md), and so on. Reviews are no longer "worker doing a review." See Provenance at the end for the methodology lineage.
 
 **Why subagents:** you delegate tasks to specialized agents with isolated context. By precisely crafting their dispatch prompt and context, you keep each child focused. They should never inherit your session's full history — you construct exactly what they need. This also preserves the parent's context for coordination work.
 
@@ -31,17 +31,18 @@ digraph when_to_use {
     "pi-sdd" [shape=box];
     "pi-plans (no plan yet)" [shape=box];
     "Manual execution or brainstorm first" [shape=box];
+    "pi-executing-plans (inline / parallel session)" [shape=box];
 
     "Have implementation plan?" -> "Tasks mostly independent?" [label="yes"];
     "Have implementation plan?" -> "pi-plans (no plan yet)" [label="no"];
     "Tasks mostly independent?" -> "Stay in this session?" [label="yes"];
     "Tasks mostly independent?" -> "Manual execution or brainstorm first" [label="no - tightly coupled"];
     "Stay in this session?" -> "pi-sdd" [label="yes"];
-    "Stay in this session?" -> "Manual execution or brainstorm first" [label="no - parallel session"];
+    "Stay in this session?" -> "pi-executing-plans (inline / parallel session)" [label="no - parallel session"];
 }
 ```
 
-**vs. parallel-session execution (`executing-plans` upstream):**
+**vs. inline / parallel-session execution (`pi-executing-plans`):**
 - pi-sdd stays in the same pi session (no handoff).
 - One fresh subagent per task (no context pollution).
 - Per-task review (spec + quality) between tasks; broad review at the end.
@@ -71,12 +72,12 @@ digraph process {
     "More tasks remain?" [shape=diamond];
     "Dispatch final whole-branch reviewer (reviewer)" [shape=box];
     "Dispatch ONE fix subagent for accepted final-review findings (worker)" [shape=box];
-    "finishing-a-development-branch (git-flow)" [shape=box style=filled fillcolor=lightgreen];
+    "pi-finishing-branch (git-flow)" [shape=box style=filled fillcolor=lightgreen];
 
     "Pre-flight: scan plan once for conflicts (oracle/scout/researcher)" -> "Read plan, note context and global constraints, create todos";
     "Read plan, note context and global constraints, create todos" -> "Dispatch implementer subagent (worker)";
     "Dispatch implementer subagent (worker)" -> "Implementer reports one of DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED?";
-    "Implementer reports one of DONE / DONE_WITH_CONCERNS / BLOCKED?" -> "Handle status (see Implementer Status Handling)";
+    "Implementer reports one of DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED?" -> "Handle status (see Implementer Status Handling)";
     "Handle status (see Implementer Status Handling)" -> "Dispatch implementer subagent (worker)";
     "Handle status (see Implementer Status Handling)" -> "Write diff package, dispatch task reviewer (reviewer)";
     "Write diff package, dispatch task reviewer (reviewer)" -> "Reviewer reports spec ✅ and quality approved?";
@@ -87,7 +88,7 @@ digraph process {
     "More tasks remain?" -> "Dispatch implementer subagent (worker)" [label="yes"];
     "More tasks remain?" -> "Dispatch final whole-branch reviewer (reviewer)" [label="no"];
     "Dispatch final whole-branch reviewer (reviewer)" -> "Dispatch ONE fix subagent for accepted final-review findings (worker)";
-    "Dispatch ONE fix subagent for accepted final-review findings (worker)" -> "finishing-a-development-branch (git-flow)";
+    "Dispatch ONE fix subagent for accepted final-review findings (worker)" -> "pi-finishing-branch (git-flow)";
 }
 ```
 
@@ -135,7 +136,7 @@ Before dispatching the implementer, extract the task's full text from the plan t
 const briefPath = await writeBriefFromPlan(planFile, taskNumber)
 ```
 
-Brief filename convention: `<plan-stem>-task-<N>-brief.md`. This is what the implementer reads first.
+Brief filename convention: `.sdd/<plan-stem>-task-<N>-brief.md` (same gitignored scratch dir as the ledger). This is what the implementer reads first.
 
 ### 2. Dispatch the implementer (`worker`)
 
@@ -151,7 +152,7 @@ subagent({
 })
 ```
 
-The implementer's system prompt (from `pi-subagents/agents/worker.md`) drives the TDD discipline, commit cadence, and self-review checklist. The dispatch prompt only needs: the brief, the global constraints, scene-setting, the report contract. Resist the urge to redefine "what is a worker" in the dispatch.
+The packaged `worker` role prompt is a generic minimal-change implementer — it does NOT carry TDD, commit cadence, or a self-review checklist. Compose the dispatch `task` from [`references/implementer-prompt.md`](references/implementer-prompt.md), filling its placeholders with the brief path, scene-setting, global constraints, and report path. That template is the contract; do not redefine it ad hoc in the dispatch.
 
 ### 3. Handle the implementer status
 
@@ -165,12 +166,21 @@ The reviewer needs three files in its context, not the working copy of the chang
 2. The implementer's report (so it knows what was claimed).
 3. The diff package (commit list + stat + diff with surrounding context).
 
+Compose the task from [`references/task-reviewer-prompt.md`](references/task-reviewer-prompt.md) — it carries Do-Not-Trust-the-Report, the severity calibration, and the ⚠️ contract.
+
 ```ts
 // Build the diff package from BEFORE the implementer ran to HEAD now.
 // BASE = the commit recorded right before the implementer was dispatched.
 // Never use HEAD~1 — silently truncates multi-commit tasks.
 const diffPackage = await buildDiffPackage(BASE, HEAD)
+```
 
+```bash
+# buildDiffPackage is shorthand for:
+{ git log --oneline BASE..HEAD; git diff --stat BASE..HEAD; git diff -U10 BASE..HEAD; } > .sdd/review-<base7>..<head7>.diff
+```
+
+```ts
 // Reviewer dispatches with file paths, not pasted content
 subagent({
   agent: "reviewer",
@@ -185,7 +195,7 @@ ${globalConstraints}
 
 Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state.
 
-Return two verdicts: Spec Compliance ✅/❌ and Code Quality (Approved/Needs Fixes). Cite file:line for every finding.`,
+Return two verdicts — Spec Compliance ✅/❌ and Code Quality (Approved/Needs Fixes) — plus ⚠️ "Cannot verify from diff" items for anything the diff alone can't prove. Cite file:line for every finding. Do not use your edit/write tools; fixes go to a worker.`,
   context: "fresh",           // ALWAYS explicit on reviewer dispatches
   async: true,
   model: "minimax/MiniMax-M3", // reviewers always default to the strong model
@@ -300,7 +310,7 @@ The final whole-branch reviewer (also `reviewer`, model `minimax/MiniMax-M3`, `c
 - The brief is the *plan*, not a single task — the review is whole-branch, not task-scoped.
 - The reviewer's verdict format includes Approved / Approved with Minor / Needs Fixes.
 
-After the final review, **all accepted findings become one fix dispatch** (worker, per the fix-wave discipline), then a final re-review, then `finishing-a-development-branch` (an upstream git-flow concern).
+After the final review, **all accepted findings become one fix dispatch** (worker, per the fix-wave discipline), then a final re-review, then `pi-finishing-branch`.
 
 ## Integration with the rest of the pi-* family
 
