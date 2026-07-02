@@ -216,6 +216,14 @@ You understand 1, 2, 3, 6. Unclear on 4, 5.
 ✅ "Understand 1, 2, 3, 6. Need clarification on 4 and 5 before implementing."
 ```
 
+## Replying to review threads
+
+Reply to inline review comments in their thread, never as a new top-level PR comment — reviewers lose replies that don't land on the thread they opened.
+
+- **Forgejo (git.fiatcode.dev):** use the forgejo skill / `tea` flow; if the installed `tea` can't target a thread, reply via the web UI rather than posting top-level.
+- **GitHub:** `gh api repos/{owner}/{repo}/pulls/{pr}/comments/{comment_id}/replies -f body='...'`
+- Close every thread one of three ways: fixed (link the commit SHA), pushed back (with technical reasoning), or clarification requested. No thread left unanswered.
+
 ## Integration with pi-* skills
 
 - **Triggered by:** `pi-finishing-branch` Option 2 (push + PR) creates the feedback loop. PR review arrives; this skill governs reception.
