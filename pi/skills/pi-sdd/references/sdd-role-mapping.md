@@ -65,7 +65,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 4. **Use file handoff for large artifacts.** The implementer's report and the reviewer's diff package can both be large; passing them through `output: "<file>"` + `outputMode: "file-only"` keeps the controller's context clean. Concatenate them into parent context only if explicitly needed.
 
-5. **Name report files after brief files.** Convention: `.sdd/<plan-stem>-task-<N>-brief.md` (input) → `task-N-report.md` (output). Reviewers find the report by convention.
+5. **Name report files after brief files.** Convention: `.sdd/<plan-stem>-task-<N>-brief.md` (input) → `.sdd/<plan-stem>-task-<N>-report.md` (output). Reviewers find the report by convention.
 
 6. **Prefer `async: true` for every dispatch.** The parent should keep moving while children work. Foreground dispatches only when synchronous coordination is genuinely required (rare in SDD).
 

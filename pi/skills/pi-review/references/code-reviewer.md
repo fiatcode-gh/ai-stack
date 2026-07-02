@@ -83,6 +83,9 @@ say so.
 ### Strengths
 [What's well done? Be specific.]
 
+### ⚠️ Cannot verify from diff
+[Requirements that live in unchanged code or span the reviewed range — list them here with what the dispatcher should check, instead of broadening your search.]
+
 ### Issues
 
 #### Critical (Must Fix)

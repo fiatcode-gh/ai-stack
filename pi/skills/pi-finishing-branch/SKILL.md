@@ -194,7 +194,7 @@ git worktree prune  # Self-healing: clean up any stale registrations
 
 ## Integration with pi-* skills
 
-- **Upstream callers:** `pi-sdd` (after final review + fix wave) and `pi-executing-plans` (after all tasks verified) both end with "Handing off to `pi-finishing-branch` for completion decisions."
+- **Upstream callers:** `pi-executing-plans` (after all tasks verified) ends with the announce "Handing off to `pi-finishing-branch` for completion decisions."; `pi-sdd` (after final review + fix wave) likewise terminates at `pi-finishing-branch`.
 - **Downstream skills:** `pi-receiving-review` handles Option 2's PR feedback loop.
 - **Worktree discipline:** pi-subagents' `worktree: true` flag on parallel dispatch creates worktrees under `.worktrees/` (or harness-specific paths). This skill's Step 6 cleanup is the corresponding removal.
 - **Doctrine citations:** `pi-tdd` (tests as completion evidence), `pi-verification-before-completion` (test run is verification evidence before merge).

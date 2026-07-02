@@ -18,7 +18,7 @@
 
 Doctrine citation sweep completed 2026-06-30 across `pi-sdd`, `pi-executing-plans`, `pi-plans`, `pi-review` — all references now resolve to local `pi-*` doctrine skills. No more upstream-style names.
 
-**Correction 2026-07-02:** the 2026-06-30 sweep missed the workflow hand-off names — pi-sdd cited finishing-a-development-branch and pi-plans routed to upstream executing-plans/writing-plans until the 2026-07-02 hardening pass fixed them. Sweeps must grep for ALL upstream names, not just the doctrine trio (see PROMPT-UPSTREAM-SYNC.md step 6).
+**Correction 2026-07-02:** the 2026-06-30 sweep missed the workflow hand-off names — pi-sdd cited finishing-a-development-branch and pi-plans routed to upstream executing-plans/writing-plans until the 2026-07-02 hardening pass fixed them. Sweeps must grep for ALL upstream names, not just the doctrine trio (see PROMPT-UPSTREAM-SYNC.md step 6). The same pass moved the task-count discriminator to 3–6 inline / 7+ sdd and re-routed parallelizable *plan* tasks to pi-sdd (`pi-parallel` = independent non-plan jobs) — dated notes below describe the descriptions as they stood on 2026-07-01.
 
 ## Field-validation matrix
 
@@ -50,8 +50,8 @@ Per-skill status as of 2026-07-01:
 **Skill-tuning changes made during testing:**
 - `pi-brainstorming` description: structured `AUTO-INVOKE WHEN USER SAYS:` prefix + 6 trigger phrasings + forbidden-behavior clause (Test B iter 2). **Updated 2026-07-01:** description rewritten with upstream's pattern — imperative `AUTO-INVOKE before any creative work` opener + semantic category list (`add a feature, build a new tool, design a new component, change behavior`) instead of exact-phrase patterns. Semantic match is more robust than exact-phrase match for natural-language triggering.
 - `pi-brainstorming` body: explicit-invocation override clause (Test B iter 4)
-- `pi-plans` description: **rewritten 2026-07-01** with upstream's pattern — imperative `AUTO-INVOKE when the user has a spec ready` + semantic handoff description (3-5 tasks for `pi-executing-plans`, 7+ for `pi-sdd`). Same semantic-match principle.
-- `pi-executing-plans` description: **rewritten 2026-07-01** — imperative `AUTO-INVOKE when the user has a plan file ready` + semantic discriminator (3-5 tasks simple path, skip for 7+ use `pi-sdd`)
+- `pi-plans` description: **rewritten 2026-07-01** with upstream's pattern — imperative `AUTO-INVOKE when the user has a spec ready` + semantic handoff description (3–6 tasks for `pi-executing-plans`, 7+ for `pi-sdd`). Same semantic-match principle.
+- `pi-executing-plans` description: **rewritten 2026-07-01** — imperative `AUTO-INVOKE when the user has a plan file ready` + semantic discriminator (3–6 tasks simple path, skip for 7+ use `pi-sdd`)
 - `pi-sdd` description: **rewritten 2026-07-01** — imperative `AUTO-INVOKE when the user has a complex plan (7+ tasks)` + semantic discriminator (skip small plans use `pi-executing-plans`, skip parallelizable use `pi-parallel`)
 - `pi-parallel` description: **rewritten 2026-07-01** — imperative `AUTO-INVOKE when the user wants concurrent fan-out` + semantic discriminator (N independent components, N independent files, N independent checks) + tool-scope reminder (per-file pinning)
 - `pi-finishing-branch` body: "When env state makes options N/A" guidance for no-remote / already-on-base cases (Test A)
@@ -92,7 +92,7 @@ This means doctrine skills need local ports not because they're functionally dif
 |---|---|---|---|
 | `brainstorming` | `pi-brainstorming` | ✅ ported + field-validated 2026-07-01 (Test B) | Workflow + role wiring (scout/oracle/researcher/planner) |
 | `dispatching-parallel-agents` | `pi-parallel` | ✅ ported + field-validated 2026-07-01 (Test D) | Workflow + role wiring (worker/researcher/scout) |
-| `executing-plans` | `pi-executing-plans` | ✅ ported + field-validated 2026-07-01 (Test A) | Distinct execution mode from pi-sdd; see correction below. Description explicitly mentions "simple plans (3–5 tasks)" for trigger discrimination. |
+| `executing-plans` | `pi-executing-plans` | ✅ ported + field-validated 2026-07-01 (Test A) | Distinct execution mode from pi-sdd; see correction below. Description explicitly mentions "simple plans (3–6 tasks)" for trigger discrimination. |
 | `finishing-a-development-branch` | `pi-finishing-branch` | ✅ ported + field-validated 2026-07-01 (Test A) | Integration endpoint cited by pi-sdd + pi-executing-plans |
 | `receiving-code-review` | `pi-receiving-review` | ✅ ported + field-validated 2026-07-01 (Test C) | Discipline skill; cite-by-name target for upstream removal |
 | `requesting-code-review` | `pi-review` | ✅ ported + field-validated 2026-07-01 (Test D) | Workflow + role wiring (reviewer) |
@@ -112,7 +112,7 @@ I had this wrong in the prior PORT-PLAN revision. They are **not** supersession 
 | Mode | Skill | When | Ceremony |
 |---|---|---|---|
 | Subagent-orchestrated | `pi-sdd` | Complex plans (7+ tasks, parallelizable sub-tasks, role-differentiated reviews) | Heavy — per-task implementer + per-task reviewer + fix wave + final review |
-| Inline single-agent | `pi-executing-plans` | Simple plans (3–5 tasks, low ceremony, no parallelization needed) | Light — agent follows steps inline, user reviews at checkpoints |
+| Inline single-agent | `pi-executing-plans` | Simple plans (3–6 tasks, low ceremony, no parallelization needed) | Light — agent follows steps inline, user reviews at checkpoints |
 
 Both:
 - Take a plan file (typically from `pi-plans`)

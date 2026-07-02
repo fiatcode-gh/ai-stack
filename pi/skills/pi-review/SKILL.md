@@ -106,7 +106,7 @@ subagent({
 
 Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way.
 
-Return a verdict: ✅ Ready to merge / ⚠️ Ready with minor fixes / ❌ Needs fixes, plus Critical / Important / Minor findings with file:line references. Do not use your edit/write tools; fixes go to a worker.`,
+Return the template's Assessment verdict — **Ready to merge?** Yes / With fixes / No — plus Critical / Important / Minor findings with file:line references. Do not use your edit/write tools; fixes go to a worker.`,
   context: "fresh",
   async: true,
   model: "minimax/MiniMax-M3",
@@ -210,7 +210,7 @@ The synthesis (deciding which findings to act on) is the controller's job — co
 
 ## Integration with the pi-* family
 
-- **Primary consumer: `pi-sdd`.** The per-task review and final-review dispatches in `pi-sdd` are pi-review applied to plan/task context. pi-sdd owns the orchestration; pi-review owns the dispatch shape.
+- **Primary consumer: `pi-sdd`.** The per-task review and final-review dispatches in `pi-sdd` are pi-review applied to plan/task context. pi-sdd owns the orchestration and composes per-task reviews from its own `references/task-reviewer-prompt.md`; this skill composes standalone reviews from `references/code-reviewer.md`. The dispatch discipline (fresh context, explicit model, file handoff) is shared.
 - **Sibling: `pi-parallel`** for multi-reviewer fan-out (the dispatch pattern above).
 - **Independent use:** standalone reviews of completed work, pre-merge audits, "review this before I commit" prompts outside the SDD loop. pi-review handles all three with the same dispatch.
 
@@ -218,7 +218,7 @@ The synthesis (deciding which findings to act on) is the controller's job — co
 
 Before merging reviewed work:
 
-- The reviewer verdict was ✅ or ⚠️ Ready with minor (after Critical/Important fixes are in).
+- The reviewer verdict was "Ready to merge: Yes" — or "With fixes" once the Critical/Important fixes are in.
 - Findings are either fixed or logged in the project's deferred-issues register.
 - For final whole-branch review: the merged branch builds, all tests pass, no new findings from a re-review.
 - Per `pi-verification-before-completion` doctrine: evidence before success claims. The reviewer's `Approved` verdict + your own `git log` walk-through is the evidence.

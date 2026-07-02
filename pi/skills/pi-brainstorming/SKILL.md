@@ -174,7 +174,7 @@ NO-GO specs skip the gate — there is nothing to build; acknowledge the verdict
 
 ## Hand-off to pi-plans
 
-Once the spec file is written (default outcome), the next step is `pi-plans` reading the spec and decomposing it into a plan. The spec must contain enough information for `pi-plans` to decompose cleanly:
+Once the spec file is written and approved at the gate (default outcome), the next step is `pi-plans` reading the spec and decomposing it into a plan. The spec must contain enough information for `pi-plans` to decompose cleanly:
 
 - **Intent** — clear enough that a planner knows what the plan delivers
 - **Design space / Decision** — the chosen direction is committed; alternatives are documented but not active

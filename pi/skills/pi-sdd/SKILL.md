@@ -308,7 +308,7 @@ The final whole-branch reviewer (also `reviewer`, model `minimax/MiniMax-M3`, `c
 
 - The diff package is `MERGE_BASE..HEAD` instead of per-task BASE..HEAD. `MERGE_BASE` is the commit the branch started from (e.g., `git merge-base main HEAD`).
 - The brief is the *plan*, not a single task — the review is whole-branch, not task-scoped.
-- The reviewer's verdict format includes Approved / Approved with Minor / Needs Fixes.
+- The reviewer's verdict format is the code-reviewer template's Assessment: **Ready to merge?** Yes / With fixes / No (see `pi-review`'s `references/code-reviewer.md`).
 
 After the final review, **all accepted findings become one fix dispatch** (worker, per the fix-wave discipline), then a final re-review, then `pi-finishing-branch`.
 
