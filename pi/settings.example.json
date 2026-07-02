@@ -1,8 +1,10 @@
 {
   "skills": [
-    "~/Development/Projects/fiatcode/ai-stack/skills"
+    "~/Development/Projects/fiatcode/ai-stack/skills",
+    "~/Development/Projects/fiatcode/ai-stack/pi/skills"
   ],
   "extensions": [
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-bootstrap.ts"
   ]
 }
