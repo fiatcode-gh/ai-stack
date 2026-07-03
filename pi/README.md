@@ -38,6 +38,23 @@ to take effect. The startup header should list every skill — the
 harness-agnostic ones (`/skill:journal-update`, etc.) and the pi-native
 workflow ones (`/skill:pi-sdd`, etc.).
 
+### Subagent overrides
+
+`settings.example.json` also carries a `subagents.agentOverrides` block that
+encodes two things:
+
+- **Per-role model policy** — `reviewer`/`planner`/`oracle` on the stronger
+  `MiniMax-M3` (judgment-heavy work), the rest on `M2.7` with M3 as fallback.
+- **`completionGuard: false` on the advisor roles** (`reviewer`, `oracle`,
+  `scout`, `researcher`, `context-builder`). These roles legitimately finish
+  *without editing files*, but they carry mutation-capable tools (`bash`/
+  `write`), so pi-subagents' foreground completion guard would otherwise flip
+  their clean, no-edit completion into a spurious `exit=1` ("completed without
+  making edits for an implementation task"). `worker` and `planner` keep the
+  guard on — they must mutate (implement code / write the plan file). This
+  surfaced once `pi-sdd` moved to sync/foreground dispatch, which routes
+  advisors through the foreground guard path.
+
 ## What this is (and isn't)
 
 This is **not** a `pi install`-able package. ai-stack stays a directory

@@ -6,5 +6,46 @@
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-bootstrap.ts"
-  ]
+  ],
+  "subagents": {
+    "agentOverrides": {
+      "reviewer": {
+        "model": "minimax/MiniMax-M3",
+        "fallbackModels": ["minimax/MiniMax-M2.7"],
+        "completionGuard": false
+      },
+      "planner": {
+        "model": "minimax/MiniMax-M3",
+        "fallbackModels": ["minimax/MiniMax-M2.7"]
+      },
+      "oracle": {
+        "model": "minimax/MiniMax-M3",
+        "fallbackModels": ["minimax/MiniMax-M2.7"],
+        "completionGuard": false
+      },
+      "scout": {
+        "model": "minimax/MiniMax-M2.7",
+        "fallbackModels": ["minimax/MiniMax-M3"],
+        "completionGuard": false
+      },
+      "researcher": {
+        "model": "minimax/MiniMax-M2.7",
+        "fallbackModels": ["minimax/MiniMax-M3"],
+        "completionGuard": false
+      },
+      "context-builder": {
+        "model": "minimax/MiniMax-M2.7",
+        "fallbackModels": ["minimax/MiniMax-M3"],
+        "completionGuard": false
+      },
+      "worker": {
+        "model": "minimax/MiniMax-M2.7",
+        "fallbackModels": ["minimax/MiniMax-M3"]
+      },
+      "delegate": {
+        "model": "minimax/MiniMax-M2.7",
+        "fallbackModels": ["minimax/MiniMax-M3"]
+      }
+    }
+  }
 }
