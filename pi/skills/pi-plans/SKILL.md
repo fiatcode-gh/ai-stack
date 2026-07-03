@@ -41,13 +41,22 @@ If the spec covers multiple independent subsystems, suggest breaking the work in
 
 ## The two modes: inline vs. planner-dispatched
 
-Most plans fit inline authoring: the controller reads the spec, drafts the plan, and saves it. For larger plans (5+ tasks, multiple subsystems, or architectural novelty), dispatch the `planner` subagent to do the synthesis, with the controller supplying spec context + a body of work.
+Most plans fit inline authoring: the controller reads the spec, drafts the plan, and saves it. For larger plans (5+ tasks, multiple subsystems, or architectural novelty), dispatch the `planner` subagent instead.
 
-**Inline authoring (default):** controller writes the plan directly. Fast loop, no subagent context. Best for plans under ~5 tasks that the user can hold in context.
+**Choosing the mode — decide on OUTPUT size, not input context.** The deciding factor is how much the plan *emits*, not whether you can hold the spec in your context window. A complete plan — every task with exact per-step code, TDD steps, and interfaces blocks — is a large document. "The spec fits in context, so I'll write inline" is the wrong test: the wall you hit is single-response *output* capacity. A plan with many tasks or heavy per-step code will not fit in one `write` — the generation runs long and then terminates mid-write, saving nothing (seen in field use).
+
+- **Small plan (≤ ~5 tasks, light per-step code):** inline authoring is fine.
+- **Large plan (many tasks, or detailed code per step):** either author incrementally inline (below), or dispatch the `planner` — an agent loop chunks the write across turns, so it never hits the single-response limit.
+
+**Inline authoring (default for small plans):** controller writes the plan directly. Fast loop, no subagent context.
 
 ```ts
 // No subagent dispatch — the controller is the planner.
-// Just follow the methodology below and write the plan file.
+// Author INCREMENTALLY — never emit the whole plan in one write():
+//   1. write() the header + Global Constraints + task-list overview
+//   2. edit() to append each task, ONE task per turn
+// A full plan in a single write() exceeds the model's single-response
+// output limit and the generation terminates (nothing gets saved).
 ```
 
 **Planner-dispatched (large / architectural plans):**
@@ -275,6 +284,7 @@ After saving the plan, offer the execution choice:
 - Skip self-review. Placeholders and type inconsistencies survive the writing process; the self-review catches them.
 - Let a `planner`-dispatched plan skip your controller-side review. The planner is a subagent, not the decision-maker; you own the plan's correctness.
 - Forward accumulated prior-plan summaries into subsequent plan dispatches. A new `pi-plans` invocation gets the spec, not your session history.
+- Emit the whole plan in one `write`. A large plan exceeds the model's single-response output limit and the generation terminates mid-write — nothing is saved. Author incrementally (header first, then append each task with a separate `edit`), or dispatch the `planner` so its agent loop chunks the write across turns.
 
 **If the spec is unclear:** stop. Don't write a plan that encodes guesses as requirements. Take the open questions back to the user (interview / clarification) before resuming.
 
