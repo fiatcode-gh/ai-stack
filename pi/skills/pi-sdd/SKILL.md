@@ -104,12 +104,14 @@ Present everything you find to the human as **one batched question** — each fi
 **Dispatch pattern for the pre-flight:**
 
 ```ts
-// Pre-flight is allowed to fan out across scout/oracle/researcher because the
-// questions are independent. Run sequentially by default; parallel only if
-// the user signals they want speed over depth.
-subagent({ agent: "scout",      task: "Map <area-of-question>: ...", context: "fresh", async: true })
-subagent({ agent: "oracle",     task: "Sanity-check this plan for internal contradictions: ...", context: "fresh", async: true })
-subagent({ agent: "researcher", task: "Verify <external claim>: ...", context: "fresh", async: true })
+// Pre-flight questions are independent. Default: run them foreground
+// (async: false) — you consume each result before moving on, so async buys no
+// latency, only widget churn. Only if the user wants speed over depth, fan them
+// out in ONE parallel batch (subagent({ tasks: [...] }) with async: true) —
+// that's a case where concurrency is genuinely real (see role-mapping gotcha 6).
+subagent({ agent: "scout",      task: "Map <area-of-question>: ...", context: "fresh", async: false })
+subagent({ agent: "oracle",     task: "Sanity-check this plan for internal contradictions: ...", context: "fresh", async: false })
+subagent({ agent: "researcher", task: "Verify <external claim>: ...", context: "fresh", async: false })
 ```
 
 The review loop remains the net for conflicts that only emerge from implementation.
@@ -145,7 +147,7 @@ subagent({
   agent: "worker",
   task: `Read your task brief first: ${briefPath}\n\n# Where this fits\n[1–2 sentences of scene-setting from the parent]\n\n# Global constraints\n[verbatim binding requirements from the plan's Global Constraints section]\n\n# Interfaces and decisions from earlier tasks\n[whatever the brief cannot know — contracts established by Tasks 1..N-1]\n\n# Your report file\nWrite your full report to ${reportPath}.\nReturn ONLY: status (DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED), commits created (short SHA + subject), one-line test summary, concerns if any, and the report file path.\nIf BLOCKED or NEEDS_CONTEXT, put the specifics in your final message — the controller acts on it directly.`,
   context: "fresh",          // fresh per task; same role gets re-dispatched, never inherited
-  async: true,
+  async: false,               // sequential: the parent's only next step is to review this task — you block-wait regardless, so sync (no async-widget churn). See role-mapping gotcha 6.
   model: perTaskModel,        // from the role-mapping table — never omitted
   output: reportPath,         // file handoff; the report is large, controller doesn't need it in context
   outputMode: "file-only",
@@ -197,7 +199,7 @@ Your review is read-only on this checkout. Do not mutate the working tree, the i
 
 Return two verdicts — Spec Compliance ✅/❌ and Code Quality (Approved/Needs Fixes) — plus ⚠️ "Cannot verify from diff" items for anything the diff alone can't prove. Cite file:line for every finding. Do not use your edit/write tools; fixes go to a worker.`,
   context: "fresh",           // ALWAYS explicit on reviewer dispatches
-  async: true,
+  async: false,               // sequential: you gate the task on this verdict before proceeding
   model: "minimax/MiniMax-M3", // reviewers always default to the strong model
 })
 ```
@@ -211,7 +213,7 @@ subagent({
   agent: "worker",  // FIX = worker, always. Per SDD invariant.
   task: `Read your task brief: ${briefPath}\nRead your previous report: ${reportPath}\nRead the reviewer's findings: ${reviewerReportPath}\n\nApply ONLY the changes that resolve the reviewer's findings. Do not introduce new scope. Re-run the tests that cover your changes and append results to your report file.`,
   context: "fresh",
-  async: true,
+  async: false,        // sequential: re-review follows immediately
   model: perFixModel,  // escalation per the model ladder in references/sdd-role-mapping.md
 })
 ```
