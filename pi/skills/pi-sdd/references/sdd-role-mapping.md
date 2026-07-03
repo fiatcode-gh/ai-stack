@@ -101,7 +101,7 @@ Doctrine (harness-agnostic discipline skills; cited by name from `pi-sdd` — no
 - `pi-systematic-debugging` — debug before proposing fixes. The implementer's `BLOCKED` path assumes this discipline.
 - `pi-verification-before-completion` — evidence before success claims. The implementer's report contract requires it.
 
-The `[[global-doctrine]]` link (in the user's Logseq/weft graph at `~/Documents/fiat-codex/pages/AI Memory.md`) records the user's "agent-ledger-driven architect workflow" guidance for multi-session plans — `pi-sdd`'s `.sdd/progress.md` ledger is the on-disk realization of that.
+The `[[global-doctrine]]` link (in the user's Logseq/weft graph at `~/Documents/fiat-codex/pages/AI Memory.md`) records the user's "agent-ledger-driven architect workflow" guidance for multi-session plans — `pi-sdd`'s plan-scoped `.sdd/<plan-stem>-progress.md` ledger is the on-disk realization of that.
 
 ## Update discipline
 

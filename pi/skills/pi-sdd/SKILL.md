@@ -1,6 +1,6 @@
 ---
 name: pi-sdd
-description: "AUTO-INVOKE when the user has a complex plan (7+ bite-sized tasks) and wants per-task subagent orchestration — when handing off from `pi-plans` (a complex plan just got written), when the user asks to `execute this plan`, `drive this plan with subagents`, `use pi-sdd`, `subagent-driven development`, or when the user has a multi-task plan and says `next step`. Dispatches a fresh `worker` subagent per task with per-task brief at `.sdd/<plan-stem>-task-<N>-brief.md`, plus per-task `reviewer` for spec-compliance + code-quality verdicts. Maintains `.sdd/progress.md` ledger across the chain. Final whole-branch review at the end. Skip when the plan is small (3–6 tasks — use `pi-executing-plans` for inline), when independent non-plan jobs need concurrent fan-out (use `pi-parallel`; parallelizable *plan* tasks stay here), or for plan-authoring (use `pi-plans`)."
+description: "AUTO-INVOKE when the user has a complex plan (7+ bite-sized tasks) and wants per-task subagent orchestration — when handing off from `pi-plans` (a complex plan just got written), when the user asks to `execute this plan`, `drive this plan with subagents`, `use pi-sdd`, `subagent-driven development`, or when the user has a multi-task plan and says `next step`. Dispatches a fresh `worker` subagent per task with per-task brief at `.sdd/<plan-stem>-task-<N>-brief.md`, plus per-task `reviewer` for spec-compliance + code-quality verdicts. Maintains a plan-scoped `.sdd/<plan-stem>-progress.md` ledger across the chain. Final whole-branch review at the end. Skip when the plan is small (3–6 tasks — use `pi-executing-plans` for inline), when independent non-plan jobs need concurrent fan-out (use `pi-parallel`; parallelizable *plan* tasks stay here), or for plan-authoring (use `pi-plans`)."
 ---
 
 # pi-sdd — Subagent-Driven Development in pi
@@ -280,10 +280,13 @@ Use `output: "<file>"` + `outputMode: "file-only"` in the dispatch so the artifa
 
 Conversation memory does not survive compaction. In real sessions, controllers that lost their place have re-dispatched entire completed task sequences — the single most expensive failure observed. Track progress in a ledger file, not only in todos.
 
-The ledger file is `<repo>/.sdd/progress.md`. At pi-sdd skill start, check it:
+The ledger file is `<repo>/.sdd/<plan-stem>-progress.md`, where `<plan-stem>` is the plan filename without its extension — the **same stem used for task briefs and reports** (e.g. plan `docs/plans/2026-07-03-mdfmt.md` → ledger `.sdd/2026-07-03-mdfmt-progress.md`). Scoping the ledger to the plan keeps sequential SDD runs on *different* plans in the same repo from colliding: a bare `.sdd/progress.md` is re-read at the next run's start, and its stale `Task N: complete` lines would make the controller skip a different plan's tasks (or resume past its end). Start the ledger with a header naming the plan it tracks (`Plan: <plan-path>`) so it self-identifies even if opened standalone.
+
+At pi-sdd skill start, check the ledger **for the plan you're executing**:
 
 ```bash
-cat "$(git rev-parse --show-toplevel)/.sdd/progress.md"
+STEM=$(basename <plan-path> .md)   # e.g. 2026-07-03-mdfmt
+cat "$(git rev-parse --show-toplevel)/.sdd/${STEM}-progress.md"
 ```
 
 Tasks listed as complete are **DONE** — do not re-dispatch them. Resume at the first task not marked complete.
@@ -350,7 +353,7 @@ After the final review, **all accepted findings become one fix dispatch** (worke
 
 Before claiming an SDD run is done:
 
-- All tasks in the plan are marked `Task N: complete (commits <base7>..<head7>, review clean)` in `.sdd/progress.md`.
+- All tasks in the plan are marked `Task N: complete (commits <base7>..<head7>, review clean)` in `.sdd/<plan-stem>-progress.md`.
 - The final whole-branch review came back clean (or its accepted findings are dispatched as a single fix wave that's now clean).
 - `/subagents-models` shows the role mapping resolves as expected (especially after any `agentOverrides` edits).
 - `git log` shows the commits the ledger claims exist.
