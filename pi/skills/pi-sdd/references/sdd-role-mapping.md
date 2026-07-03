@@ -71,7 +71,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 7. **Implementer status uses the four-status protocol.** `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`. See `pi-sdd` for per-status handling.
 
-8. **Never dispatch multiple writer subagents in parallel on the same worktree.** They will collide on shared files. Either isolate in git worktrees (`worktree: true` in parallel task config) or sequence them.
+8. **Never dispatch multiple writer subagents in parallel on the same worktree** — they collide on shared files. Isolate with `worktree: true` or sequence. **But worktree isolation only works when each unit is independently *buildable*:** a worktree branches from HEAD and can't see siblings' in-flight files, so same-compilation-unit work (files in one Go package, a shared `types`/init, a shared test helper) won't compile in isolation and the worker stalls/blocks. For same-package fan-out, commit a compilable scaffold (types + helpers + stubs) first so every worktree branches green, then fan out; otherwise sequence. See `pi-parallel`'s worktree-isolation precondition. (Root-caused from Test F.)
 
 9. **Never pre-judge reviewer findings in dispatch prompts.** No "treat this as Minor at most," "do not flag X," "the plan chose Y." That overrides the reviewer's judgment and is a hallmark of pre-judging (per upstream's calibration guidance). Let the reviewer raise what they raise; adjudicate in the review loop.
 

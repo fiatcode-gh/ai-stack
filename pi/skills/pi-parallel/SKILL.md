@@ -99,6 +99,8 @@ Requirements (per pi-subagents' docs):
 
 After parallel isolation completes, per-agent diff stats are appended to the result and full patch files land in artifacts. The worktrees and temp branches are cleaned up automatically.
 
+**Precondition — each parallel unit must be independently *buildable*, not just logically independent.** A worktree branches from HEAD, so a worker sees only HEAD + its own edits — never the *other* workers' in-flight files. If the units share a compilation unit (files in the **same Go package**, a shared `types`/init module, a shared test helper), a worker can't compile or run its tests until the siblings' files exist → it stalls or blocks. "Three independent metrics" is not enough when they live in one package. **For same-package fan-out:** commit a compilable scaffold *first* — shared types + test helpers + a zero-value stub for each unit — so every worktree branches from a *green* package; then fan out workers that each replace one stub, and merge sequentially. If the pieces are small, just sequence them inline. (Fanning out bare same-package files to isolated worktrees is the Test F failure mode: a worker blocked, unable to build without its siblings, and the parent had to reconcile by hand.)
+
 **When to use worktree isolation:**
 - Parallel feature implementations touching different parts of the codebase.
 - Parallel investigation in a repo where each investigator might create files.
@@ -209,6 +211,7 @@ The "Good" version: scope (one test file), symptom (the actual error), goal (roo
 | **Inheriting parent context** — parallel task pollutes neighbor with own findings | Pass `context: "fresh"` explicitly. Don't trust defaults. |
 | **Reporting DONE without writing the report file** — agent's inline return says "done" but `.sdd/parallel-X-report.md` was never created | Before claiming DONE, verify the deliverable file exists at the path the brief specified (`test -f <path>`). Inline "done" messages are not completion evidence; the file is. |
 | **Package-wide tool execution** — worker runs `ruff format .` / `pytest` / `git add -A` and modifies other workers' files or staging area | Pin tools to per-file scope in the brief (`ruff format path/to/your/file.py`; `pytest tests/test_your_script.py`). Never run package-wide commands in a parallel worker. Cross-contamination between independent workers is real and silent. |
+| **Same-package fan-out to isolated worktrees** — units share a compilation unit (one Go package, shared types/helpers); a worktree can't build without the siblings' files → a worker blocks | Split at the build boundary, not just the logical one. Commit a compilable scaffold (types + helpers + zero-value stubs) first so every worktree branches green, then fan out; or sequence small pieces inline. See the worktree-isolation precondition above. |
 
 ## Verification
 
