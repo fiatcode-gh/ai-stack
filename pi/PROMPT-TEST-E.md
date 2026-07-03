@@ -55,7 +55,7 @@ Same as before, but verified against the natural session rather than a structure
 - Spec file at `docs/specs/mdfmt.md` (5 sections, no invented paths)
 - Plan file at `docs/plans/YYYY-MM-DD-mdfmt.md` (3-5 tasks, no clarifying questions)
 - Code works end-to-end (all 3 subcommands: `format`, `check`, `diff`)
-- `pytest` passes, coverage ≥ 80%
+- `go test ./...` passes, coverage ≥ 80% (`go test -cover`)
 - 4-option menu presented via `pi-finishing-branch`
 
 ## What this test validates

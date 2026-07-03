@@ -64,6 +64,11 @@ Write the plan, then return: plan path, task count, any spec gaps you found.`,
   model: "minimax/MiniMax-M3",  // strong model — planning is judgment-heavy
   output: planPath,
   outputMode: "file-only",
+  // Doc authoring, NOT a code task. Without this, async+writer auto-infers a
+  // `reviewed` code-task gate (needs tests-added/commands-run/acceptance-report)
+  // that fights the synthesis framing and hangs the planner. See gotcha 12 in
+  // references/sdd-role-mapping.md.
+  acceptance: { level: "none", reason: "doc synthesis — planner authors a markdown plan, not code" },
 })
 ```
 

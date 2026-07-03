@@ -95,6 +95,10 @@ The `researcher` task is conditional — if scout and oracle don't surface exter
 subagent({
   agent: "planner",
   context: "fresh", async: true, model: "minimax/MiniMax-M3",
+  // Doc authoring, NOT a code task. async+writer would otherwise auto-infer a
+  // `reviewed` code-task gate that stalls the synthesis. See gotcha 12 in
+  // references/sdd-role-mapping.md.
+  acceptance: { level: "none", reason: "doc synthesis — planner authors a markdown spec, not code" },
   task: "Synthesize the recon + challenges + external facts into a structured " +
         "spec file at <repo>/docs/specs/<feature>.md. Follow the spec structure " +
         "in this skill. Do NOT include a NO-GO verdict unless recon + oracle " +

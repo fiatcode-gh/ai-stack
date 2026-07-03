@@ -67,7 +67,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 5. **Name report files after brief files.** Convention: `.sdd/<plan-stem>-task-<N>-brief.md` (input) → `.sdd/<plan-stem>-task-<N>-report.md` (output). Reviewers find the report by convention.
 
-6. **Prefer `async: true` for every dispatch.** The parent should keep moving while children work. Foreground dispatches only when synchronous coordination is genuinely required (rare in SDD).
+6. **Prefer `async: true` for every dispatch.** The parent should keep moving while children work. Foreground dispatches only when synchronous coordination is genuinely required (rare in SDD). **But see gotcha 12** — `async` on a *writer* dispatch auto-escalates the acceptance gate.
 
 7. **Implementer status uses the four-status protocol.** `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`. See `pi-sdd` for per-status handling.
 
@@ -78,6 +78,8 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 10. **Dispatching from a skill ≠ running a skill.** This file's gotchas apply when the **controller** (the parent session invoking a pi-* skill) calls `subagent(...)`. The pi-* skills themselves are workflow instructions, not agents — they don't run themselves.
 
 11. **pi-subagents defaults: `worktree: false`, `async: false`** — both must be set explicitly when needed.
+
+12. **Pin `acceptance` on doc-authoring dispatches — `async` writers auto-infer a *code-task* gate.** pi-subagents infers an acceptance policy per dispatch: read-only `reviewer`/`scout` tasks get lightweight attestation, but **async/writer contexts infer a `reviewed` gate** that injects a code-task acceptance contract (required evidence: `changed-files`, `tests-added`, `commands-run`, `no-staged-files`, plus a fenced `acceptance-report` JSON). That contract is correct for a `worker` writing code — but **wrong for a `planner` authoring a spec or plan**: it contradicts the "this is synthesis, not code" framing, drives the model to chase code evidence (run commands, add tests) instead of writing the doc, and trips the *"completed without making edits for an implementation task"* guard when the file isn't written in-turn → stall → retry → 600s timeout. **Fix:** on any doc-authoring dispatch (`planner` writing a spec/plan, or any non-code writer), pass `acceptance: { level: "none", reason: "doc synthesis, not a code task" }` (use `attested` instead if you want the structured report but not the code-evidence checks). `worker` code dispatches keep the inferred `reviewed` gate — it fits them. (Root-caused from Test E: the plan-authoring planner hung on exactly this.)
 
 ## Diagnostic commands
 
