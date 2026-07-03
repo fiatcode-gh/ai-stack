@@ -75,7 +75,8 @@ subagent({
     {
       agent: "researcher",
       task: "Pull external facts: library docs, prior art, ecosystem state, " +
-            "version compatibility. (Skip if recon surfaces no external unknowns.) " +
+            "version compatibility. (Skip only if the design names no external " +
+            "library/API/tool/version — NOT merely because there's no codebase to recon.) " +
             "Return a structured list: fact / source / relevance.",
       context: "fresh",
       async: true,
@@ -85,7 +86,12 @@ subagent({
 })
 ```
 
-The `researcher` task is conditional — if scout and oracle don't surface external unknowns, skip it. Pi-subagents' parallel dispatch lets you include it always and let the subagent no-op gracefully, or omit it entirely; pick based on how clean you want the orchestration to be. (Omit when brainstorming has no clear external dimension.)
+**External-fact verification is a separate axis from codebase recon — don't skip it when you skip recon.** Whether the `researcher` runs is gated on whether the *design* touches external facts (does this library exist? what's its current API? version compatibility? prior art?), **not** on whether scout/oracle ran. Two independent axes:
+
+- **Codebase recon** (`scout`) — skippable on a greenfield repo with nothing to survey.
+- **External-fact verification** (`researcher`, or a direct `web_search`/`fetch_content`) — required whenever the spec is about to name a specific library, API, tool, or version. Picking `goldmark` over a hand-rolled parser, or `pmezard/go-difflib` for unified diffs, is an external claim — confirm it exists and check its current API before locking it into the spec. **Don't answer library/version questions from training memory.**
+
+If you take the inline/prose path (see "When NOT to use") and skip the subagent pass entirely, you still owe the external-fact check: a quick `web_search` before any external name enters the spec. Inline authoring waives *codebase recon* — never *fact verification*. (The one case to omit research: the design names no external dependencies at all.)
 
 ### Pass 2 — sequential synthesis
 
