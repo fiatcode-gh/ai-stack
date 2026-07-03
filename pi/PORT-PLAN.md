@@ -44,8 +44,17 @@ Per-skill status as of 2026-07-01:
 - Test B report: `/var/home/user/Development/Projects/_temp/jsval/docs/superpowers/plans/FIELD-TEST-REPORT-B.md`
 - Test C report: `/var/home/user/Development/Projects/_temp/jsval/docs/superpowers/plans/FIELD-TEST-REPORT-C.md`
 - Test D report: `/var/home/user/Development/Projects/_temp/multitool/docs/superpowers/plans/FIELD-TEST-REPORT-D.md`
-- Test prompts: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/PROMPT-TEST-{A,B,C,D}.md`
+- Test E report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-E.md` (durable copy; runs 1–5, 6 fixes — 2026-07-03)
+- Test prompts: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/PROMPT-TEST-{A,B,C,D,E,F}.md`
 - Field-test prep: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-PREP.md`
+
+**Test E hardening session (2026-07-03):** Test E (natural-driving, `mdfmt`) ran as a defect-discovery harness across 5 runs and surfaced 6 fixes to the pi-* planning→execution stack, each validated against a subsequent run. Natural-language triggering (the original Test E concern) holds across all four post-bootstrap runs. Full writeup: `pi/FIELD-TEST-REPORT-E.md`. Fixes (all `ai-stack@main`):
+- `7c6fae5` — pin `acceptance:none` on doc-authoring planner dispatches (async-writer `reviewed`-gate hang). Gotcha 12 in `sdd-role-mapping.md`.
+- `57f2dfe` — `pi-plans` mandates incremental authoring; mode chosen on output size (single-`write` termination on large plans).
+- `614e4eb` — `pi-brainstorming` decouples external-fact research from codebase recon (inline path still owes a `web_search`).
+- `4611fb2` (+`0fa2103`) — plan-scope the SDD ledger (`.sdd/<plan-stem>-progress.md`).
+- `30bda0e` — sync (`async:false`) dispatch for sequential SDD; gotcha 6 rewritten as an async-only-when-concurrent discriminator.
+- `67778d2` — `completionGuard:false` on advisor roles (reviewer/oracle/scout/researcher/context-builder) so read-only advisors don't trip the foreground completion guard.
 
 **Skill-tuning changes made during testing:**
 - `pi-brainstorming` description: structured `AUTO-INVOKE WHEN USER SAYS:` prefix + 6 trigger phrasings + forbidden-behavior clause (Test B iter 2). **Updated 2026-07-01:** description rewritten with upstream's pattern — imperative `AUTO-INVOKE before any creative work` opener + semantic category list (`add a feature, build a new tool, design a new component, change behavior`) instead of exact-phrase patterns. Semantic match is more robust than exact-phrase match for natural-language triggering.
@@ -236,4 +245,4 @@ No open questions remain for the port plan. Next phase: field-test the 11-skill 
 | pi-subagents | `0.32.0` | `~/.pi/agent/npm/node_modules/pi-subagents` |
 | pi (@earendil-works/pi-coding-agent) | `0.80.3` | extension API surface used by pi/extensions/*.ts |
 
-Last synced: 2026-07-02. Update this table on every sync run.
+Last synced: 2026-07-03 (Test E hardening session — 6 fixes, see `pi/FIELD-TEST-REPORT-E.md`). Pins unchanged: pi 0.80.3, pi-subagents 0.32.0. Update this table on every sync run.
