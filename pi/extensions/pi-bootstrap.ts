@@ -13,6 +13,13 @@
  * Edit that file to change the injected content; the extension code doesn't need
  * to change.
  *
+ * Unlike upstream's superpowers.ts, this extension does NOT register skill
+ * paths via `resources_discover`. Skill discovery is owned entirely by
+ * `settings.json#skills[]` (which lists `pi/skills`), so this extension stays
+ * single-purpose: injecting the bootstrap message. Do not re-add a
+ * `resources_discover` handler here — it would just duplicate a path pi already
+ * dedupes, and split registration across two files.
+ *
  * Idempotent: the bootstrap marker check prevents re-injection on every turn;
  * session_compact re-arms `injectBootstrap` so the message gets re-added after a
  * compaction summary clears the history. agent_end disarms so post-session
@@ -27,18 +34,12 @@ const EXTREMELY_IMPORTANT_MARKER = "<EXTREMELY_IMPORTANT>";
 const BOOTSTRAP_MARKER = "ai-stack:pi-bootstrap for pi-* workflow skills";
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
-const packageRoot = resolve(extensionDir, "../..");
-const skillsDir = resolve(packageRoot, "pi", "skills");
 const bootstrapPath = resolve(extensionDir, "_bootstrap.md");
 
 let cachedBootstrap: string | null | undefined;
 
 export default function piBootstrapExtension(pi: ExtensionAPI) {
 	let injectBootstrap = true;
-
-	pi.on("resources_discover", async () => ({
-		skillPaths: [skillsDir],
-	}));
 
 	pi.on("session_start", async () => {
 		injectBootstrap = true;

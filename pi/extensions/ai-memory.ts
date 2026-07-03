@@ -30,7 +30,7 @@ export default function (pi: ExtensionAPI) {
 		return {
 			systemPrompt:
 				event.systemPrompt +
-				`\n\n## Stored AI memory (weft AI memory hub — recall-memory skill for depth)\n\n${content}\n`,
+				`\n\n# Stored AI memory (from the weft AI memory hub — recall-memory skill for depth)\n\n${content}\n`,
 		};
 	});
 }
