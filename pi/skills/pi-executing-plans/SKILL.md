@@ -1,6 +1,6 @@
 ---
 name: pi-executing-plans
-description: "AUTO-INVOKE when the user has a plan file ready and wants it executed inline — when handing off from `pi-plans` (a small plan just got written), when the user asks to `execute this plan`, `just do the plan`, `run the plan`, `build this`. Best for simple plans (3–6 bite-sized tasks) where per-task subagent ceremony is overkill. Controller follows the plan step by step in this session — no per-task `worker` subagent, no `.sdd/progress.md` ledger, no per-task reviewer. TDD each task: failing test first, watch it fail, minimal code, watch it pass, commit with conventional message. Skip when the plan has 7+ tasks (use `pi-sdd` for per-task subagent dispatch), when the plan's tasks are parallelizable (use `pi-sdd` — pi-parallel is for independent non-plan jobs), or when per-task review is needed (use `pi-sdd`)."
+description: "AUTO-INVOKE when the user has a plan file ready and wants it executed inline — when handing off from `pi-plans` (a small plan just got written), when the user asks to `execute this plan`, `just do the plan`, `run the plan`, `build this`. Best for simple plans (3–6 bite-sized tasks) where per-task subagent ceremony is overkill. Controller follows the plan step by step in this session — no per-task `worker` subagent, no `.sdd/<plan-stem>-progress.md` ledger, no per-task reviewer. TDD each task: failing test first, watch it fail, minimal code, watch it pass, commit with conventional message. Skip when the plan has 7+ tasks (use `pi-sdd` for per-task subagent dispatch), when the plan's tasks are parallelizable (use `pi-sdd` — pi-parallel is for independent non-plan jobs), or when per-task review is needed (use `pi-sdd`)."
 ---
 
 # pi-executing-plans
@@ -20,7 +20,7 @@ Best for plans that are short enough that the ceremony of subagent-per-task + pe
 | Plan complexity | Simple (3–6 tasks) | Complex (7+ tasks) |
 | Execution model | Single agent inline | One fresh implementer subagent per task |
 | Per-task review | User reviews at checkpoints | `reviewer` subagent reviews each task |
-| Progress tracking | Todos (pi's built-in) | `.sdd/progress.md` ledger |
+| Progress tracking | Todos (pi's built-in) | `.sdd/<plan-stem>-progress.md` ledger |
 | Fix wave | None — controller fixes inline | Worker dispatched for accepted findings |
 | Final review | None — user reviews at end | Final whole-branch `reviewer` dispatch |
 | Best for | Bug fixes, single-feature plans, refactors | Multi-feature builds, parallelizable sub-tasks |
@@ -124,7 +124,7 @@ Don't force through blockers — stop, surface, ask.
 - **"Following steps exactly" turned into "skipping verifications."** If the plan says "run X to verify," run X. Verifications are how you know the step worked.
 - **Skipping the finishing-branch hand-off.** The completion decisions (merge / PR / cleanup) are NOT yours to make inline. Hand off to `pi-finishing-branch`.
 - **Reaching for subagents mid-execution.** This skill is inline by design. If you find yourself wanting to dispatch a worker for a single task, the plan probably should have been a `pi-sdd` plan instead.
-- **Not using the todo tool.** Pi's built-in todo tool is the progress tracker here (not `.sdd/progress.md`). Use it. Otherwise the user can't see where you are.
+- **Not using the todo tool.** Pi's built-in todo tool is the progress tracker here (not `.sdd/<plan-stem>-progress.md`). Use it. Otherwise the user can't see where you are.
 - **Treating pi-executing-plans as fallback.** It's not a fallback for "I can't run subagents." It's the right pick for simple plans. If you wanted pi-sdd, use pi-sdd.
 
 ## Diagnostic commands
