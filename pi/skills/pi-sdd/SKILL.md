@@ -317,10 +317,42 @@ The final whole-branch reviewer (also `reviewer`, model `minimax/MiniMax-M3`, `c
 
 After the final review, **all accepted findings become one fix dispatch** (worker, per the fix-wave discipline), then a final re-review, then `pi-finishing-branch`.
 
+## Parallel task groups
+
+SDD is sequential by default — each task's review gates the next. But when the plan **tags a group of tasks as an independent parallel group**, run that group as ONE concurrent batch instead of one-at-a-time. This is the sanctioned home for "parallelizable plan tasks" — *not* a separate `pi-parallel`-skill invocation.
+
+**Preconditions (all required):**
+- The plan tags the tasks as one parallel group — no task in the group consumes another's output.
+- The group is **independently buildable**: either the tasks touch separate packages/modules, or a **scaffold task earlier in the plan** committed a compilable skeleton (shared types + test helpers + a zero-value stub per group task) so each worker branches from a green package. Same-package groups without a scaffold WILL block a worker — see `pi-parallel`'s worktree precondition and gotcha 8.
+- Working tree clean before dispatch.
+
+**Dispatch the group as one worktree-isolated batch** (foreground — the batch runs concurrently and the parent waits: real concurrency without async-widget churn, per role-mapping gotcha 6):
+
+```ts
+subagent({
+  tasks: group.map(t => ({
+    agent: "worker",
+    task: /* implementer-prompt.md, filled from t's brief */,
+    context: "fresh",
+    model: perTaskModel,
+    output: t.reportPath, outputMode: "file-only",
+  })),
+  worktree: true,   // each task branches from HEAD (incl. the scaffold) → compiles standalone
+})
+```
+
+**After the batch:**
+1. The runtime merges each worktree's diff and reports per-task diff stats. Verify each deliverable landed (`test -f`, `go build ./...`).
+2. **Review each task in the group** — a `reviewer` per task (read-only; run as their own concurrent batch or sequentially), same two-verdict contract as the sequential loop.
+3. Fix-wave any findings (worker, per invariant); mark each group task complete in the ledger.
+4. **Resume the sequential loop** for the remaining dependent tasks.
+
+**When NOT to batch:** unscaffolded same-compilation-unit groups, or tasks with hidden ordering dependencies — sequence them. A wrongly-batched group blocks a worker (can't build) or collides on shared files; that's slower than just sequencing. When unsure, sequence.
+
 ## Integration with the rest of the pi-* family
 
 - **Input from:** `pi-plans` produces the plan this skill consumes. Run pi-plans first, then pi-sdd with the same plan file. Hand-off is the file path; no state is shared across the two skills.
-- **Sibling:** `pi-parallel` is **not** part of the SDD loop. SDD tasks run sequentially; pi-parallel is for independent jobs outside a plan context. Do not confuse them.
+- **Sibling:** the `pi-parallel` *skill* is for independent jobs **outside** a plan context. Within SDD, tasks run sequentially **by default**; a plan-tagged, independently-buildable task group may be dispatched as one worktree-isolated batch (see **Parallel task groups** above) — that borrows pi-parallel's *mechanism* (worktree batch + buildability precondition), not the skill. Never invoke the pi-parallel skill to execute a plan.
 - **Sibling:** `pi-review` is the standalone review skill. Use it when the user asks for a review without a plan context. Use the final-review dispatch in this skill (`reviewer` with `MERGE_BASE..HEAD`) when the user asks for review at the end of an SDD run.
 - **Doctrine:** `pi-tdd`, `pi-systematic-debugging`, and `pi-verification-before-completion` apply (doctrine skills; not role-wired because their discipline is harness-agnostic). The implementer dispatch assumes TDD; the reviewer dispatch assumes verification-before-completion.
 
@@ -330,7 +362,7 @@ After the final review, **all accepted findings become one fix dispatch** (worke
 - Start implementation on `main` / `master` without explicit user consent.
 - Skip task review, or accept a report missing either verdict (spec compliance AND code quality are both required).
 - Proceed with unfixed Critical or Important findings.
-- Dispatch multiple implementation subagents in parallel against the same worktree. They will collide on shared files. Use `worktree: true` in `parallel` configs only when isolation is explicit.
+- Dispatch multiple implementation subagents in parallel against the same worktree, or fan out a same-package group without a scaffold — they collide on shared files or block (can't compile without siblings). Parallel batches use `worktree: true` and only for a plan-tagged, independently-buildable (scaffolded) group — see **Parallel task groups**.
 - Make a subagent read the whole plan file. Hand it its task brief instead.
 - Skip scene-setting context. The subagent needs to know where its task fits in the project.
 - Ignore subagent questions. Answer before letting them proceed.

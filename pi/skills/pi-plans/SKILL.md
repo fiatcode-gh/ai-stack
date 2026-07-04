@@ -128,6 +128,21 @@ A task is the smallest unit that carries its own test cycle and is worth a fresh
 
 The worker's per-task commit cadence comes from the upstream SDD discipline (commit between red-green-refactor cycles). The plan author specifies the *deliverable*, not the per-commit cadence.
 
+## Parallel task groups
+
+Some task sets are genuinely independent — no task consumes another's output (three separate metrics, three unrelated endpoints). `pi-sdd` can execute such a group as one concurrent batch instead of sequentially — but only if the group is **independently buildable**. Mark these so the executor can batch them safely:
+
+- **Identify independent groups** during decomposition: tasks whose Interfaces `Consumes` blocks have no edge to a sibling in the group.
+- **If the group shares a compilation unit** (same Go package, shared module/types), add a **scaffold task *before* the group** that commits a compilable skeleton — shared types, test helpers, and a zero-value stub per group task — so each worker branches from a package that already builds. Without it, a worktree-isolated worker can't compile (it can't see siblings' files) and blocks. Separate-package groups need no scaffold.
+- **Tag the group** so `pi-sdd` knows what's safe to batch:
+
+```markdown
+## Parallel groups
+- Group `metrics`: Tasks 3–5 — independent (same package `internal/stats`); buildable after the scaffold in Task 2. Executor may dispatch as one worktree-isolated batch.
+```
+
+Also annotate each grouped task header, e.g. `### Task 3: page metrics — [parallel-group: metrics]`. Ungrouped tasks stay sequential. When unsure about independence or buildability, leave tasks ungrouped — sequential is always safe.
+
 ## Bite-sized step granularity
 
 Each task is composed of bite-sized steps, **one action per step, 2–5 minutes each**:
@@ -273,6 +288,8 @@ After saving the plan, offer the execution choice:
 **If `pi-executing-plans` is chosen:** REQUIRED SUB-SKILL: use `pi-executing-plans`. The plan is consumed as the input plan file; user reviews at task boundaries.
 
 **Default to `pi-sdd` for 7+ task plans, `pi-executing-plans` for 3–6.** Cross-session execution (a parallel pi session running pi-executing-plans on the same plan file) is the exception for multi-hour plans where the user steps away.
+
+**If the plan tags any parallel groups** (see Parallel task groups), say so in the handoff — under `pi-sdd`, each tagged group is dispatched as one concurrent worktree-isolated batch (after its scaffold task) and then the sequential loop resumes; `pi-executing-plans` runs everything sequentially regardless. This is why an independent-heavy feature is often best on `pi-sdd` even at the low end of the task count.
 
 ## Red flags / never do
 
