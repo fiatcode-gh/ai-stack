@@ -33,6 +33,7 @@
 | 2 | `019f2814` | ✅ clean (steered) | none new — validated fix #1 (scaffold-first → clean batch). But the controller had to be **manually convinced** to parallelize; the execution menu only offers sdd/inline | `33ea812` (Option B) |
 | 3 | `019f2ad1` | **aborted mid-Task-2** | flow was opaque — sequential Task 1 + ledger-only tracking + no announcement → user reasonably concluded "it won't parallelize" and stopped ~2 steps before the batch | `9276c8c` (nudge) |
 | 4 | `019f2b1d` | ✅ full completion | Option B auto-routed the batch — but a **batch worker escalated via intercom, detaching the batch** (Tasks 4–5 cut off, recovered sequentially); the acceptance:none pin was **dropped and recurred**; "useless async" on single dispatches | `0c71867` (batch-escalation guard + sync + pin) |
+| 5 | `019f2bce` | **aborted mid-Task-1** (validation re-run) | did NOT reach parallel/sdd: **controller contaminated by weft's pre-port superpowers-era artifacts** — a fresh 7-task plan copied a legacy plan's `superpowers:executing-plans` header + "small, sequential" self-label → routed to inline `pi-executing-plans` (skipping `pi-sdd` + the parallel group); spec file never persisted | `d058f3a` (assert pi-* conventions over legacy artifacts) — **landed, awaits run-6 validation** |
 
 ---
 
@@ -65,6 +66,12 @@
 - **Fix:** sync the sequential dispatches in pi-plans (planner/oracle/reviewer) and pi-brainstorming (recon → foreground-parallel; synthesis planner → sync). Sync is the **robust backstop**: a sync writer infers the lighter `checked` gate (satisfiable by a doc author that writes+commits) instead of the blocking `reviewed`. Belt (sync) + suspenders (`acceptance:none`). gotcha 6 (dispatch-mode axes) + gotcha 12 (acceptance fragility) updated.
 
 ---
+
+### 3.6 Assert pi-* conventions over a target repo's legacy artifacts — `d058f3a` (awaits run-6 validation)
+- **Symptom (run 5, validation re-run):** the run aborted before reaching parallel/sdd. weft holds 18 plans under `docs/superpowers/plans/` authored when it ran on the *upstream* superpowers (before the pi port); they cite `superpowers:*` skill names and self-describe their mode. The controller read them as project convention and mimicked them: (1) the fresh plan's header cited `superpowers:executing-plans` (dangling in a pi harness); (2) a **7-task plan was labelled "small, sequential" and routed to inline `pi-executing-plans`**, skipping `pi-sdd` + the parallel task group; (3) **no spec file was persisted** — brainstorming went inline straight to plan.
+- **Root cause:** the pi-* skills didn't assert their own conventions strongly enough to override a repo's conflicting legacy artifacts. Following the repo's plan *directory layout* is fine; inheriting the legacy plans' *contents* (upstream names, self-labels, plan-first-no-spec habit) is contamination.
+- **Fix:** `sdd-role-mapping.md` gotcha 13 (shared source) states the principle once — follow the layout, but emit `pi-*` names, re-derive routing from the actual `### Task N` count, always persist the spec file. Pointed guards reference it: pi-plans (legacy-artifact note + count-derived routing + pi-* header), pi-brainstorming (inline path still writes `docs/specs/<f>.md`), pi-executing-plans (Step-1 size gate: 7+ tasks / any parallel group → hand back to pi-sdd).
+- **Not yet field-validated** — the guard only shows on a run against a repo carrying conflicting legacy artifacts. Run 6 (weft reset to `feat/weft-stats` @ 28b93ed, clean) is the validation.
 
 ## 4. Mechanics observed (run 4)
 
@@ -112,7 +119,9 @@
 33ea812  feat(pi): sanction parallel task-group batching within pi-sdd (Option B)     [3.2]
 9276c8c  feat(pi): pi-sdd announces execution shape up front (transparency nudge)     [3.3]
 0c71867  fix(pi): batch-escalation guard, sync sequential dispatches, pin 0.33.1      [3.4, 3.5]
+d058f3a  fix(pi): assert pi-* conventions over target-repo legacy artifacts          [3.6]
 ```
 (Carried in from Test E and exercised here: `67778d2` — `completionGuard: false` on advisor roles.)
+(`d058f3a` from run 5 is landed but not yet field-validated — awaits a run-6 re-run against a repo with conflicting legacy artifacts.)
 
 **Field-validation summary:** 4 fixes, each confirmed by the following run. The pi-* planning→execution stack now supports auto-routed parallel task groups (scaffold-first, buildability-gated), a legible execution announcement, safe batch semantics (no mid-batch escalation), and robust sync-first dispatch. The `weft stats` feature shipped working. Natural-language triggering held throughout.

@@ -45,7 +45,7 @@ Per-skill status as of 2026-07-01:
 - Test C report: `/var/home/user/Development/Projects/_temp/jsval/docs/superpowers/plans/FIELD-TEST-REPORT-C.md`
 - Test D report: `/var/home/user/Development/Projects/_temp/multitool/docs/superpowers/plans/FIELD-TEST-REPORT-D.md`
 - Test E report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-E.md` (durable copy; runs 1–5, 6 fixes — 2026-07-03)
-- Test F report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-F.md` (durable copy; weft `stats`, runs 1–4, 4 fixes — 2026-07-04)
+- Test F report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-F.md` (durable copy; weft `stats`, runs 1–5, 5 fixes — 2026-07-04)
 - Test prompts: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/PROMPT-TEST-{A,B,C,D,E,F}.md`
 - Field-test prep: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-PREP.md`
 
@@ -62,6 +62,7 @@ Per-skill status as of 2026-07-01:
 - `33ea812` — sanction parallel task-group batching within pi-sdd (Option B): plan tags an independent group + scaffold task; pi-sdd dispatches it as one worktree batch, then resumes sequential.
 - `9276c8c` — pi-sdd announces the execution shape up front (transparency; run 3 aborted from opacity).
 - `0c71867` — batch workers must not escalate mid-batch (detaches the batch); sync the sequential dispatches in pi-plans/pi-brainstorming (useless-async + acceptance backstop: sync writer infers the satisfiable `checked`); pin pi-subagents → `0.33.1`.
+- `d058f3a` — assert pi-* conventions over a target repo's pre-port superpowers artifacts (gotcha 13): follow the plan *directory layout* but emit `pi-*` names, re-derive routing from actual task count, always persist the spec file. Surfaced by run 5 (a 7-task plan mimicked weft's legacy `superpowers:executing-plans` header + "small, sequential" label → misrouted to inline, spec skipped). **Landed, not yet field-validated — awaits run-6.**
 - Companion change: **pi-intercom removed** — pi-subagents 0.33.0 ships native session-scoped `contact_supervisor`, and escalation is now sequential-only, so the companion was redundant conflict surface.
 
 **Skill-tuning changes made during testing:**
