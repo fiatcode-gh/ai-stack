@@ -45,6 +45,7 @@ Per-skill status as of 2026-07-01:
 - Test C report: `/var/home/user/Development/Projects/_temp/jsval/docs/superpowers/plans/FIELD-TEST-REPORT-C.md`
 - Test D report: `/var/home/user/Development/Projects/_temp/multitool/docs/superpowers/plans/FIELD-TEST-REPORT-D.md`
 - Test E report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-E.md` (durable copy; runs 1–5, 6 fixes — 2026-07-03)
+- Test F report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-F.md` (durable copy; weft `stats`, runs 1–4, 4 fixes — 2026-07-04)
 - Test prompts: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/PROMPT-TEST-{A,B,C,D,E,F}.md`
 - Field-test prep: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-PREP.md`
 
@@ -55,6 +56,13 @@ Per-skill status as of 2026-07-01:
 - `4611fb2` (+`0fa2103`) — plan-scope the SDD ledger (`.sdd/<plan-stem>-progress.md`).
 - `30bda0e` — sync (`async:false`) dispatch for sequential SDD; gotcha 6 rewritten as an async-only-when-concurrent discriminator.
 - `67778d2` — `completionGuard:false` on advisor roles (reviewer/oracle/scout/researcher/context-builder) so read-only advisors don't trip the foreground completion guard.
+
+**Test F hardening session (2026-07-04):** Test F (natural-driving, weft `stats` on a real Go codebase) validated `pi-parallel` + `pi-sdd` across 4 runs and drove 4 fixes, each confirmed by the next run. Full writeup: `pi/FIELD-TEST-REPORT-F.md`. Fixes (all `ai-stack@main`):
+- `907edc7` — parallel units must be independently *buildable*; same-package fan-out needs a scaffold-first commit (gotcha 8).
+- `33ea812` — sanction parallel task-group batching within pi-sdd (Option B): plan tags an independent group + scaffold task; pi-sdd dispatches it as one worktree batch, then resumes sequential.
+- `9276c8c` — pi-sdd announces the execution shape up front (transparency; run 3 aborted from opacity).
+- `0c71867` — batch workers must not escalate mid-batch (detaches the batch); sync the sequential dispatches in pi-plans/pi-brainstorming (useless-async + acceptance backstop: sync writer infers the satisfiable `checked`); pin pi-subagents → `0.33.1`.
+- Companion change: **pi-intercom removed** — pi-subagents 0.33.0 ships native session-scoped `contact_supervisor`, and escalation is now sequential-only, so the companion was redundant conflict surface.
 
 **Skill-tuning changes made during testing:**
 - `pi-brainstorming` description: structured `AUTO-INVOKE WHEN USER SAYS:` prefix + 6 trigger phrasings + forbidden-behavior clause (Test B iter 2). **Updated 2026-07-01:** description rewritten with upstream's pattern — imperative `AUTO-INVOKE before any creative work` opener + semantic category list (`add a feature, build a new tool, design a new component, change behavior`) instead of exact-phrase patterns. Semantic match is more robust than exact-phrase match for natural-language triggering.
