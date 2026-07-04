@@ -21,6 +21,8 @@ Implements the well-known subagent-driven-development process contract — one f
 
 **Narration:** between tool calls, narrate at most one short line — the ledger and the tool results carry the record.
 
+**Announce the execution shape once, up front.** Before dispatching the first task, state the plan's shape in one message: the task count, which tasks run sequentially, and which form a parallel group (naming the scaffold task they wait on). E.g. *"7 tasks — 1–2 sequential, then 3–5 as one concurrent worktree batch after Task 2's scaffold lands, then 6–7 sequential."* This is orientation, not a check-in, and is exempt from the terse-narration rule (per-task chatter still isn't). It matters most for plans with a parallel group: without it, a watching human sees a sequential Task 1 + ledger-only tracking, reasonably concludes "it isn't going to parallelize," and aborts *before* the batch fires (observed in Test F). Say the batch is coming, and when a scaffold task lands, note that the batch is next. For a watched run you may also mirror the ledger's task status into the `todo` tool for a live view — the `.sdd/<plan-stem>-progress.md` ledger stays the source of truth.
+
 ## When to use
 
 ```
