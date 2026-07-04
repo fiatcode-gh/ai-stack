@@ -349,7 +349,9 @@ subagent({
 3. Fix-wave any findings (worker, per invariant); mark each group task complete in the ledger.
 4. **Resume the sequential loop** for the remaining dependent tasks.
 
-**When NOT to batch:** unscaffolded same-compilation-unit groups, or tasks with hidden ordering dependencies — sequence them. A wrongly-batched group blocks a worker (can't build) or collides on shared files; that's slower than just sequencing. When unsure, sequence.
+**Batch workers must be self-contained — they cannot escalate mid-batch.** A worker that calls `contact_supervisor` (or intercom) from inside a parallel batch **detaches the whole batch**, and its siblings get cut off — their worktrees are cleaned up and their work is lost (observed in Test F: one worker escalated over a test-data question and Tasks 4–5 were cut off, forcing a sequential re-dispatch). So a batched task's brief must carry everything the worker needs to finish without a decision; if it genuinely hits one, it **returns a status** (`BLOCKED` / `DONE_WITH_CONCERNS`) rather than escalating live. Live escalation is for **sequential/foreground** dispatches only, where detaching one child strands no siblings. If a group's tasks are likely to need mid-run decisions, don't batch them — sequence them so escalation stays safe.
+
+**When NOT to batch:** unscaffolded same-compilation-unit groups, tasks with hidden ordering dependencies, or tasks likely to need a mid-run decision — sequence them. A wrongly-batched group blocks a worker (can't build), collides on shared files, or loses siblings when one escalates; that's slower than just sequencing. When unsure, sequence.
 
 ## Integration with the rest of the pi-* family
 

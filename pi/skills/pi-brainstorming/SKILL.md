@@ -60,7 +60,7 @@ subagent({
             "Return a structured summary: existing related code, naming " +
             "conventions, integration points.",
       context: "fresh",
-      async: true,
+      async: false,
       model: "minimax/MiniMax-M2.7",
     },
     {
@@ -69,7 +69,7 @@ subagent({
             "Surface contradictions, unstated constraints, hidden dependencies. " +
             "Return a structured list: assumption / counter-evidence / implication.",
       context: "fresh",
-      async: true,
+      async: false,
       model: "minimax/MiniMax-M3",
     },
     {
@@ -79,7 +79,7 @@ subagent({
             "library/API/tool/version — NOT merely because there's no codebase to recon.) " +
             "Return a structured list: fact / source / relevance.",
       context: "fresh",
-      async: true,
+      async: false,
       model: "minimax/MiniMax-M2.7",
     }
   ]
@@ -100,10 +100,12 @@ If you take the inline/prose path (see "When NOT to use") and skip the subagent 
 // Planner reads the recon outputs and writes the spec file.
 subagent({
   agent: "planner",
-  context: "fresh", async: true, model: "minimax/MiniMax-M3",
-  // Doc authoring, NOT a code task. async+writer would otherwise auto-infer a
-  // `reviewed` code-task gate that stalls the synthesis. See gotcha 12 in
-  // references/sdd-role-mapping.md.
+  context: "fresh", async: false, model: "minimax/MiniMax-M3",   // sync: single dispatch, parent waits for the spec (gotcha 6)
+  // Doc authoring, NOT a code task. TWO guards, because the acceptance:none below is
+  // controller-applied and easy to drop: (1) async:false → a *sync* writer infers the
+  // lighter `checked` gate (satisfiable once the file is written + committed) instead of
+  // the blocking `reviewed`; (2) acceptance:none removes the gate entirely. Keep BOTH.
+  // See gotcha 12 in references/sdd-role-mapping.md.
   acceptance: { level: "none", reason: "doc synthesis — planner authors a markdown spec, not code" },
   task: "Synthesize the recon + challenges + external facts into a structured " +
         "spec file at <repo>/docs/specs/<feature>.md. Follow the spec structure " +

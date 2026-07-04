@@ -242,7 +242,7 @@ No open questions remain for the port plan. Next phase: field-test the 11-skill 
 | Upstream | Pinned | Where |
 |---|---|---|
 | obra/superpowers | `896224c` (v6.0.3) | `~/Development/Projects/_temp/superpowers` |
-| pi-subagents | `0.32.0` | `~/.pi/agent/npm/node_modules/pi-subagents` |
+| pi-subagents | `0.33.1` | `~/.pi/agent/npm/node_modules/pi-subagents` |
 | pi (@earendil-works/pi-coding-agent) | `0.80.3` | extension API surface used by pi/extensions/*.ts |
 
-Last synced: 2026-07-03 (Test E hardening session — 6 fixes, see `pi/FIELD-TEST-REPORT-E.md`). Pins unchanged: pi 0.80.3, pi-subagents 0.32.0. Update this table on every sync run.
+Last synced: 2026-07-04 (Test F hardening — parallel-group batching, sync dispatch, batch-escalation, completion-guard). pi-subagents bumped `0.32.0` → `0.33.1` (native `contact_supervisor`, session-scoped notifications, action-alias tolerance, `wait`/`steer`, per-child transcripts). pi still `0.80.3`. Update this table on every sync run.

@@ -69,7 +69,7 @@ Use the methodology in pi-plans/SKILL.md (bite-sized steps, TDD discipline per t
 Constraints: ${userConstraints}.
 Write the plan, then return: plan path, task count, any spec gaps you found.`,
   context: "fresh",
-  async: true,
+  async: false,   // sync: single dispatch, the parent's only next step is to consume the plan (gotcha 6). Sync also downgrades the inferred gate from `reviewed` to the satisfiable `checked`, backstopping the acceptance:none below.
   model: "minimax/MiniMax-M3",  // strong model — planning is judgment-heavy
   output: planPath,
   outputMode: "file-only",
@@ -85,13 +85,13 @@ After the planner returns:
 
 ```ts
 // 1. Optional: sanity-check the plan against the spec and code reality
-subagent({ agent: "oracle", task: `Read the plan at ${planPath} and the spec at ${specPath}. Flag any contradictions, missing requirements, or task boundaries that would cause reviewer disagreement. Output: a brief issues list, nothing else.`, context: "fresh", async: true, model: "minimax/MiniMax-M3" })
+subagent({ agent: "oracle", task: `Read the plan at ${planPath} and the spec at ${specPath}. Flag any contradictions, missing requirements, or task boundaries that would cause reviewer disagreement. Output: a brief issues list, nothing else.`, context: "fresh", async: false, model: "minimax/MiniMax-M3" })  // sync: you wait for the verdict before proceeding
 
 // 2. Controller self-review (you, not a subagent)
 // See Self-review section below.
 
 // 3. Optional plan-document reviewer if scope is large
-subagent({ agent: "reviewer", task: `Review the plan at ${planPath} against the spec at ${specPath}. Verify completeness, task decomposition, buildability. Use the plan-document-reviewer verdict (Approved | Issues Found) per the upstream calibration guidance.`, context: "fresh", async: true, model: "minimax/MiniMax-M3" })
+subagent({ agent: "reviewer", task: `Review the plan at ${planPath} against the spec at ${specPath}. Verify completeness, task decomposition, buildability. Use the plan-document-reviewer verdict (Approved | Issues Found) per the upstream calibration guidance.`, context: "fresh", async: false, model: "minimax/MiniMax-M3" })  // sync: you wait for the verdict before proceeding
 ```
 
 The controller self-review is *not* optional even when the planner is dispatched — the planner is a subagent, not the decision-maker. You hold the spec and the codebase context; you adjudicate what the planner produced.
