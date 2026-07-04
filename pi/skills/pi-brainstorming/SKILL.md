@@ -35,7 +35,7 @@ Skip pi-brainstorming when:
 
 - **User already has a spec file.** Drop into `pi-plans` directly.
 - **Intent is a one-line bug fix or trivial change.** Prose conversation is sufficient.
-- **Prose conversation has already converged.** If you've already discussed the design in chat and the user agrees, write the spec inline and move to `pi-plans`.
+- **Prose conversation has already converged.** If you've already discussed the design in chat and the user agrees, author the spec yourself (no `planner` dispatch) and move to `pi-plans`. "Inline" waives the *planner dispatch* — it does **not** waive the spec *file*: still persist `docs/specs/<feature>.md` (gotcha 13). The only case that skips the file is a genuine one-line fix (next bullet).
 - **User wants direct execution.** If they say "just build it" and have a clear picture, defer to `pi-plans` + `pi-sdd` (complex) or `pi-executing-plans` (simple).
 
 The upstream `brainstorming` skill triggers on every "creative work" turn; this pi variant is more selective. Per the user's standing preference (prose-first discussion, scope multiple-choice only after opinionated read), small ideas stay in prose; structured exploration is reserved for non-trivial design spaces.
@@ -213,6 +213,7 @@ Compaction-safe by construction: the spec file is on disk; the `## Open question
 - **Controller synthesizing the spec inline.** Resist the urge to write the spec yourself in the controller. Dispatch planner. The planner persona is what makes synthesis structured rather than ad-hoc.
 - **Skipping the no-go option.** If recon + oracle agree the feature shouldn't be built, write the no-go spec. Don't force a positive spec when the design space argues against.
 - **Brainstorming what's already a plan.** If a spec exists or the user already wrote design notes, defer to `pi-plans`. Brainstorming on top of an existing spec just creates conflict.
+- **Going straight to a plan with no spec file.** Even on the inline/prose path, persist `docs/specs/<feature>.md` before handing to `pi-plans`. Skipping the spec file because the target repo happens to keep only plans (a legacy-artifact habit) drops the durable design record `pi-plans` decomposes from (gotcha 13).
 
 ## Diagnostic commands
 

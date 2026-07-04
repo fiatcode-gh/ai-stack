@@ -56,9 +56,10 @@ Defer to prose conversation when:
 ### Step 1: Load and review the plan
 
 1. Read the plan file (typically `<repo>/docs/plans/YYYY-MM-DD-<feature>.md`).
-2. Review critically — identify any questions or concerns about the plan.
-3. If concerns: raise them with the user before starting. Don't guess through plan gaps.
-4. If no concerns: create todos for the plan items and proceed.
+2. **Size check — count the `### Task N` headers before anything else.** If the plan has **7+ tasks or any tagged parallel group**, this is a `pi-sdd` plan: stop and hand back to `pi-sdd`, regardless of what the plan's prose calls itself. A plan copied off a legacy template may self-describe as "small" or "sequential" while holding 7 tasks — the count and the parallel-group tags win, not the label. Only proceed inline for a genuine 3–6-task, un-grouped plan.
+3. Review critically — identify any questions or concerns about the plan.
+4. If concerns: raise them with the user before starting. Don't guess through plan gaps.
+5. If no concerns: create todos for the plan items and proceed.
 
 The "review critically" step is non-negotiable. A plan with gaps, contradictions, or missing dependencies will produce broken work if executed without surfacing issues. Reading the plan and nodding along is the most common failure mode.
 
