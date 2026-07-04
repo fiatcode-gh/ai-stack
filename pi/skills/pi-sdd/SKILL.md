@@ -21,7 +21,7 @@ Implements the well-known subagent-driven-development process contract — one f
 
 **Narration:** between tool calls, narrate at most one short line — the ledger and the tool results carry the record.
 
-**Announce the execution shape once, up front.** Before dispatching the first task, state the plan's shape in one message: the task count, which tasks run sequentially, and which form a parallel group (naming the scaffold task they wait on). E.g. *"7 tasks — 1–2 sequential, then 3–5 as one concurrent worktree batch after Task 2's scaffold lands, then 6–7 sequential."* This is orientation, not a check-in, and is exempt from the terse-narration rule (per-task chatter still isn't). It matters most for plans with a parallel group: without it, a watching human sees a sequential Task 1 + ledger-only tracking, reasonably concludes "it isn't going to parallelize," and aborts *before* the batch fires (observed in Test F). Say the batch is coming, and when a scaffold task lands, note that the batch is next. For a watched run you may also mirror the ledger's task status into the `todo` tool for a live view — the `.sdd/<plan-stem>-progress.md` ledger stays the source of truth.
+**Announce the execution shape once, up front.** Before dispatching the first task, state the plan's shape in one message: the task count, which tasks run sequentially, and which form a parallel group (naming the scaffold task they wait on). E.g. *"7 tasks — 1–2 sequential, then 3–5 as one concurrent worktree batch after Task 2's scaffold lands, then 6–7 sequential."* This is orientation, not a check-in, and is exempt from the terse-narration rule (per-task chatter still isn't). It matters most for plans with a parallel group: without it, a watching human sees a sequential Task 1 + ledger-only tracking, reasonably concludes "it isn't going to parallelize," and aborts *before* the batch fires (observed in Test F). Say the batch is coming, and when a scaffold task lands, note that the batch is next. Close the announcement by naming the fixed final step: *"…then a final whole-branch review before finishing."* That review is a mandatory gate (see Final whole-branch review) — committing to it up front keeps it from being dropped when execution runs lighter than the full per-task loop. For a watched run you may also mirror the ledger's task status into the `todo` tool for a live view — the `.sdd/<plan-stem>-progress.md` ledger stays the source of truth.
 
 ## When to use
 
@@ -311,6 +311,8 @@ If the final whole-branch review returns multiple findings, dispatch **ONE** fix
 
 ## Final whole-branch review
 
+**This is a mandatory completion gate, not an optional last step — and it fires regardless of how the tasks were executed.** Whether you ran the full per-task loop, executed some sequential tasks inline, or dispatched a parallel batch, an SDD run is not complete until one whole-branch `reviewer` has reviewed `MERGE_BASE..HEAD` and come back clean (or its accepted findings are fixed and re-reviewed clean). A "lighter" hybrid execution does not waive it — the final review is the one review that sees the *cumulative* branch, and per-task/batch self-verification is not a substitute. Skipping it and going straight to commit / `pi-finishing-branch` is a completion failure (observed in Test F run 6: a hybrid inline+batch run shipped without the final review). Then hand off to `pi-finishing-branch` — do not merge/PR before the gate is clean.
+
 The final whole-branch reviewer (also `reviewer`, model `minimax/MiniMax-M3`, `context: "fresh"`) gets the same shape of dispatch as a task reviewer, plus:
 
 - The diff package is `MERGE_BASE..HEAD` instead of per-task BASE..HEAD. `MERGE_BASE` is the commit the branch started from (e.g., `git merge-base main HEAD`).
@@ -376,6 +378,7 @@ subagent({
 - Tell a reviewer what not to flag, or pre-rate a finding's severity in the dispatch prompt.
 - Dispatch a task reviewer without the three input files (brief, report, diff package).
 - Move to the next task while the review has open Critical or Important issues.
+- **Hand off to `pi-finishing-branch` (or commit/merge the branch) without the final whole-branch review having run and come back clean.** This gate is mandatory and fires even when you executed tasks inline or as a parallel batch instead of the per-task loop — a lighter execution shape never waives the final review. (Test F run 6 shipped a hybrid run without it.)
 - Re-dispatch a task the progress ledger already marks complete — check the ledger (and `git log`) after any compaction or session resume.
 - Omit `model:` on any dispatch. Inherits the parent's session model; silently the most expensive.
 - Dispatch `reviewer` without `context: "fresh"`. The reviewer needs zero parent history to give clean adversarial verdicts.
@@ -392,7 +395,7 @@ subagent({
 Before claiming an SDD run is done:
 
 - All tasks in the plan are marked `Task N: complete (commits <base7>..<head7>, review clean)` in `.sdd/<plan-stem>-progress.md`.
-- The final whole-branch review came back clean (or its accepted findings are dispatched as a single fix wave that's now clean).
+- **The final whole-branch review ran and came back clean** (or its accepted findings are dispatched as a single fix wave that's now clean). This is non-negotiable — no "the per-task reviews already covered it," no "the tests are green so skip it," no exception for a hybrid/inline execution. If this gate didn't run, the run is not done.
 - `/subagents-models` shows the role mapping resolves as expected (especially after any `agentOverrides` edits).
 - `git log` shows the commits the ledger claims exist.
 
