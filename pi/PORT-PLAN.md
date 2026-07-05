@@ -7,9 +7,12 @@
 > `obra/superpowers` + `npm:@tintinweb/pi-subagents`. Decision: **adopt the new stack (upstream superpowers + tintinweb)
 > as the default**, chosen mainly on a *maintenance* argument — it runs a correct SDD cycle out of the box with **no
 > `acceptance`/`completionGuard` machinery**, which was the single largest defect source across Test E + F. **The pi-\*
-> skills are KEPT AS A FALLBACK** (working, field-hardened on Bailon's extension). **Possible future:** re-port the pi-\*
-> skill *content* onto tintinweb's `Agent` API (roles as `.pi/agents/*.md`, drop the acceptance gates). The port record
-> below stays valid as history and as the source of stack-independent skill content.
+> skills are KEPT AS A FALLBACK** (working, field-hardened on Bailon's extension). **Chosen future direction (2026-07-05):
+> build a native skill set *around* Bailon's `npm:pi-subagents`** — NOT another port. The Test E/F friction was an
+> impedance mismatch (superpowers' explicit-review shape vs. Bailon's acceptance-gate engine), so invert it: the engine's
+> primitives (roles, chains, per-role models, TUI clarification) are the spec; superpowers supplies only discipline
+> content. This supersedes the earlier "re-port onto tintinweb" idea. The port record below stays valid as history and as
+> the source of stack-independent skill content (the E/F hardening lessons).
 
 ## TL;DR
 

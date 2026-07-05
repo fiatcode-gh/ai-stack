@@ -7,8 +7,8 @@ Claude-Code-style subagent extension?**
 **Feature:** `weft stats` — the same natural-driving Test F prompt used across Report F.
 **Date:** 2026-07-05.
 **Verdict:** the **new stack (upstream superpowers + tintinweb) is the chosen default going forward** — primarily on a
-*maintenance* argument, not on a single-run diff. The hardened pi-* stack is **kept as a fallback**, with a possible
-future re-port onto tintinweb's `Agent` API (dropping Bailon's acceptance-gate machinery).
+*maintenance* argument, not on a single-run diff. The hardened pi-* stack is **kept as a fallback**; the chosen future
+direction for it is to **build a native skill set *around* Bailon's `npm:pi-subagents`** (not another port — see §4).
 
 > Durable copy (version-controlled in `ai-stack/pi/`). Runs happened on the scratch `feat/weft-stats` branch;
 > session data survives under `~/.pi/agent/sessions/…`.
@@ -86,11 +86,18 @@ without maintaining any of that is the strongest reason to switch — stronger t
 - **Keep the hardened pi-\* skills as a fallback** — they remain a working, field-hardened stack on Bailon's extension
   (`npm:pi-subagents`), and the skill *content* (the SDD discipline, contamination guards, parallel-group/scaffold-first
   rules, the final-review gate) is independently valuable.
-- **Possible future direction:** re-port the pi-\* skills onto **tintinweb's `Agent` API** — keep the hardened skill
-  content, recreate the roles as `.pi/agents/*.md` custom agent types, and **drop Bailon's `acceptance`/`completionGuard`
-  gates** (move quality gating fully into explicit `reviewer`-style dispatches, which is what upstream superpowers does
-  and what caused Arm B's clean review cycle). This keeps the porting investment while shedding the machinery that
-  generated most of the defects.
+- **Chosen future direction (2026-07-05): build a native skill set *around* Bailon's `npm:pi-subagents`** — not another
+  *port*. The reframe: superpowers' review-as-explicit-step fought Bailon's review-as-infra-acceptance-gate, and *that
+  impedance mismatch* was the root of the Test E/F friction — not a defect in the extension. So invert the question —
+  the engine's primitives become the spec (named roles, `chains`, `tasks[]` batches, per-role model policy, TUI
+  clarification, `contact_supervisor`); superpowers contributes only harness-agnostic *discipline* (TDD,
+  systematic-debugging, verification, review rigor, brainstorm→spec→plan). Quality gating stays in explicit `reviewer`
+  dispatches with **acceptance kept minimal** (`none`/`checked`) — never the `reviewed` gate that caused gotcha-12.
+  **Per-role model routing (worker→M2.7, reviewer/oracle→M3) is a first-class design element** — the differentiated
+  strength the tintinweb stack flattens (its run collapsed all 12 dispatches to a single MiniMax-M3 because upstream
+  hardcodes sonnet/opus and tintinweb's frontmatter pin overrode them). The Test E/F hardening lessons carry forward as
+  stack-independent content (§5). *(Supersedes the earlier "re-port onto tintinweb's Agent API" idea — the reframe is
+  build-native, not translate-again.)*
 
 ---
 
