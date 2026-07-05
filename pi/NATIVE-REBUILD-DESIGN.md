@@ -180,9 +180,19 @@ These are content, not shape — they survive the rebuild and belong in the shar
 
 ## 8. Extension dependencies (DECIDED — pi-subagents-only for orchestration)
 
-pi-subagents has **no companion extension of its own** anymore — its former companion `pi-intercom` was removed (Report F
-§6) once native `contact_supervisor` replaced it; adding companions costs conflict surface, so we add one only when it
-earns its keep. Two independent sibling extensions are installed:
+**Creator-recommended companions (`pi-intercom`, `pi-prompt-template-model`) — do NOT install; both are superseded by
+native features.** Bailon *briefly* surfaced these as recommended companions, then **removed the recommendation**
+(CHANGELOG: added in one release, *"Removed again in the next release after #381 because context-visible package
+recommendations were too noisy"*) and folded both capabilities into pi-subagents itself:
+- **`pi-intercom`** → replaced by native `contact_supervisor` + `subagent_supervisor` (README:270, :1252 — talk-back
+  *"without installing `pi-intercom`"*). We already use this as the escalation path (sequential/foreground only, per the
+  batch-no-escalation gotcha). This is what Report F §6 independently found when it dropped intercom.
+- **`pi-prompt-template-model`** → replaced by pi-subagents' native prompt-workflow adapter (README:1421;
+  `src/slash/prompt-template-bridge.ts`). Not a dependency — but the native adapter is a *packaging option* for our
+  dispatch prompts (`implementer-prompt.md`, `task-reviewer-prompt.md`): reusable native templates instead of inline
+  prose. Flag for the plan phase (§9), not the design.
+
+Two *independent* sibling extensions are also installed (unrelated to the recommended companions):
 
 - **`pi-web-access` (0.13.0) — optional dependency, not designed around.** The builtin `researcher` role's web tools
   (`web_search`, `fetch_content`, `get_search_content`) come from it, so the `brainstorm` researcher recon step leans on
@@ -210,5 +220,8 @@ a live fallback net during the 2–3-run field-validation window.
   `~/.pi/agent/settings.json`. *(default: ship example + document)*
 - `debug` and `receiving-review`: keep **separate** files — they trigger on different events; `receiving-review` is
   pure discipline (no dispatch). *(default: separate)*
+- Dispatch-prompt packaging: keep the implementer/reviewer prompts as inline reference files (as the port does), or
+  express them via pi-subagents' native prompt-workflow adapter (§8) as reusable templates. *(default: inline reference
+  files; evaluate the native adapter only if inline drifts)*
 
 These are plan-level decisions; the design above is the frame they resolve within.
