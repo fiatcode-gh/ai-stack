@@ -1,246 +1,61 @@
 ---
 name: pi-review
-description: Dispatch a `reviewer` subagent for adversarial code review of completed work — fresh context, two verdicts (spec compliance + code quality), severity-graded issues. Use when completing tasks, implementing major features, or before merging to verify work meets requirements. Triggers on "review this", "get a code review", "review the diff", "check this code", "review before merge", "reviewer on this", "pi-review". Do NOT trigger for executing plans (`pi-sdd` does its own per-task review), planning (`pi-plans`), or brainstorming before code exists.
+description: Auto-invoke for on-demand adversarial code review outside a build — dispatch a fresh-context reviewer for two verdicts (spec compliance + code quality) with severity-graded findings, on a diff, file, or whole branch. Trigger on "review this", "check my changes". Reads references/code-reviewer.md and references/role-wiring.md.
 ---
 
-# pi-review — Code Review in pi
+# pi-review — standalone adversarial review
 
-> **Harness:** pi-only. Compose the review dispatch from [`references/code-reviewer.md`](references/code-reviewer.md) — the packaged reviewer role is generic; the What-to-Check matrix, calibration, and DO/DON'T rules live in the template. This skill encodes the *dispatch shape* and *response handling*.
->
-> **Load first:** [`references/sdd-role-mapping.md`](references/sdd-role-mapping.md) — the reviewer dispatch rules (explicit `model:`, `context: "fresh"`, file handoff, no pre-judging findings) are enforced there.
+> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the single source for slot→role, model routing (`agentOverrides`), and dispatch-shape gotchas. This skill names the role and dispatch shape and defers the wiring to that file; it does not restate it. Model routing lives in `agentOverrides`, **not** on dispatch snippets — never carry `model:` as the routing mechanism.
 
-## What this is
+## Your segment
 
-A focused review of completed work against its requirements or plan. The reviewer is fresh-context (`reviewer`'s default; explicit `context: "fresh"` is required per the role-mapping rule), reads the diff as a file (not pasted), and returns two verdicts with severity-graded findings.
-
-**Core principle:** review early, review often. Fresh-context reviewer, narrow scoped dispatch, file handoff for diff and findings.
+Not a pipeline stage — this is the review dispatch pulled out standalone, for when there's completed work to review and no build loop running it. `pi-build` already does per-task and final-branch review inline (`references/task-reviewer-prompt.md` for per-task, `references/code-reviewer.md` for the final gate); this skill is the same dispatch shape for "review this" outside that loop — a diff, a file, a whole branch, on demand.
 
 ## When to use
 
-```
-digraph when_to_use {
-    "Completed work to review?" [shape=diamond];
-    "Has plan or requirements doc?" [shape=diamond];
-    "Whole-branch or per-task?" [shape=diamond];
-    "pi-review (per-task review)" [shape=box];
-    "pi-review (whole-branch review)" [shape=box];
-    "Different scope — not a review" [shape=box];
+Completed work, human-triggered: "review this," "check my changes," pre-merge audit, post-bugfix sanity check, a fresh perspective when stuck. Not for reviewing work that isn't done yet, and not a substitute for `pi-build`'s per-task loop (that review is automatic there; don't re-invoke this skill inside it).
 
-    "Completed work to review?" -> "Has plan or requirements doc?" [label="yes"];
-    "Completed work to review?" -> "Different scope — not a review" [label="no - work isn't done"];
-    "Has plan or requirements doc?" -> "Whole-branch or per-task?" [label="yes"];
-    "Has plan or requirements doc?" -> "Different scope — not a review" [label="no - improvise scope"];
-    "Whole-branch or per-task?" -> "pi-review (per-task review)" [label="per-task (BASE..HEAD)"];
-    "Whole-branch or per-task?" -> "pi-review (whole-branch review)" [label="whole-branch (MERGE_BASE..HEAD)"];
-}
+## Dispatch
+
+One `reviewer`, `context: "fresh"`, sync (the parent's only next step is to consume the verdict — role-wiring gotcha 3). Compose the `task` from [`references/code-reviewer.md`](references/code-reviewer.md) — that template carries the What-to-Check matrix, calibration, and DO/DON'T rules; the packaged `reviewer` role is generic without it.
+
+Build the diff as a file first — never paste it into the dispatch prompt:
+
+```bash
+git diff --stat <BASE>..<HEAD> > /tmp/review.diff
+git diff -U10 <BASE>..<HEAD> >> /tmp/review.diff
 ```
 
-**Mandatory:**
-- After each task in subagent-driven development (`pi-sdd` automates this — invoke per-task review between implementer and next task).
-- After completing a major feature.
-- Before merge to main.
-- After fixing a complex bug (verify the fix is correct).
+`<BASE>..<HEAD>` picks the scope: a task's pre-commit SHA for a per-task-shaped review, `git merge-base main HEAD` for a whole-branch review (never `main` directly — that pulls in commits the branch didn't make).
 
-**Optional but valuable:**
-- When stuck (fresh perspective).
-- Before refactoring (baseline check).
-- After a long planning pass (sanity check before committing to implementation).
-
-## The two review variants
-
-pi-review supports two diff sources, picked by the BASE/HEAD pair:
-
-### Per-task review (BASE = pre-task commit, HEAD = current)
-
-Review a single task's commits against the task's brief. This is the SDD per-task reviewer dispatch (also used standalone).
-
-Compose the review dispatch from [`references/code-reviewer.md`](references/code-reviewer.md) — the packaged reviewer role is generic; the What-to-Check matrix, calibration, and DO/DON'T rules live in the template.
-
-```ts
-// BASE = the commit recorded before the implementer was dispatched.
-// HEAD = the current commit. The `implementer` may have made multiple
-// commits in this task; both BASE..HEAD capture the whole task.
-const baseSha  = "<base-sha-recorded-before-impl>"
-const headSha  = "<current-sha>"
-const diffPath = "<diff-package-path>"  // generated by buildDiffPackage()
-
-subagent({
-  agent: "reviewer",
-  task: `Read these files for your task-scoped review:
-
-1. Task brief (what was requested): ${briefPath}
-2. Implementer's report (what they claim): ${reportPath}
-3. Diff package (the actual change): ${diffPath}
-
-Global constraints from the plan/spec that bind this task: ${globalConstraints}
-
-Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way.
-
-Return two verdicts: Spec Compliance ✅/❌ (with ⚠️ Cannot-verify items alongside for cross-task invariants), and Task Quality (Approved / Needs fixes). Cite file:line for every finding. Do not use your edit/write tools; fixes go to a worker.`,
-  context: "fresh",
-  async: true,
-  model: "minimax/MiniMax-M3",
-  output: "<reviewer-findings-path>",
-  outputMode: "file-only",
-})
+```
+subagent({ agent: "reviewer", context: "fresh", async: false,
+  task: "<code-reviewer.md, filled — points at the diff file and any plan/requirements doc>" })
 ```
 
-### Whole-branch review (BASE = merge-base, HEAD = current)
+The reviewer returns two verdicts (role-wiring row: per-task reviewer / final whole-branch review both resolve to this contract):
 
-Review all of a branch's commits against the branch's plan or spec. This is the `pi-sdd` final-review dispatch (also used standalone).
+- **Spec Compliance** ✅/❌ (with ⚠️ cannot-verify items alongside, for anything outside the diff's range).
+- **Code Quality** — Approved / Needs fixes.
 
-```ts
-// MERGE_BASE = where the branch started, e.g.:
-//   git merge-base main HEAD
-// Diff package uses MERGE_BASE..HEAD so the reviewer sees the whole branch.
-const mergeBase  = "<merge-base-sha>"
-const headSha    = "<current-sha>"
-const diffPath   = "<diff-package-path>"
+Plus severity-graded findings (Critical / Important / Minor) with file:line evidence, per `references/code-reviewer.md`'s Output Format.
 
-subagent({
-  agent: "reviewer",
-  task: `Read these files for your whole-branch review:
-
-1. Plan or requirements (what the branch should do): ${planPath}
-2. Diff package (the whole-branch change): ${diffPath}
-
-Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way.
-
-Return the template's Assessment verdict — **Ready to merge?** Yes / With fixes / No — plus Critical / Important / Minor findings with file:line references. Do not use your edit/write tools; fixes go to a worker.`,
-  context: "fresh",
-  async: true,
-  model: "minimax/MiniMax-M3",
-  output: "<reviewer-findings-path>",
-  outputMode: "file-only",
-})
-```
-
-The merge-base reference is critical — `git diff main..HEAD` includes commits from main that aren't part of the branch (false findings); `git diff MERGE_BASE..HEAD` only shows the branch's actual delta.
-
-## File handoff (mandatory for non-trivial reviews)
-
-Never paste diffs into the dispatch prompt. Always generate a diff package and pass its file path:
-
-```ts
-// pi-sdd has a helper for this — see references. For standalone reviews:
-const diffPath = `<repo>/.sdd/review-<base7>..<head7>.diff`
-// File contents:
-//   - commit list between BASE and HEAD
-//   - stat summary
-//   - full diff with surrounding context (-U10)
-```
-
-Reviewer findings can also be large (multiple Critical + many Minor). Save the reviewer's full output to a file via `output: <file>` + `outputMode: "file-only"` so the controller's context stays clean.
-
-The reviewer gets:
-
-- The diff package as a file (never pasted).
-- The brief / plan as a file.
-- The implementer's report (per-task variant) as a file.
-
-The reviewer returns:
-
-- A structured verdict (Spec Compliance + Task Quality, or whole-branch verdict).
-- A list of findings (Critical / Important / Minor) with file:line evidence.
-- Calibration notes (plan-mandated items, design rationale that matches the code, etc.).
-
-The reviewer does *not* return full review prose — the structured response above is the contract.
-
-## Model selection
-
-Per [`references/sdd-role-mapping.md`](references/sdd-role-mapping.md), the default for `reviewer` is `minimax/MiniMax-M3` (judgment-heavy, low output). Override only when:
-
-- **Small, mechanical diff** (single file, well-tested, complete spec): downgrade to `minimax/MiniMax-M2.7`. Reviewer won't need to exercise judgment; only test for spec compliance.
-- **Whole-branch final review**: always `M3`. Review rigor matters at this gate.
-
-The reviewer dispatch is one of the few cases where downgrading model is *not* a budget mistake — review output volume is bounded by the diff size, so token cost is fixed regardless of model.
+**Never pre-judge findings in the dispatch brief** (role-wiring gotcha 6). No "treat as Minor at most," "don't flag X," "the plan chose Y" — any of those overrides the reviewer's judgment before it forms. State what was built and what it should do; let the reviewer reach its own severity calls.
 
 ## Action on feedback
 
-When the reviewer returns:
+- **Critical / Important** — dispatch the same `worker` that wrote the code (role-wiring gotcha 2: fix slot is always `worker`, never `reviewer`) with the findings as scoped input, no new scope. Re-review after.
+- **Minor** — log it; don't spin up a fix wave for nice-to-haves.
+- **A finding that conflicts with the plan's text** — that's not the reviewer's call or yours. Surface finding + plan text to the human and ask which governs.
 
-**Critical (must fix now)**: dispatch a `worker` subagent (the same role as the implementer; per the SDD fix-subagent invariant) with the Critical findings as the scoped change. Re-review before proceeding.
+## Never
 
-```ts
-subagent({
-  agent: "worker",  // fix = worker, always
-  task: `Apply ONLY the Critical findings from ${reviewerFindingsPath}. Do not introduce new scope. Re-run the covering tests and append results to ${implementerReportPath}.`,
-  context: "fresh",
-  async: true,
-  model: fixModel,  // per fix complexity (role-mapping ladder): mechanical/localized → "minimax/MiniMax-M2.7"; judgment or architectural → "minimax/MiniMax-M3". Critical findings default UP, not down.
-})
-```
-
-**Important (should fix before proceeding)**: same as Critical — dispatch a fix before moving on. Important findings are bugs or missed requirements; merging with them open accumulates debt.
-
-**Minor (nice to have)**: log them in the project's issue tracker or in the long-form plan's "Decisions Deferred" section. Do *not* dispatch a fixer for every Minor — the fix-wave gets expensive.
-
-**Plan-mandated findings** (reviewer flagged something the plan explicitly required): pause and ask the human. The plan's authorship does not grade its own work; that's a contradiction between two artifacts in your hand, and the human decides which governs.
-
-## Multi-reviewer fan-out
-
-For broader coverage, dispatch multiple reviewers in parallel with different angles (correctness, tests, simplicity, security, API contracts, etc.). Use `pi-parallel` for the dispatch:
-
-```ts
-subagent({
-  tasks: [
-    { agent: "reviewer", task: "Review ${diffPath} for correctness regressions and unintended side effects. ${planPath}", context: "fresh", async: true, model: "minimax/MiniMax-M3", output: "<findings/correctness.md>", outputMode: "file-only" },
-    { agent: "reviewer", task: "Review ${diffPath} for test coverage and test hygiene (does each test verify behavior, are edge cases covered). ${planPath}", context: "fresh", async: true, model: "minimax/MiniMax-M3", output: "<findings/tests.md>", outputMode: "file-only" },
-    { agent: "reviewer", task: "Review ${diffPath} for simplicity, over-engineering, unnecessary abstractions. ${planPath}", context: "fresh", async: true, model: "minimax/MiniMax-M3", output: "<findings/simplicity.md>", outputMode: "file-only" },
-  ],
-  concurrency: 3,
-})
-```
-
-The synthesis (deciding which findings to act on) is the controller's job — collect the per-reviewer files, deduplicate findings, prioritize.
-
-## Red flags / never do
-
-**Never:**
-- Skip review because "it's simple." Complexity is not the gate — blast radius is. A 10-line change in auth middleware is high-blast-radius; a 1000-line refactor of internal helpers is low-blast-radius. Review per blast radius, not per LoC.
-- Ignore Critical issues. They are blocking; fix or escalate to the human.
-- Proceed with unfixed Important issues. They're "should fix before proceeding," not "should fix eventually."
-- Argue with valid technical feedback — push back with code/tests if you believe the reviewer is wrong. Don't dismiss on tone.
-- Pre-judge the reviewer's findings in the dispatch prompt. "Treat as Minor at most," "do not flag X," "the plan chose Y" — all override the reviewer's judgment. Stop writing that prompt.
-- Paste the diff into the dispatch. Use a file path to a diff package.
-- Dispatch the reviewer without `context: "fresh"`. The reviewer must not inherit parent session state.
-- Dispatch a reviewer with `model:` omitted. The role mapping default is `M3`, but pass it explicitly so the parent-session model can't silently escalate.
-
-**If the reviewer is wrong:** push back with technical reasoning. Show code/tests that prove it works. Request clarification. Don't argue without evidence.
-
-## Integration with the pi-* family
-
-- **Primary consumer: `pi-sdd`.** The per-task review and final-review dispatches in `pi-sdd` are pi-review applied to plan/task context. pi-sdd owns the orchestration and composes per-task reviews from its own `references/task-reviewer-prompt.md`; this skill composes standalone reviews from `references/code-reviewer.md`. The dispatch discipline (fresh context, explicit model, file handoff) is shared.
-- **Sibling: `pi-parallel`** for multi-reviewer fan-out (the dispatch pattern above).
-- **Independent use:** standalone reviews of completed work, pre-merge audits, "review this before I commit" prompts outside the SDD loop. pi-review handles all three with the same dispatch.
-
-## Verify before merge
-
-Before merging reviewed work:
-
-- The reviewer verdict was "Ready to merge: Yes" — or "With fixes" once the Critical/Important fixes are in.
-- Findings are either fixed or logged in the project's deferred-issues register.
-- For final whole-branch review: the merged branch builds, all tests pass, no new findings from a re-review.
-- Per `pi-verification-before-completion` doctrine: evidence before success claims. The reviewer's `Approved` verdict + your own `git log` walk-through is the evidence.
-
-## Diagnostic commands
-
-- `/subagents-models reviewer` — confirm the reviewer role resolved to the expected model override (default `M3`).
-- `/subagents-doctor` — read-only setup diagnostic.
-
-If reviewer dispatches fail to produce verdicts, the failure is usually:
-
-- Diff package missing or empty (the reviewer can't see what to review).
-- `context: "fresh"` omitted (reviewer inherits parent state, gets confused about what to review).
-- Brief / plan path wrong (reviewer can't match against requirements).
-- **Async dispatch crashed twice consecutively** (upstream pi-subagents #334) — retry the next attempt with `async: false` (foreground). The recovery is explicit, not adaptive; don't keep retrying async. Sync is reliable here; async isn't, until the upstream issue lands.
-
-## Spec-drift handling
-
-When the review surfaces a finding that conflicts with spec wording — for example, "the implementation does X but the spec text said Y, which would have implied Z" — treat the finding as **plan-mandated** and surface it to the user for adjudication. Do *not* silently "fix" the implementation to match a literal reading of the spec. The plan's authorship does not grade its own work; the human decides which governs.
-
-If the finding is too subtle to surface cleanly, label it `Important`, file it in the commit message of any fix that follows, and let the user see it during code review rather than swallowing it. Drift accumulates silently and is hard to recover from later.
+- Skip review because the change looks small — blast radius, not line count, is the gate.
+- Paste a diff into the dispatch prompt. File handoff only.
+- Omit `context: "fresh"` on the reviewer dispatch.
+- Pre-judge findings in the brief.
+- Treat a Critical or Important finding as optional.
 
 ## Provenance
 
-Methodology adapted from `github.com/obra/superpowers`; this skill is ai-stack's pi-subagents-native reimplementation.
+Methodology adapted from `github.com/obra/superpowers`; the native pi-subagents wiring lives in [`references/role-wiring.md`](references/role-wiring.md), owned by `pi-build`. Review content in [`references/code-reviewer.md`](references/code-reviewer.md), also owned by `pi-build`.
