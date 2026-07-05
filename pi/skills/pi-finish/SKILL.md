@@ -17,8 +17,8 @@ Two checks, both must pass before you present any option. Stop and report if eit
 
 **1. Final whole-branch review, clean.** This is `pi-build`'s mandatory completion gate (its own "Never" list bans handing off before it). Cross-reference it, don't re-run it — `pi-finish` has no `reviewer` dispatch of its own:
 
-- Look for the plan-scoped ledger (`.sdd/<plan-stem>-progress.md`) for the branch. It should show every plan task marked complete *and* the final whole-branch review recorded clean.
-- If the ledger is missing, incomplete, or silent on the final review, don't assume it happened. Ask directly: "Has `pi-build`'s final whole-branch review run and come back clean?" A "yes, tests pass" answer does not satisfy this — per-task and batch self-verification are not a substitute (that's `pi-build`'s own rule).
+- Look for the plan-scoped ledger (`.sdd/<plan-stem>-progress.md`) for the branch. The primary signal is a distinct ledger line, separate from the per-task `Task N: complete (...)` lines, that `pi-build` records only when the final review passes: `Final whole-branch review: clean (commits <merge-base7>..<head7>)`. On a build that actually finished, this line is normally present — treat it as satisfying the gate.
+- If the ledger is missing, doesn't carry that line, or is otherwise ambiguous about the final review, don't assume it happened. Ask directly: "Has `pi-build`'s final whole-branch review run and come back clean?" A "yes, tests pass" answer does not satisfy this — per-task and batch self-verification are not a substitute (that's `pi-build`'s own rule).
 - If the answer is no or unclear, stop here and hand back to `pi-build`. Do not proceed to environment detection.
 
 **2. Tests, fresh.** Re-run the project's full test suite now, in this message — evidence before the claim, not recollection of `pi-build`'s last run.

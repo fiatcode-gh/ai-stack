@@ -105,6 +105,14 @@ At skill start, read the ledger for the plan you're executing; tasks marked comp
 Task N: complete (commits <base7>..<head7>, review clean)
 ```
 
+When the mandatory final whole-branch review (see above) comes back clean, append a second, distinct ledger line — separate from the per-task lines, and written only once, for that final review:
+
+```
+Final whole-branch review: clean (commits <merge-base7>..<head7>)
+```
+
+This is the signal `pi-finish` reads to confirm the branch earned integration.
+
 After any compaction or resume, trust the ledger and `git log` over your own recollection — the commits it names exist in git even when your context doesn't remember creating them.
 
 ## Verify before completion
