@@ -131,8 +131,8 @@ specialists, and returns. It is not a pipeline segment.
    (0.33.1 also has a `profiles` system that *generates* these blocks). It kills gotcha 1 ("pass `model:` on every
    dispatch") — that rule was itself port residue, hand-carrying what the engine holds centrally. The shared wiring doc
    documents the mapping; the actual routing lives in settings.
-   - **Open sub-decision (recommend):** the native `profiles` role→tier map says **worker→strong**; the pi-* ladder says
-     **worker→cheap, escalate on demand**. With only two MiniMax models the "medium" tier collapses. **Recommendation:
+   - **Sub-decision (DECIDED — keep the ladder):** the native `profiles` role→tier map says **worker→strong**; the pi-*
+     ladder says **worker→cheap, escalate on demand**. With only two MiniMax models the "medium" tier collapses. **We
      keep the cost-conscious ladder** — floor `worker`→`MiniMax-M2.7` in `agentOverrides`, `reviewer`/`oracle`/`planner`
      →`MiniMax-M3`, and let the `build` skill escalate a stuck worker per the existing ladder heuristic. Don't adopt the
      name-inferred profile bands (they won't recognize `MiniMax-*` and would misclassify).
@@ -151,9 +151,11 @@ specialists, and returns. It is not a pipeline segment.
    intact, minus gotcha 1 (model now in `agentOverrides`) and with gotcha 12 reduced to the single-override rule.
    Discard the superpowers-shaped orchestration prose in every `pi-*` SKILL.md; the thin skills only say "you're this
    segment, here's your job and stop point, read the wiring doc."
-6. **Naming / coexistence.** New namespace, distinct from both `pi-*` (fallback) and `superpowers:*` (daily driver), so
-   all three coexist unambiguously during the native set's own 2–3-run field-hardening. **Recommendation:** a short
-   prefix — candidates `pn-*` (pi-native) or `pin-*`. *(This is the one naming choice left open for the user in review.)*
+6. **Naming / coexistence (DECIDED — keep `pi-*`, wipe-and-replace).** The native set **reuses the `pi-*` prefix** and
+   **replaces the existing port in place** — the old `pi/skills/pi-*` SKILL.md files are wiped (their reusable content
+   lifted first, §6.5). Because the old port is removed, there is no coexistence problem: `pi-*` (native fallback) vs
+   `superpowers:*` (daily driver) stays unambiguous. This matches Report G's stated future direction for the fallback.
+   *(Safety mechanic for the wipe timing → §8.)*
 
 ---
 
@@ -176,12 +178,37 @@ These are content, not shape — they survive the rebuild and belong in the shar
 
 ---
 
-## 8. Open items for the plan phase (not decided here)
+## 8. Extension dependencies (DECIDED — pi-subagents-only for orchestration)
 
-- Final **namespace prefix** (§6.6) — user's call in review.
-- Whether the shared wiring doc keeps the `sdd-role-mapping.md` filename or is renamed under the new namespace.
-- Exact `agentOverrides` block to commit vs. document (the doc describes; settings is machine state — decide what ships
-  in-repo as an example vs. lives only in `~/.pi/agent/settings.json`).
-- Whether `debug` and `receiving-review` share one "situational disciplines" skill file or stay separate.
+pi-subagents has **no companion extension of its own** anymore — its former companion `pi-intercom` was removed (Report F
+§6) once native `contact_supervisor` replaced it; adding companions costs conflict surface, so we add one only when it
+earns its keep. Two independent sibling extensions are installed:
+
+- **`pi-web-access` (0.13.0) — optional dependency, not designed around.** The builtin `researcher` role's web tools
+  (`web_search`, `fetch_content`, `get_search_content`) come from it, so the `brainstorm` researcher recon step leans on
+  it. That step is already optional (§4.1): present → researcher recon works; absent → `brainstorm` degrades to
+  `scout` + `oracle`. Document the dependency; do **not** make it load-bearing.
+- **`pi-lens` (3.8.65) — ambient, not wired in.** Live LSP/lint/type/structural feedback is tempting for workers and
+  reviewers, but wiring it as a dependency cuts against the rebuild's minimize-conflict-surface thesis; buildability is
+  already covered by scaffold-first + TDD + the reviewer gate. If present in the environment, a `worker` invokes the
+  linter/type-checker **via `bash`** opportunistically — the skill set does not hard-wire it.
+
+**Net:** orchestration depends only on pi-subagents' own surface (roles, chains, `agentOverrides`, acceptance,
+`contact_supervisor`, `worktree`, `clarify`). pi-web-access enhances the researcher path when present; pi-lens stays
+ambient.
+
+## 9. Open items for the plan phase
+
+**Wipe timing (DECIDED — option A):** wipe the existing `pi/skills/pi-*` on `main` now and rebuild in place. The old
+skills stay recoverable from git history if the native set needs a reference during hardening; we accept running without
+a live fallback net during the 2–3-run field-validation window.
+
+**Minor — I'll default these unless you object:**
+- Wiring-doc filename: rename `sdd-role-mapping.md` → something native-accurate (the set is no longer strictly "SDD"),
+  e.g. `role-wiring.md`, owned by the `build` skill, symlinked by the others. *(default: rename)*
+- `agentOverrides`: ship an **example block in-repo** (version-controlled reference) while the live state stays in
+  `~/.pi/agent/settings.json`. *(default: ship example + document)*
+- `debug` and `receiving-review`: keep **separate** files — they trigger on different events; `receiving-review` is
+  pure discipline (no dispatch). *(default: separate)*
 
 These are plan-level decisions; the design above is the frame they resolve within.
