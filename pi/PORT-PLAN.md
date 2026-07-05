@@ -13,6 +13,7 @@
 > primitives (roles, chains, per-role models, TUI clarification) are the spec; superpowers supplies only discipline
 > content. This supersedes the earlier "re-port onto tintinweb" idea. The port record below stays valid as history and as
 > the source of stack-independent skill content (the E/F hardening lessons).
+> **Next-session kickoff brief for the native rebuild: `pi/NATIVE-REBUILD-BRIEF.md`** (design pass — parked, not started).
 
 ## TL;DR
 
