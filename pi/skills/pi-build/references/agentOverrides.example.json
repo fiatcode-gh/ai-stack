@@ -1,0 +1,14 @@
+{
+  "subagents": {
+    "agentOverrides": {
+      "worker":          { "model": "minimax/MiniMax-M2.7" },
+      "scout":           { "model": "minimax/MiniMax-M2.7" },
+      "researcher":      { "model": "minimax/MiniMax-M2.7" },
+      "context-builder": { "model": "minimax/MiniMax-M2.7" },
+      "delegate":        { "model": "minimax/MiniMax-M2.7" },
+      "reviewer":        { "model": "minimax/MiniMax-M3" },
+      "oracle":          { "model": "minimax/MiniMax-M3" },
+      "planner":         { "model": "minimax/MiniMax-M3" }
+    }
+  }
+}

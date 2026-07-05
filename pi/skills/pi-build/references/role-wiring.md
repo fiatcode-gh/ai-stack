@@ -1,35 +1,43 @@
-# sdd-role-mapping — single-source slot/role/model reference for the pi-* workflow skills
+# role-wiring — single-source role/model/dispatch reference for the native pi-* skills
 
-**Audience:** the controller (parent pi session) that is executing `pi-sdd`, `pi-plans`, `pi-parallel`, or `pi-review`. Skill authors and reviewers editing those SKILL.md files.
-**Owner:** `pi-sdd` owns this file; `pi-plans`, `pi-parallel`, and `pi-review` symlink to it (matching the `journal-update/references/conventions.md` ownership pattern in this ai-stack repo).
+**Audience:** the controller (parent pi session) executing `pi-build`, `pi-brainstorm`, `pi-plan`, `pi-review`, or `pi-debug`. Skill authors editing those SKILL.md files.
+**Owner:** `pi-build` owns this file; `pi-brainstorm` and `pi-plan` symlink to it (and `pi-review` once it lands), matching the `journal-update/references/conventions.md` ownership pattern in this ai-stack repo.
 
 ## Why this file exists
 
-The pi-* workflow skills replace the upstream generic "Subagent (general-purpose)" workflow-skills template with native `pi-subagents` wiring. pi-subagents has eight first-class roles (`worker`, `reviewer`, `scout`, `oracle`, `researcher`, `planner`, `context-builder`, `delegate`) — each is a separate markdown file with its own system prompt. The pi-* skills are responsible for **dispatching the right role for each SDD slot** and **passing the right `model:` per dispatch**.
+The native pi-* skills are thin workflow segments: each states *what* its segment builds, hands to the next, and stops at the human approval gate — the engine does the orchestrating. `pi-subagents` has eight first-class roles (`worker`, `reviewer`, `scout`, `oracle`, `researcher`, `planner`, `context-builder`, `delegate`), each a separate markdown file with its own system prompt. The skills dispatch **the right role for each pipeline slot**; the right *model* per role is set once in settings, not re-passed per dispatch.
 
-Without a single source, every pi-* skill would re-derive the slot→role mapping and the dispatch-shape gotchas, drifting apart over time. This file is that single source. Read it before authoring or running any pi-* skill.
+Without a single source, every skill would re-derive the slot→role mapping and the dispatch-shape gotchas, drifting apart over time. This file is that single source. Read it before authoring or running any pi-* skill.
+
+## Model routing (`agentOverrides`)
+
+Model routing is configured **once**, per role, in `~/.pi/agent/settings.json` under `subagents.agentOverrides`. `agentOverrides.example.json` (next to this file) is the version-controlled example to merge into that settings file. Dispatch snippets do **not** carry `model:` as the routing mechanism — the engine resolves each role's model from `agentOverrides` at dispatch time. `worker`'s floor is `MiniMax-M2.7`; per-task escalation to `MiniMax-M3` is a decision `pi-build` makes for a specific stuck/complex task (see the ladder below), not a settings change.
+
+Verify a merge with `/subagents-models` (see Diagnostic commands).
 
 ## Slot → role mapping
 
-| SDD slot | Role (pi-subagents builtin) | Why this role | Default model |
-|---|---|---|---|
-| Plan-level pre-flight (resolve plan/code conflicts before dispatching any worker) | `oracle` | Reads plan + code, flags contradictions — exactly oracle's job | `minimax/MiniMax-M3` |
-| Plan-level context gathering (what files exist, where the entry points are) | `scout` | Read-only recon, cheap extraction | `minimax/MiniMax-M2.7` |
-| Plan-level external fact-check (lib version, API change, behavior of an external system) | `researcher` | Verifies external sources with citations | `minimax/MiniMax-M2.7` |
-| Plan author (decomposes scope into ordered tasks with contracts) | `planner` | Built for plan decomposition | `minimax/MiniMax-M3` |
-| **Per-task implementer** | `worker` | Generic implementer role; the TDD/self-review/status contract comes from references/implementer-prompt.md in the dispatch | per task complexity — see ladder below |
-| **Per-task reviewer (spec compliance + code quality)** | `reviewer` | Generic review role; the two-verdict contract and calibration come from references/task-reviewer-prompt.md (pi-sdd) / references/code-reviewer.md (pi-review) | `minimax/MiniMax-M3` |
-| Per-task fix subagent | `worker` | **Same role as implementer, per upstream SDD invariant** ("same subagent fixes them"). Setting this slot to anything else is a bug. | per fix complexity |
-| Controller-side triage when implementer asks before/during implementation ("where is X?", "what calls Y?") | `scout` | Offloads read-only questions from controller context | `minimax/MiniMax-M2.7` |
-| Controller-side triage when implementer BLOCKED on an external fact | `researcher` | Cheaper than a re-dispatch with a more capable model | `minimax/MiniMax-M2.7` |
-| Controller-side triage when implementer BLOCKED on direction (architecture / scope / approach) | `oracle` | Smart-friend escalation, advisory only — never edits | `minimax/MiniMax-M3` |
-| **Final whole-branch code review** | `reviewer` | Built specifically for this pattern | `minimax/MiniMax-M3` |
+The **Model** column names the `agentOverrides` role and the tier it resolves to — it is not a per-dispatch value.
 
-`planner` and `context-builder` are also listed by `pi-subagents` but are not the right choice here: `planner` is for plan *decomposition* (an upstream-stage role, owned by `pi-plans`), and `context-builder` is for structured-handoff material (overkill at the per-task scale). They earn their place in different workflows, not in the SDD per-task loop.
+| Pipeline slot | Role (`pi-subagents` builtin) | Why this role | Model (via `agentOverrides`) |
+|---|---|---|---|
+| Pre-flight conflict check (reads plan + code, flags contradictions before any worker runs) | `oracle` | Reads plan + code, flags contradictions — exactly oracle's job | `oracle` → M3 |
+| Context gathering (what files exist, where the entry points are) | `scout` | Read-only recon, cheap extraction | `scout` → M2.7 |
+| External fact-check (lib version, API change, behavior of an external system) | `researcher` | Verifies external sources with citations | `researcher` → M2.7 |
+| Spec / plan authoring (decomposes scope into ordered tasks with contracts) | `planner` | Built for spec synthesis and plan decomposition | `planner` → M3 |
+| **Per-task implementer** | `worker` | Generic implementer role; the TDD / self-review / status contract comes from `references/implementer-prompt.md` in the dispatch | `worker` → M2.7 floor; `pi-build` escalates per the ladder below |
+| **Per-task reviewer (spec compliance + code quality)** | `reviewer` | Generic review role; the two-verdict contract and calibration come from `references/task-reviewer-prompt.md` (`pi-build`) / `references/code-reviewer.md` (`pi-review`) | `reviewer` → M3 |
+| Per-task fix subagent | `worker` | **Same role as the implementer** — the subagent that wrote the code fixes it. Setting this slot to anything else is a bug. | `worker` → per fix complexity |
+| Controller-side triage when an implementer asks ("where is X?", "what calls Y?") | `scout` | Offloads read-only questions from controller context | `scout` → M2.7 |
+| Controller-side triage when an implementer is BLOCKED on an external fact | `researcher` | Cheaper than a re-dispatch with a more capable model | `researcher` → M2.7 |
+| Controller-side triage when an implementer is BLOCKED on direction (architecture / scope / approach) | `oracle` | Smart-friend escalation, advisory only — never edits | `oracle` → M3 |
+| **Final whole-branch code review** | `reviewer` | Built specifically for this pattern | `reviewer` → M3 |
+
+`context-builder` and `delegate` are the two remaining builtins. They are not wired into a current pipeline slot: `context-builder` produces structured-handoff material (overkill at the per-task scale) and `delegate` is a generic pass-through. They earn their place if a future workflow needs them; the pipeline above does not.
 
 ## Model policy
 
-The user's subscription exposes two models: `minimax/MiniMax-M3` (strong reasoning) and `minimax/MiniMax-M2.7` (cheap extraction). The mapping above is the **default**. Override only when evidence shows the default is wrong on the specific task.
+The user's subscription exposes two models: `minimax/MiniMax-M3` (strong reasoning) and `minimax/MiniMax-M2.7` (cheap extraction). `agentOverrides` above encodes the **default** per role. Override only when evidence shows the default is wrong on a specific task — for `worker`, that override is the escalation `pi-build` performs, not a settings edit.
 
 **Heuristic — what earns the strong model:**
 - Reasoning density per output token is high (judgments, advice, plans).
@@ -38,10 +46,10 @@ The user's subscription exposes two models: `minimax/MiniMax-M3` (strong reasoni
 
 **Heuristic — what stays on the cheap model:**
 - Mechanical / extractive / transcriptive work.
-- Output volume is high (research.md, plan.md, code).
+- Output volume is high (research notes, plan.md, code).
 - A cheap feedback loop catches errors (tests, build, review).
 
-**Per-task worker model ladder:**
+**Per-task worker model ladder (escalation is `pi-build`'s call):**
 - 1–2 files, complete spec in the brief, mechanical transcription → `MiniMax-M2.7`.
 - Multiple files, integration concerns, prose description of intent → start on `MiniMax-M2.7`, escalate to `MiniMax-M3` if turn count balloons past a reasonable budget or the implementer reports `BLOCKED` on judgment.
 - Architectural judgment required (greenfield, restructuring, novel pattern) → `MiniMax-M3` from the start.
@@ -51,37 +59,39 @@ The user's subscription exposes two models: `minimax/MiniMax-M3` (strong reasoni
 - Subtle review needed (concurrency, security, contracts, cross-cutting changes) → `MiniMax-M3`.
 - Whole-branch review at the end → `MiniMax-M3` always.
 
-`MiniMax-M3` is the default for reviewer dispatches because review is judgment-heavy and short-output. Downgrading to `MiniMax-M2.7` saves cost but loses adversarial rigor; only do it on small mechanical diffs.
+`reviewer` defaults to `MiniMax-M3` because review is judgment-heavy and short-output. Downgrading to `MiniMax-M2.7` saves cost but loses adversarial rigor; only do it on small mechanical diffs.
 
 ## Dispatch-shape gotchas
 
 These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on any of them = silent failures or wasted cost.
 
-1. **Always pass `model:` explicitly.** Omitted `model:` inherits the parent's session model, which is usually the most capable and most expensive — silently defeating cost discipline. The default in the table above is the floor; the right answer is the table's value for that slot.
+1. **Always pass `context: "fresh"` on `reviewer` dispatches.** Reviewers need zero parent history to give clean adversarial verdicts. The `reviewer` builtin's default context is `fresh`, but explicit is safer when the call originates from a controller session carrying project context.
 
-2. **Always pass `context: "fresh"` on `reviewer` dispatches.** Reviewers need zero parent history to give clean adversarial verdicts. The `reviewer` builtin's default context is `fresh`, but explicit is safer when the call originates from a controller session with project context.
+2. **The fix subagent slot always uses `worker`.** The subagent that wrote the code fixes it — same role as the implementer. Setting `fix` to anything else — including `reviewer` — is a bug.
 
-3. **The fix subagent slot always uses `worker`.** Per upstream SDD invariant ("same subagent fixes them"). Setting `fix` to anything else — including `reviewer` — is a bug.
+3. **Match dispatch mode to work shape — `async` only buys something when the parent has *other work* while children run.** Two orthogonal axes; don't conflate them: **concurrency** comes from a `tasks: [...]` *batch* (its tasks run at once regardless of the async flag), while **async** only controls whether the parent detaches (keeps working / gets notified) vs. blocks. So use `async: false` (foreground) whenever the parent's only next step is to consume the child(ren)'s result — that covers a sequential single dispatch (`pi-build`'s per-task loop, `pi-plan`'s planner, `pi-brainstorm`'s synthesis planner) **and** a parallel batch the parent waits on in full (recon fan-out, a parallel task group). You block-wait either way, so async there buys no latency — it only adds the live async-widget redraw cost (a measured source of TUI lag) and orchestration surface. Reach for `async: true` only when the parent genuinely has independent work to do while a child runs (rare in these workflows). `async: false` is also the pi-subagents default (gotcha 10). **Acceptance interaction:** sync writers infer the light `checked` gate, which a code writer satisfies naturally; async writers infer the heavy async-writer gate — a reason to keep writers sync (see gotcha 8).
 
-4. **Use file handoff for large artifacts.** The implementer's report and the reviewer's diff package can both be large; passing them through `output: "<file>"` + `outputMode: "file-only"` keeps the controller's context clean. Concatenate them into parent context only if explicitly needed.
+4. **Never dispatch multiple writer subagents in parallel on the same worktree** — they collide on shared files. Isolate with `worktree: true` or sequence. **But worktree isolation only works when each unit is independently *buildable*:** a worktree branches from HEAD and can't see siblings' in-flight files, so same-compilation-unit work (files in one Go package, a shared `types`/init, a shared test helper) won't compile in isolation and the worker stalls/blocks. For same-package fan-out, commit a compilable scaffold (types + helpers + stubs) first so every worktree branches green, then fan out; otherwise sequence. (Root-caused from Report F.)
 
-5. **Name report files after brief files.** Convention: `.sdd/<plan-stem>-task-<N>-brief.md` (input) → `.sdd/<plan-stem>-task-<N>-report.md` (output). Reviewers find the report by convention.
+5. **Batch workers never escalate mid-batch.** A blocked worker inside a `tasks: [...]` batch returns a status (`BLOCKED` / `DONE_WITH_CONCERNS`) rather than calling for help — live `contact_supervisor` talk-back is for sequential/foreground dispatches only. If a batched task genuinely needs a decision, don't batch it; run it in the sequential loop.
 
-6. **Match dispatch mode to work shape — `async` only buys something when the parent has *other work* while children run.** Two orthogonal axes; don't conflate them: **concurrency** comes from a `tasks: [...]` *batch* (its tasks run at once regardless of the async flag), while **async** only controls whether the parent detaches (keeps working / gets notified) vs. blocks. So use `async: false` (foreground) whenever the parent's only next step is to consume the child(ren)'s result — that covers a sequential single dispatch (`pi-sdd`'s per-task loop, `pi-plans`' planner, `pi-brainstorming`'s synthesis planner) **and** a parallel batch the parent waits on in full (recon fan-out, a parallel task group). You block-wait either way, so async there buys no latency — it only adds the live async-widget redraw cost (a measured source of TUI lag) and orchestration surface. Reach for `async: true` only when the parent genuinely has independent work to do while a child runs (rare in these workflows). `async: false` is also the pi-subagents default (gotcha 11). **Acceptance interaction:** a *writer* dispatch infers its gate from this — async writers infer `reviewed`, sync writers infer the lighter `checked` (see gotcha 12).
+6. **Never pre-judge reviewer findings in dispatch prompts.** No "treat this as Minor at most," "do not flag X," "the plan chose Y." That overrides the reviewer's judgment and is a hallmark of pre-judging. Let the reviewer raise what they raise; adjudicate in the review loop.
 
-7. **Implementer status uses the four-status protocol.** `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`. See `pi-sdd` for per-status handling.
+7. **The final whole-branch review is a mandatory completion gate.** It fires regardless of execution shape (per-task loop, inline, or parallel batch); nothing hands to `pi-finish` (no merge/PR) until it is clean.
 
-8. **Never dispatch multiple writer subagents in parallel on the same worktree** — they collide on shared files. Isolate with `worktree: true` or sequence. **But worktree isolation only works when each unit is independently *buildable*:** a worktree branches from HEAD and can't see siblings' in-flight files, so same-compilation-unit work (files in one Go package, a shared `types`/init, a shared test helper) won't compile in isolation and the worker stalls/blocks. For same-package fan-out, commit a compilable scaffold (types + helpers + stubs) first so every worktree branches green, then fan out; otherwise sequence. See `pi-parallel`'s worktree-isolation precondition. (Root-caused from Test F.)
+8. **Acceptance is left to engine inference; the one override is the doc-authoring planner.** `pi-subagents` infers an acceptance level per dispatch: read-only roles (`scout` / `researcher` / `context-builder` / `reviewer`) infer `attested`; sync code `worker`s infer `checked` — both are satisfiable as-is (a code writer produces the edits + tests + git state that `checked` looks for). The **one** override: a doc-authoring `planner` also infers `checked` (it writes a file) but has no code evidence — tests, commands — to show, so pin `acceptance: { level: "attested", reason: "doc synthesis, not a code task" }` (lightweight report, no code-evidence checks). Keep code workers **sync** so they infer `checked`, never the heavy async-writer gate; never pin or design around that heavy gate. Explicit `reviewer` dispatches are the real quality gate.
 
-9. **Never pre-judge reviewer findings in dispatch prompts.** No "treat this as Minor at most," "do not flag X," "the plan chose Y." That overrides the reviewer's judgment and is a hallmark of pre-judging (per upstream's calibration guidance). Let the reviewer raise what they raise; adjudicate in the review loop.
+9. **Use file handoff for large artifacts.** An implementer's report and a reviewer's diff package can both be large; pass them through `output: "<file>"` + `outputMode: "file-only"` to keep the controller's context clean. Concatenate into parent context only when explicitly needed.
 
-10. **Dispatching from a skill ≠ running a skill.** This file's gotchas apply when the **controller** (the parent session invoking a pi-* skill) calls `subagent(...)`. The pi-* skills themselves are workflow instructions, not agents — they don't run themselves.
+10. **pi-subagents defaults: `worktree: false`, `async: false`** — both must be set explicitly when needed.
 
-11. **pi-subagents defaults: `worktree: false`, `async: false`** — both must be set explicitly when needed.
+11. **Implementer status uses the four-status protocol.** `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`, `BLOCKED`. See `pi-build` for per-status handling.
 
-12. **Pin `acceptance` on doc-authoring dispatches — `async` writers auto-infer a *code-task* gate.** pi-subagents infers an acceptance policy per dispatch: read-only `reviewer`/`scout` tasks get lightweight attestation, but **async/writer contexts infer a `reviewed` gate** that injects a code-task acceptance contract (required evidence: `changed-files`, `tests-added`, `commands-run`, `no-staged-files`, plus a fenced `acceptance-report` JSON). That contract is correct for a `worker` writing code — but **wrong for a `planner` authoring a spec or plan**: it contradicts the "this is synthesis, not code" framing, drives the model to chase code evidence (run commands, add tests) instead of writing the doc, and trips the *"completed without making edits for an implementation task"* guard when the file isn't written in-turn → stall → retry → 600s timeout. **Fix:** on any doc-authoring dispatch (`planner` writing a spec/plan, or any non-code writer), pass `acceptance: { level: "none", reason: "doc synthesis, not a code task" }` (use `attested` instead if you want the structured report but not the code-evidence checks). `worker` code dispatches keep whatever gate they infer — `reviewed` when async, `checked` when sync (SDD runs its per-task workers sync per gotcha 6) — both fit a code writer that produces edits + tests, and SDD layers its own per-task `reviewer` on top regardless. (Root-caused from Test E: the plan-authoring planner hung on exactly this.) **`acceptance` is a per-dispatch option only — there is NO `agentOverrides` field for it** (unlike `completionGuard`), so it can't be pinned in `settings.json`; the controller must include it on every doc-authoring dispatch and *may forget* (Test F: the synthesis planner was re-dispatched without it and hit the `reviewed` gate again → had to be interrupted). **Backstop it with sync** (gotcha 6): a sync writer infers `checked`, which a doc author *satisfies* by writing + committing its file — so even if `acceptance:none` gets dropped, sync avoids the hard `reviewed` block. Belt (sync) and suspenders (`acceptance:none`) — keep both on every doc-synthesis dispatch.
+12. **Name report files after brief files.** Convention: `<plan-stem>-task-<N>-brief.md` (input) → `<plan-stem>-task-<N>-report.md` (output). Reviewers find the report by convention.
 
-13. **Assert pi-* conventions over a target repo's pre-port artifacts.** A repo may already hold plans/specs authored under the *upstream* superpowers (before it was ported to pi) — they cite `superpowers:executing-plans` / `superpowers:subagent-driven-development` skill names, and often self-describe their own size/mode ("a small, sequential plan"). The controller reads these as "project convention" and mimics them, which silently misroutes the workflow (Test F run 5: a fresh 7-task plan copied a legacy plan's `superpowers:executing-plans` header + "small, sequential" self-label → got routed to inline `pi-executing-plans`, skipping `pi-sdd` and its parallel task group; the spec file was skipped too). Three assertions override any conflicting legacy artifact — the repo's *directory layout* is fine to follow (`docs/superpowers/plans/`, `docs/superpowers/specs/`), but its *contents* are not authoritative for these three: (a) **emit `pi-*` skill names** (`pi-sdd`, `pi-executing-plans`) in plan headers — never copy a legacy plan's `superpowers:*` names; those are dangling in a pi harness. (b) **Re-derive routing from the actual task count**, not from any self-description a copied plan carries — count the `### Task N` headers; 7+ (or any tagged parallel group) → `pi-sdd`, regardless of a "small/sequential" label. (c) **Always persist the spec file** — a prose/inline brainstorm still writes `docs/specs/<feature>.md`; skipping it because a legacy repo went plan-first is a contamination artifact, not a convention. (Root-caused from Test F run 5.)
+13. **Dispatching from a skill ≠ running a skill.** These gotchas apply when the **controller** (the parent session invoking a pi-* skill) calls `subagent(...)`. The pi-* skills themselves are workflow instructions, not agents — they don't run themselves.
+
+14. **Assert pi-* conventions over a target repo's legacy artifacts.** A repo may already hold plans/specs authored under a different (non-pi) harness — they cite foreign skill names (dangling in a pi harness) and often self-describe their own size/mode ("a small, sequential plan"). The controller reads these as "project convention" and mimics them, which silently misroutes the workflow (Report F run 5: a fresh 7-task plan copied a legacy plan's foreign header + "small, sequential" self-label → skipped the parallel task group and the spec file). Three assertions override any conflicting legacy artifact — the repo's *directory layout* is fine to follow (`docs/plans/`, `docs/specs/`), but its *contents* are not authoritative for these three: (a) **emit `pi-*` skill names** in plan headers — never copy a foreign harness's skill names. (b) **Re-derive routing from the actual task count**, not from any self-description a copied plan carries — count the `### Task N` headers; a large count or any tagged parallel group → `pi-build`'s batch path, regardless of a "small/sequential" label. (c) **Always persist the spec file** — a prose/inline brainstorm still writes `docs/specs/<feature>.md`; skipping it because a legacy repo went plan-first is a contamination artifact, not a convention. (Root-caused from Report F run 5.)
 
 ## Diagnostic commands
 
@@ -90,21 +100,24 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 ## Cross-references
 
-This file owns the wiring contract. The pi-* skills that consume it:
+This file owns the wiring contract. The native skills that consume it:
 
-- [`../SKILL.md`](../SKILL.md) — `pi-sdd` (subagent-driven-development).
-- `../../pi-plans/SKILL.md` — planning workflow that produces the input `pi-sdd` consumes.
-- `../../pi-parallel/SKILL.md` — independent parallel jobs outside a plan context.
-- `../../pi-review/SKILL.md` — focused code review outside the SDD loop.
+- [`../SKILL.md`](../SKILL.md) — `pi-build` (per-task `worker`→`reviewer`→fix loop + parallel batch + mandatory final review).
+- `../../pi-brainstorm/SKILL.md` — parallel recon → `planner` synthesis → spec (produces what `pi-plan` consumes).
+- `../../pi-plan/SKILL.md` — spec → task-by-task plan (produces what `pi-build` consumes).
+- `../../pi-review/SKILL.md` — standalone code review outside the build loop.
+- `../../pi-debug/SKILL.md` — reproduce → root-cause (read-only `scout`/`oracle`) → fix (`worker`, TDD) → verify.
 
-Doctrine (harness-agnostic discipline skills; cited by name from `pi-sdd` — not role-wired because the discipline is the same on any harness):
+Discipline content (rules the specialists follow; read from dispatch briefs, not role-wired — the discipline is the same on any harness):
 
-- `pi-tdd` — TDD discipline for implementation tasks. Every `pi-sdd` implementer dispatches `worker` with a brief that *requires* this.
-- `pi-systematic-debugging` — debug before proposing fixes. The implementer's `BLOCKED` path assumes this discipline.
-- `pi-verification-before-completion` — evidence before success claims. The implementer's report contract requires it.
+- `references/tdd.md` — TDD discipline for implementation tasks. Every `pi-build` implementer dispatches `worker` with a brief that *requires* this.
+- `references/verification.md` — evidence before success claims. The implementer's report contract requires it.
+- `references/testing-anti-patterns.md` — what a `reviewer` flags in test code.
+- systematic-debugging discipline — the implementer's `BLOCKED` path and `pi-debug` assume it (no fix before root cause).
+- `../../pi-receiving-review/SKILL.md` — verify before implementing feedback; reasoned pushback; no performative agreement.
 
-The `[[global-doctrine]]` link (in the user's Logseq/weft graph at `~/Documents/fiat-codex/pages/AI Memory.md`) records the user's "agent-ledger-driven architect workflow" guidance for multi-session plans — `pi-sdd`'s plan-scoped `.sdd/<plan-stem>-progress.md` ledger is the on-disk realization of that.
+The `[[global-doctrine]]` link (in the user's Logseq/weft graph at `~/Documents/fiat-codex/pages/AI Memory.md`) records the user's "agent-ledger-driven architect workflow" guidance for multi-session plans — `pi-build`'s plan-scoped progress ledger is the on-disk realization of that.
 
 ## Update discipline
 
-When the user's subscription adds a third model, or when `pi-subagents` adds a new builtin role, update this file **first**, then update every SKILL.md that cites it. Do not let the slot→role table diverge across the pi-* family.
+When the user's subscription adds a third model, or when `pi-subagents` adds a new builtin role, update this file **first** (and `agentOverrides.example.json`), then update every SKILL.md that cites it. Do not let the slot→role table diverge across the pi-* family.
