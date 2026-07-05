@@ -1,1 +1,0 @@
-../../pi-sdd/references/sdd-role-mapping.md
