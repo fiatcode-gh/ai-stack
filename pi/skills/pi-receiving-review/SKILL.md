@@ -138,6 +138,15 @@ Push back when:
 
 If pushing back out loud feels uncomfortable, that discomfort is not a reason to stay quiet — name the tension, then raise the issue anyway. Compliance that hides a real problem isn't the safe choice.
 
+## Taste vs correctness
+
+Not every finding is a bug. Sort each one before acting on it:
+
+- **Correctness** — a real bug, a broken contract, a missed requirement, something that fails or contradicts the spec. Verify it. If it's real, fix it. Not negotiable.
+- **Taste** — a stylistic or preference call with no functional argument behind it (naming, formatting, "I'd structure this differently," a preferred pattern with no failure mode it prevents). Weigh it on its merits. Adopt it if it genuinely improves the code, push back with reasoning if it doesn't, or note it and move on — it is not a defect and does not get silently obeyed just because a reviewer stated it.
+
+The tell: ask "what breaks if I don't do this?" An answer describing a failure, a violated contract, or unmet spec is correctness. An answer that's just "it reads better to me" is taste. Don't dress up taste as correctness to force compliance, and don't wave off correctness as "just a preference" to avoid the work.
+
 ## Acknowledging correct feedback
 
 ```
