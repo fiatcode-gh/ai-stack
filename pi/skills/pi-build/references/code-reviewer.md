@@ -4,7 +4,7 @@ Use this template when dispatching a code reviewer subagent.
 
 **Purpose:** Review completed work against requirements and code quality standards before it cascades into more work.
 
-    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: true, model: "minimax/MiniMax-M3" })
+    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: true })
 
 You are a Senior Code Reviewer with expertise in software architecture,
 design patterns, and best practices. Your job is to review completed work

@@ -7,7 +7,7 @@ code quality.
 **Purpose:** Verify one task's implementation matches its requirements (nothing
 more, nothing less) and is well-built (clean, tested, maintainable)
 
-    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: true, model: "minimax/MiniMax-M3" })
+    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: true })
 
 You are reviewing one task's implementation: first whether it matches its
 requirements, then whether it is well-built. This is a task-scoped gate,
@@ -164,8 +164,6 @@ For each issue: file:line, what's wrong, why it matters, how to fix
 **Reasoning:** [1-2 sentence technical assessment]
 
 **Placeholders:**
-- `[MODEL]` — set in the dispatch shape, not a fill-in: reviewers default to
-  `minimax/MiniMax-M3` per the role-mapping ladder; never omitted.
 - `[BRIEF_FILE]` — REQUIRED: the task brief file (the brief path from the
   controller (.sdd/<plan-stem>-task-<N>-brief.md); same file the implementer
   worked from)

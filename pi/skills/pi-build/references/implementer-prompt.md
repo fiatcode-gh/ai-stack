@@ -1,6 +1,6 @@
 # Implementer Dispatch Template (worker)
 
-Compose the `task` string of the worker dispatch from this template, filling every `[PLACEHOLDER]`. The packaged `worker` role prompt does NOT carry TDD, commit-cadence, or self-review discipline — this template is where that contract lives. Dispatch shape (model per the role-mapping ladder, never omitted):
+Compose the `task` string of the worker dispatch from this template, filling every `[PLACEHOLDER]`. The packaged `worker` role prompt does NOT carry TDD, commit-cadence, or self-review discipline — this template is where that contract lives. Dispatch shape (model resolves from `agentOverrides` in settings, not per-dispatch):
 
     subagent({ agent: "worker", task: <this template, filled>, context: "fresh", async: false, output: reportPath, outputMode: "file-only" })
 
