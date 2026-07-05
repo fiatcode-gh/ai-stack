@@ -1,6 +1,6 @@
 ---
 name: pi-review
-description: Auto-invoke for on-demand adversarial code review outside a build — dispatch a fresh-context reviewer for two verdicts (spec compliance + code quality) with severity-graded findings, on a diff, file, or whole branch. Trigger on "review this", "check my changes". Reads references/code-reviewer.md and references/role-wiring.md.
+description: Auto-invoke for on-demand adversarial code review outside a build — dispatch a fresh-context reviewer for two verdicts (spec compliance + code quality) with severity-graded findings, on a diff, file, or whole branch. Trigger on "review this", "check my changes". Reads references/code-reviewer.md and references/role-wiring.md for reviewer wiring.
 ---
 
 # pi-review — standalone adversarial review

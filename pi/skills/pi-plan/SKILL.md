@@ -1,6 +1,6 @@
 ---
 name: pi-plan
-description: Auto-invoke when a spec is ready to turn it into a task-by-task implementation plan at docs/plans/YYYY-MM-DD-<feature>.md, tagging independent parallel groups and their scaffold task. Stops for user approval before building. Trigger on "plan this", an approved spec, or "break X into tasks". Reads references/role-wiring.md.
+description: Auto-invoke when a spec is ready to turn it into a task-by-task implementation plan at docs/plans/YYYY-MM-DD-<feature>.md, tagging independent parallel groups and their scaffold task. Stops for user approval before building. Trigger on "plan this", an approved spec, or "break X into tasks". Reads references/role-wiring.md for role/model wiring.
 ---
 
 # pi-plan — spec to tagged plan

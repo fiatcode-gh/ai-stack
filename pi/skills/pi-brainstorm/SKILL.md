@@ -1,6 +1,6 @@
 ---
 name: pi-brainstorm
-description: Auto-invoke before creative/feature work to turn an idea into a spec — parallel recon (scout + oracle + optional researcher) then a planner synthesis, written to docs/specs/<feature>.md. Stops for user approval before planning. Trigger on "let's build/design X", feature ideas, or vague requirements. Reads references/role-wiring.md.
+description: Auto-invoke before creative/feature work to turn an idea into a spec — parallel recon (scout + oracle + optional researcher) then a planner synthesis, written to docs/specs/<feature>.md. Stops for user approval before planning. Trigger on "let's build/design X", feature ideas, or vague requirements. Reads references/role-wiring.md for role/model wiring.
 ---
 
 # pi-brainstorm — intent to spec

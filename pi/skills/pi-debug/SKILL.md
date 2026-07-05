@@ -1,6 +1,6 @@
 ---
 name: pi-debug
-description: Auto-invoke when a bug, test failure, or unexpected behavior appears — reproduce, find the root cause before any fix (read-only scout/oracle for deep investigation), fix test-first, then verify. Not a feature build (no spec/plan). Trigger on "debug X", "why is Y failing", crashes, flaky tests. Reads references/systematic-debugging.md.
+description: Auto-invoke when a bug, test failure, or unexpected behavior appears — reproduce, find the root cause before any fix (read-only scout/oracle for deep investigation), fix test-first, then verify. Not a feature build (no spec/plan). Trigger on "debug X", "why is Y failing", crashes, flaky tests. Reads references/systematic-debugging.md for the investigation method.
 ---
 
 # pi-debug — reproduce, root-cause, fix, verify
@@ -27,7 +27,7 @@ A fix that isn't traced to a root cause is a guess. Guesses that happen to work 
 
 1. **Reproduce.** Confirm you can trigger it reliably before dispatching anything — an unreproduced bug means gather more data, not guess. Do this directly (run the failing test / repro steps) if the context is already loaded; dispatch `scout` only if you need to find where or how to reproduce it first.
 
-2. **Root-cause (read-only).** Dispatch whichever fits the unknown — sync, `context: "fresh"` (role-wiring gotcha 1 and 3):
+2. **Root-cause (read-only).** Dispatch whichever fits the unknown — sync, `context: "fresh"` (role-wiring gotcha 3):
    - `scout` — trace the failure through the code: where does the bad value/state originate, what's the call/data path.
    - `oracle` — reason about *why*: architecture-level judgment, contradictions, "is this even the right layer to fix."
 
