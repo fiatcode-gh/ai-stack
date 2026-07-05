@@ -1,6 +1,15 @@
 # Port Plan — ai-stack pi-* skills vs OG superpowers
 
-> Mapping ai-stack's pi-* portfolio to upstream superpowers' 14-skill set. Target: **fully retire upstream `github.com/obra/superpowers` after port completes.** Every upstream skill must have a pi-* equivalent or an explicit "pi handles this differently" replacement.
+> Mapping ai-stack's pi-* portfolio to upstream superpowers' 14-skill set. Target *(original)*: fully retire upstream `github.com/obra/superpowers` after port completes.
+
+> **⚠️ DIRECTION CHANGE (2026-07-05) — the original "retire upstream" target is REVERSED.** A stack comparison
+> (`FIELD-TEST-REPORT-G.md`) pitted the hardened pi-* skills + Bailon's `npm:pi-subagents` against vanilla upstream
+> `obra/superpowers` + `npm:@tintinweb/pi-subagents`. Decision: **adopt the new stack (upstream superpowers + tintinweb)
+> as the default**, chosen mainly on a *maintenance* argument — it runs a correct SDD cycle out of the box with **no
+> `acceptance`/`completionGuard` machinery**, which was the single largest defect source across Test E + F. **The pi-\*
+> skills are KEPT AS A FALLBACK** (working, field-hardened on Bailon's extension). **Possible future:** re-port the pi-\*
+> skill *content* onto tintinweb's `Agent` API (roles as `.pi/agents/*.md`, drop the acceptance gates). The port record
+> below stays valid as history and as the source of stack-independent skill content.
 
 ## TL;DR
 
@@ -46,6 +55,7 @@ Per-skill status as of 2026-07-01:
 - Test D report: `/var/home/user/Development/Projects/_temp/multitool/docs/superpowers/plans/FIELD-TEST-REPORT-D.md`
 - Test E report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-E.md` (durable copy; runs 1–5, 6 fixes — 2026-07-03)
 - Test F report: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-F.md` (durable copy; weft `stats`, runs 1–6, 6 fixes — 2026-07-04)
+- Report G (stack comparison): `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-G.md` (old stack vs upstream+tintinweb; adopt new stack, keep pi-* as fallback — 2026-07-05)
 - Test prompts: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/PROMPT-TEST-{A,B,C,D,E,F}.md`
 - Field-test prep: `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-PREP.md`
 
