@@ -1,5 +1,5 @@
 
-# pi-systematic-debugging — Root-Cause Investigation Discipline
+# Systematic Debugging — Root-Cause Investigation Discipline
 
 ## Overview
 
@@ -89,7 +89,7 @@ You MUST complete each phase before proceeding to the next.
    - Keep tracing up until you find the source
    - Fix at source, not at symptom
 
-   Full technique: [`references/root-cause-tracing.md`](references/root-cause-tracing.md).
+   Full technique: [`root-cause-tracing.md`](root-cause-tracing.md).
 
 ### Phase 2: Pattern Analysis
 
@@ -147,7 +147,7 @@ You MUST complete each phase before proceeding to the next.
    - Simplest possible reproduction
    - Automated test if possible
    - One-off test script if no framework
-   - MUST have before fixing (see `pi-tdd` for writing proper failing tests)
+   - MUST have before fixing (see [`tdd.md`](tdd.md) for writing proper failing tests)
 
 2. **Implement single fix**
    - Address the root cause identified
@@ -256,11 +256,11 @@ From debugging sessions:
 
 ## Supporting techniques
 
-- [`references/root-cause-tracing.md`](references/root-cause-tracing.md) — trace symptoms backward to the original trigger
-- [`references/defense-in-depth.md`](references/defense-in-depth.md) — four-layer validation after the root cause is found
-- [`references/condition-based-waiting.md`](references/condition-based-waiting.md) — replace sleep/timing guesses with condition polls
-- [`references/find-polluter.sh`](references/find-polluter.sh) — bisect which earlier test pollutes shared state
+- [`root-cause-tracing.md`](root-cause-tracing.md) — trace symptoms backward to the original trigger
+- [`defense-in-depth.md`](defense-in-depth.md) — four-layer validation after the root cause is found
+- [`condition-based-waiting.md`](condition-based-waiting.md) — replace sleep/timing guesses with condition polls
+- [`find-polluter.sh`](find-polluter.sh) — bisect which earlier test pollutes shared state
 
 ## Provenance
 
-Methodology adapted from `github.com/obra/superpowers`; this skill is ai-stack's pi-subagents-native reimplementation.
+Methodology adapted from `github.com/obra/superpowers`; this doc is `pi-debug`'s discipline reference, read before any fix.
