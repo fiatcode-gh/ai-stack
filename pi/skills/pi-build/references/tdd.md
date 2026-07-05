@@ -1,5 +1,5 @@
 
-# pi-tdd — Test-Driven Development
+# Test-Driven Development
 
 ## Overview
 

@@ -2,7 +2,7 @@
 
 Compose the `task` string of the worker dispatch from this template, filling every `[PLACEHOLDER]`. The packaged `worker` role prompt does NOT carry TDD, commit-cadence, or self-review discipline — this template is where that contract lives. Dispatch shape (model per the role-mapping ladder, never omitted):
 
-    subagent({ agent: "worker", task: <this template, filled>, context: "fresh", async: true, model: perTaskModel, output: reportPath, outputMode: "file-only" })
+    subagent({ agent: "worker", task: <this template, filled>, context: "fresh", async: false, output: reportPath, outputMode: "file-only" })
 
 You are implementing Task N: [task name]
 
@@ -29,7 +29,7 @@ If you have questions about:
 
 Once you're clear on requirements:
 1. Implement exactly what the task specifies
-2. Write tests following pi-tdd (RED first, watch it fail, minimal GREEN, watch it pass) unless the brief explicitly waives TDD
+2. Write tests following the TDD discipline in references/tdd.md (RED first, watch it fail, minimal GREEN, watch it pass) unless the brief explicitly waives TDD
 3. Verify implementation works
 4. Commit your work
 5. Self-review (see below)

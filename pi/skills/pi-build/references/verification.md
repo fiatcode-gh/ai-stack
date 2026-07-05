@@ -1,5 +1,5 @@
 
-# pi-verification-before-completion
+# Verification before completion
 
 ## Overview
 
@@ -95,7 +95,7 @@ Skip any step = lying, not verifying
 ❌ "Tests pass, phase complete"
 ```
 
-**Agent delegation (pi-sdd implementer dispatch):**
+**Agent delegation (implementer dispatch):**
 ```
 ✅ Agent reports success → Check VCS diff → Verify changes → Report actual state
 ❌ Trust agent report
