@@ -11,7 +11,7 @@ description: Auto-invoke before creative/feature work to turn an idea into a spe
 
 You are the first pipeline segment: intent → spec. The user arrives with an idea, feature request, or vague requirement; you turn it into a durable spec at `docs/specs/<feature>.md` and stop for approval. `pi-plan` reads that spec next — decomposing it into tasks is its job, not yours.
 
-Skip this segment (go straight to `pi-plan`, or to prose discussion) when a spec file already exists, the change is a one-line fix, or the design has already converged in this session's chat — but even then, persist the spec file before handing off (see "Stop for approval").
+Skip this segment (go straight to `pi-plan`, or to prose discussion) when a spec file already exists or the change is a one-line fix — no spec file is needed for those. When the design has instead already converged in this session's chat, persist the spec file before handing off (see "Stop for approval").
 
 ## Recon (parallel)
 

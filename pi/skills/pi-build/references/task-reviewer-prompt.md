@@ -7,7 +7,7 @@ code quality.
 **Purpose:** Verify one task's implementation matches its requirements (nothing
 more, nothing less) and is well-built (clean, tested, maintainable)
 
-    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: true })
+    subagent({ agent: "reviewer", task: <this template, filled>, context: "fresh", async: false })
 
 You are reviewing one task's implementation: first whether it matches its
 requirements, then whether it is well-built. This is a task-scoped gate,
@@ -49,7 +49,7 @@ Your review is read-only on this checkout. Do not mutate the working
 tree, the index, HEAD, or branch state in any way.
 You have edit/write tools and your role prompt suggests small corrective
 edits — do NOT use them here. Fixes are dispatched separately to a worker
-(SDD invariant). Your only output is the review.
+(per the same-worker-fixes invariant). Your only output is the review.
 
 ## Do Not Trust the Report
 

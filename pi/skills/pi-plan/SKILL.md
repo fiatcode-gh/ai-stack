@@ -63,7 +63,7 @@ Only after approval: hand to `pi-build`.
 
 - Emit the whole plan in a single `write` — author incrementally (header, then one `edit` per task) or let a dispatched `planner`'s agent loop chunk it.
 - Self-label the plan's size/mode in prose — `pi-build` counts `### Task N` headers and parallel-group tags; a copied "small, sequential" label from elsewhere is a legacy-artifact habit, not a fact about this plan (role-wiring gotcha 14).
-- Emit upstream-style namespaced skill names anywhere in the plan (required-sub-skill lines, task notes) — this is a pi-* pipeline; name `pi-build` and `pi-finish`, never a legacy harness's sub-skill names, even if a neighboring legacy plan in the repo uses them.
+- Emit upstream-style namespaced skill names anywhere in the plan (required-sub-skill lines, task notes) — this is a pi-* pipeline; name `pi-build` and `pi-finish`, never a legacy harness's sub-skill names, even if a neighboring legacy plan in the repo uses them (role-wiring gotcha 14).
 - Fan out a same-package parallel group without a preceding scaffold task.
 - Hand off to `pi-build` before the user explicitly approves the plan.
 - Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.

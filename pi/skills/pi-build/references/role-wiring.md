@@ -1,7 +1,7 @@
 # role-wiring — single-source role/model/dispatch reference for the native pi-* skills
 
 **Audience:** the controller (parent pi session) executing `pi-build`, `pi-brainstorm`, `pi-plan`, `pi-review`, or `pi-debug`. Skill authors editing those SKILL.md files.
-**Owner:** `pi-build` owns this file; `pi-brainstorm` and `pi-plan` symlink to it (and `pi-review` once it lands), matching the `journal-update/references/conventions.md` ownership pattern in this ai-stack repo.
+**Owner:** `pi-build` owns this file; `pi-brainstorm`, `pi-plan`, `pi-debug`, and `pi-review` symlink to it, matching the `journal-update/references/conventions.md` ownership pattern in this ai-stack repo.
 
 ## Why this file exists
 
@@ -79,7 +79,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 
 7. **The final whole-branch review is a mandatory completion gate.** It fires regardless of execution shape (per-task loop, inline, or parallel batch); nothing hands to `pi-finish` (no merge/PR) until it is clean.
 
-8. **Acceptance is left to engine inference; the one override is the doc-authoring planner.** `pi-subagents` infers an acceptance level per dispatch: read-only roles (`scout` / `researcher` / `context-builder` / `reviewer`) infer `attested`; sync code `worker`s infer `checked` — both are satisfiable as-is (a code writer produces the edits + tests + git state that `checked` looks for). The **one** override: a doc-authoring `planner` also infers `checked` (it writes a file) but has no code evidence — tests, commands — to show, so pin `acceptance: { level: "attested", reason: "doc synthesis, not a code task" }` (lightweight report, no code-evidence checks). Keep code workers **sync** so they infer `checked`, never the heavy async-writer gate; never pin or design around that heavy gate. Explicit `reviewer` dispatches are the real quality gate.
+8. **Acceptance is left to engine inference; the one override is the doc-authoring planner.** `pi-subagents` infers an acceptance level per dispatch: read-only roles (`scout` / `researcher` / `context-builder` / `reviewer`) infer `attested`; sync code `worker`s infer `checked` — both are satisfiable as-is (a code writer produces the edits + tests + git state that `checked` looks for). The **one** override: a doc-authoring `planner` also infers `checked` (it writes a file) but has no code evidence — tests, commands — to show, so pin `acceptance: { level: "attested", reason: "doc synthesis, not a code task" }` (lightweight report, no code-evidence checks). Keep code workers **sync** so they infer `checked`, never the `reviewed` level (the heavy async-writer gate); never pin or design around that heavy gate. Explicit `reviewer` dispatches are the real quality gate.
 
 9. **Use file handoff for large artifacts.** An implementer's report and a reviewer's diff package can both be large; pass them through `output: "<file>"` + `outputMode: "file-only"` to keep the controller's context clean. Concatenate into parent context only when explicitly needed.
 
