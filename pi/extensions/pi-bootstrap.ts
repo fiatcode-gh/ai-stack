@@ -20,10 +20,14 @@
  * `resources_discover` handler here — it would just duplicate a path pi already
  * dedupes, and split registration across two files.
  *
- * Idempotent: the bootstrap marker check prevents re-injection on every turn;
- * session_compact re-arms `injectBootstrap` so the message gets re-added after a
- * compaction summary clears the history. agent_end disarms so post-session
- * follow-up work doesn't re-bootstrap.
+ * Lifecycle: "armed" means "inject at the next context event, then disarm until
+ * re-armed." We arm at every session boundary AND at the start of every agent run
+ * (before_agent_start), and inject at most once per arm. Arming on before_agent_start
+ * is what makes this robust: a new session started inside an already-running pi
+ * process re-arms on its first run, so it can't be stranded by a stale flag. (The
+ * earlier design disarmed on agent_end and only re-armed on session_start, which does
+ * not reliably re-fire for an in-process restart — that stranded a run so the workflow
+ * skills never loaded. See FIELD-TEST-REPORT-H run 3.)
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -39,26 +43,24 @@ const bootstrapPath = resolve(extensionDir, "_bootstrap.md");
 let cachedBootstrap: string | null | undefined;
 
 export default function piBootstrapExtension(pi: ExtensionAPI) {
-	let injectBootstrap = true;
+	let armed = true;
 
-	pi.on("session_start", async () => {
-		injectBootstrap = true;
-	});
+	const arm = async () => {
+		armed = true;
+	};
 
-	pi.on("session_compact", async () => {
-		injectBootstrap = true;
-	});
-
-	pi.on("agent_end", async () => {
-		injectBootstrap = false;
-	});
+	pi.on("session_start", arm);
+	pi.on("session_compact", arm);
+	pi.on("before_agent_start", arm);
 
 	pi.on("context", async (event) => {
-		if (!injectBootstrap) return;
+		if (!armed) return;
 		if (event.messages.some(messageContainsBootstrap)) return;
 
 		const bootstrap = getBootstrapContent();
 		if (!bootstrap) return;
+
+		armed = false;
 
 		const bootstrapMessage = {
 			role: "user" as const,

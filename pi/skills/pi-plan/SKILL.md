@@ -1,6 +1,6 @@
 ---
 name: pi-plan
-description: Auto-invoke when a spec is ready to turn it into a task-by-task implementation plan at docs/plans/YYYY-MM-DD-<feature>.md, tagging independent parallel groups and their scaffold task. Stops for user approval before building. Trigger on "plan this", an approved spec, or "break X into tasks". Reads references/role-wiring.md for role/model wiring.
+description: Auto-invoke when a feature is ready to plan — from an approved spec OR directly from a concrete approved request (no formal spec required) — turning it into a task-by-task implementation plan at docs/plans/YYYY-MM-DD-<feature>.md, tagging independent parallel groups and their scaffold task. Stops for user approval before building. Trigger on "plan this", an approved spec, an approved concrete feature, or "break X into tasks". Reads references/role-wiring.md for role/model wiring.
 ---
 
 # pi-plan — spec to tagged plan
@@ -9,7 +9,7 @@ description: Auto-invoke when a spec is ready to turn it into a task-by-task imp
 
 ## Your segment
 
-You are the second pipeline segment: spec → task-by-task plan. The user arrives with an approved spec at `docs/specs/<feature>.md`; you decompose it into a plan at `docs/plans/YYYY-MM-DD-<feature>.md` and stop for approval. `pi-build` reads that plan next — executing it is its job, not yours.
+You are the second pipeline segment: spec → task-by-task plan. The user arrives with an approved spec at `docs/specs/<feature>.md` — or a concrete, approved feature request with no formal spec (a well-specified ask doesn't need `pi-brainstorm` first, but it does still need a plan). Either way you decompose it into a plan at `docs/plans/YYYY-MM-DD-<feature>.md` and stop for approval. `pi-build` reads that plan next — executing it is its job, not yours.
 
 Skip this segment (go straight to `pi-build`) only when a plan file already exists for the work. A spec alone is not a plan; decompose it here first.
 

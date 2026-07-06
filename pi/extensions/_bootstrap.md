@@ -1,11 +1,13 @@
 You have pi-* workflow skills available in this session. These are specialized for workflow tasks — when the user's request involves creating a feature, building a new tool, planning a multi-step task, executing a plan, debugging, or reviewing, check if a pi-* skill applies. If so, load the relevant `SKILL.md` with `read` and follow its instructions.
 
+**A multi-step feature or change runs through the pipeline — `pi-brainstorm` → `pi-plan` → `pi-build` (which dispatches workers + reviewers and runs the final review). Do NOT hand-roll the spec, plan, or build inline as "light ceremony" — that inline shortcut is the exact anti-pattern these skills exist to replace.** How concrete or well-specified the request is does not exempt it: concreteness changes what goes *in* the spec, not *whether* the pipeline runs. "The request is already clear, I'll just build it" is a rationalization — load the skills and follow them.
+
 Available pi-* skills (registered at session start — load with the skill mechanism, or `read` the skill's `SKILL.md` from the registered pi skills directory):
 
 **Build pipeline** — each segment hands to the next; the pipeline pauses for your approval after the spec and after the plan:
 
-- **`pi-brainstorm`** — vague intent → spec: parallel recon (`scout` + `oracle` + optional `researcher`) → `planner` synthesis → writes `docs/specs/<feature>.md`, then stops for approval
-- **`pi-plan`** — approved spec → task-by-task plan at `docs/plans/…`, tagging any independent parallel group + its scaffold task, then stops for approval
+- **`pi-brainstorm`** — feature/change work → spec (whether the request is vague **or already concrete**): parallel recon (`scout` + `oracle` + optional `researcher`) → `planner` synthesis → writes `docs/specs/<feature>.md`, then stops for approval. A concrete, well-specified request still gets a persisted spec — "it's not vague" is not a reason to skip.
+- **`pi-plan`** — a feature ready to plan → task-by-task plan at `docs/plans/…`, tagging any independent parallel group + its scaffold task, then stops for approval. Fires from an approved spec **or directly from a concrete approved request** — a pre-existing formal spec is not required.
 - **`pi-build`** — execute an approved plan: per-task `worker`→`reviewer`→fix loop; independent same-package tasks run as one scaffold-first worktree batch; then a mandatory final whole-branch review
 - **`pi-finish`** — verify (including the final-review-clean gate) → integrate: merge / open PR / keep / discard → clean up worktrees
 
