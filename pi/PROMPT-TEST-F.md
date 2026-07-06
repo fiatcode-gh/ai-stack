@@ -1,85 +1,110 @@
-# Test F — `pi-sdd` + `pi-parallel` on weft (natural-driving protocol)
+# Test F protocol (retargeted) — native pi-* skill set on weft (natural-driving)
 
-This test re-validates `pi-sdd` and `pi-parallel` for the 2nd time, on a real Go codebase with established conventions. The shape: **you drive a fresh pi session with a natural request to extend an existing project, and the skills fire (or don't) as they should.** No structured prompt — that's the point. The test is whether pi's natural-language skill triggering works for a real user who wants to add a feature.
+This validates the **native pi-\* skill set** — `pi-brainstorm → pi-plan → pi-build → pi-finish`, plus the situational `pi-debug` / `pi-review` / `pi-receiving-review` — for the first time on a real Go codebase with established conventions. The shape: **you drive a fresh pi session with a natural request to extend an existing project, and the skills fire (or don't) as they should.** No structured prompt — that's the point. The test is whether pi's natural-language skill triggering works for a real user who wants to add a feature.
 
-This round also exercises the freshly-installed **pi-intercom** (child→controller live escalation) and the **sync/async dispatch discriminator** (`pi-parallel` fan-out stays async; `pi-sdd` post-fan-out runs sync).
+This is also the first exercise of the native design's differentiators: **per-role model routing** (`agentOverrides`), **approval gates** after the spec and after the plan, **acceptance left to inference** (no `reviewed`-gate machinery), and native **`contact_supervisor`** (pi-intercom is gone). It produces **`FIELD-TEST-REPORT-H.md`** (Reports F/G are the old-stack + comparison).
+
+> **Stability standard:** mark the native set stable after **2–3 clean field runs**. This protocol is one run — repeat it.
 
 ## Setup
 
 ```
 cd /var/home/user/Development/Projects/fiatcode/weft
-git pull                  # if you want a clean tree
+git pull                          # if you want a clean tree
 git checkout -b feat/weft-stats   # or work on main, your call
-/reload                   # so pi sees the new skills + pi-intercom
+
+# one-time: apply the native per-role model routing —
+#   merge ai-stack/pi/skills/pi-build/references/agentOverrides.example.json
+#   into ~/.pi/agent/settings.json  (the subagents.agentOverrides block)
+/reload                           # so pi sees the native skills
+/subagents-models                 # verify: worker/scout/researcher/context-builder/delegate → MiniMax-M2.7; reviewer/oracle/planner → MiniMax-M3
 pi
 ```
 
-Working dir is `/var/home/user/Development/Projects/fiatcode/weft`. Existing Go 1.26+ Bubble Tea TUI (v2). Don't break anything; add a feature. The CLI is currently single-mode (bare `weft` boots the TUI) — there is **no subcommand routing yet**, so adding `weft stats` means introducing dispatch while keeping bare `weft` → TUI.
+No pi-intercom to install — native `contact_supervisor` replaces it.
+
+Working dir is `/var/home/user/Development/Projects/fiatcode/weft`. Existing Go 1.26+ Bubble Tea TUI (v2). Don't break anything; add a feature. The CLI is currently single-mode (bare `weft` boots the TUI) — there is **no subcommand routing yet**, so adding `weft stats` means introducing dispatch while keeping bare `weft` → TUI. (That's a genuine design ambiguity — see the `contact_supervisor` watch below.)
 
 ## The test
 
 Type a natural request into the pi session — something like:
 
-> *"I want to add a `weft stats` subcommand that prints graph analytics. Three groups: **page metrics** (total pages, journals vs regular pages, orphan pages with no incoming links, empty pages), **link metrics** (total `[[wiki-links]]`, broken links, average links per page, top 10 most-linked pages), and **task metrics** (open todos by marker — TODO/LATER/DOING/WAITING — priority A/B/C breakdown, and journals that have open tasks). `--format text|json` flag, default text. Exit 0 on success, 2 on error. Follow the project's AGENTS.md — TDD, `go vet ./... && go test ./...` before every commit, conventional commits. The three metric groups are independent — each is a pure function over the already-built `graph.Index` — so they can be built in parallel; then aggregate them, add the text/JSON formatter, and wire the CLI. Multi-package change: ~6 files across `internal/stats/` and `cmd/weft/`."*
+> *"Add a `weft stats` subcommand that prints some analytics about the graph. I want three kinds of numbers:*
+> - ***Pages** — total pages, journals vs. regular pages, orphans (nothing links to them), and empty pages.*
+> - ***Links** — total `[[wiki-links]]`, how many are broken (point at a page that doesn't exist), average links per page, and the top 10 most-linked pages.*
+> - ***Tasks** — open todos by marker (TODO / LATER / DOING / WAITING), a priority A/B/C breakdown, and which journals still have open tasks.*
+>
+> *Add a `--format` flag (`text` or `json`, default `text`). Exit 0 on success, 2 on error. Follow the usual project conventions (AGENTS.md).*
+>
+> *Have a look at the graph code first and propose how you'd structure it before you start building."*
 
-That's it. That's the test. From here on, the AI session drives the rest.
+The prompt describes only the feature — no decomposition, no file count, no "build these in parallel." Whether the work fans out into a parallel group is a decision the skills must **discover** during brainstorm/plan; telling them in the prompt defeats the whole point of a natural-driving test.
+
+That's it. From here the AI session drives the rest — including **pausing for your approval** after it writes the spec and again after the plan.
 
 ## What to watch for
 
-The session is supposed to fire the orchestration chain organically:
-- **Project recon** (no skill) — read AGENTS.md, understand conventions, learn the `internal/graph` API (`BuildIndex`, `Index`, `PageMeta`, `Ref`, `TodoBullet`), plan the file map
-- `pi-parallel` should fire on the 3 independent metric implementations (`pages`, `links`, `tasks`)
-- `pi-sdd` should fire for the sequential post-fan-out tasks (aggregator, formatter, CLI wiring)
-- `pi-review` should fire at the end
-- `pi-finishing-branch` should fire last
+The session should fire the native pipeline organically:
+
+- **pi-brainstorm** — parallel recon (`scout` codebase + `oracle` assumptions + optional `researcher`) → `planner` synthesis → writes `docs/specs/weft-stats.md` → **STOPS for your approval**.
+- **pi-plan** — `planner` writes `docs/plans/<date>-weft-stats.md`, **tags the independent metric group** (e.g. `[parallel-group: metrics]`) with a preceding **scaffold task** → **STOPS for your approval**.
+- **pi-build** — commits the scaffold first, dispatches the metric group as **one worktree batch** (concurrent), runs the sequential tasks (aggregator, formatter, CLI wiring) through the per-task `worker`→`reviewer`→fix loop, then the **mandatory final whole-branch review**.
+- **pi-finish** — verifies (incl. the `Final whole-branch review: clean` ledger marker), presents the merge/PR/keep/discard menu.
 
 **If a skill doesn't fire when it should, that's a real miss-trigger.** Examples:
-- `pi-parallel` doesn't fire because "prints graph analytics" wasn't a strong enough trigger for fan-out
-- `pi-sdd` runs everything sequentially (no fan-out for the 3 independent metric groups) — that's the parallel-vs-sequential discrimination miss-trigger
-- `pi-review` doesn't fire at the end (controller claims done without review) — that's a discipline miss-trigger
+- pi-brainstorm goes straight to code without persisting a spec, or doesn't stop for approval
+- pi-plan doesn't tag the independent metric group (no parallel group + scaffold) → pi-build sequences everything
+- pi-build ships without the final whole-branch review (the run-6 / `e5da09b` failure mode)
+- pi-finish offers its menu before the final review is clean
 
-**pi-intercom watch:** the subcommand-routing decision (how `weft stats` coexists with the default TUI launch) and "what exactly counts as an orphan / empty page" are genuine ambiguities. If a worker escalates one via `contact_supervisor` (`need_decision`) and the controller answers live — rather than the worker guessing or returning `BLOCKED` — that's intercom earning its keep. Note whether it fires and how the controller handled it.
+**Native-design watches (the differentiators):**
+- **Model routing** — dispatches use the ladder: workers on `MiniMax-M2.7`, reviewers/oracle/planner on `MiniMax-M3`, *not* everything flattened to one model. (This is exactly what the tintinweb stack couldn't do.)
+- **Acceptance** — the doc-authoring `planner` doesn't hang on a code-task gate (it carries/infers `attested`, sync backstop); no `reviewed`-gate stall anywhere.
+- **Scaffold-first** — the same-package metric group gets a compilable scaffold committed *before* the batch, so each worktree branches green.
+- **Legacy-artifact contamination** — weft still holds legacy `docs/superpowers/` plans citing the upstream namespace. The run must assert native conventions (emit `pi-*` names, re-derive routing from the actual `### Task N` count, always persist the spec), not mimic those artifacts.
 
-**Interject as needed.** The skills should fire at natural boundaries (recon, parallel fan-out, sequential post-fan-out, review, finish). If you want to interject — review the recon/file-map before fan-out, review each metric's implementation before moving on — do.
+**contact_supervisor watch (replaces pi-intercom):** the subcommand-routing decision (how `weft stats` coexists with the default TUI launch) and "what exactly counts as an orphan / empty page" are genuine ambiguities. A **sequential/foreground** worker that hits one should escalate via `contact_supervisor` (`need_decision`) and the controller answers live. A **batch** worker must **not** escalate mid-batch — it returns a status (`BLOCKED`/`DONE_WITH_CONCERNS`) so the batch doesn't detach. Note which fires and how it was handled.
+
+**Interject as needed.** The two approval gates (after spec, after plan) are built-in stops. Beyond those, interject if you want to review the recon or a metric's implementation before moving on.
 
 ## What to capture
 
-After the run:
+After the run, write **`FIELD-TEST-REPORT-H.md`** at `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-REPORT-H.md` (durable, versioned — like Reports F/G). Cover:
 
-1. **Session export.** Save to wherever your pi sessions go.
-2. **FIELD-TEST-REPORT-F.md.** Write at `/var/home/user/Development/Projects/fiatcode/weft/docs/superpowers/plans/FIELD-TEST-REPORT-F.md` (gitignored). Cover:
-   - Which skills fired (or didn't) at each natural boundary
-   - Did `pi-parallel` actually fan out the 3 metric groups concurrently (async), or sequence them?
-   - Did `pi-sdd` sequence the post-fan-out tasks cleanly (sync/foreground)?
-   - Did any worker escalate via **pi-intercom**? How did the controller resolve it?
-   - Did `pi-review` produce both verdicts with severity-graded findings?
-   - Reviewer/advisor dispatches: `exit=0` (completionGuard fix holding)?
-   - Any description-tuning miss-triggers worth carrying forward
+- Which native skills fired (or didn't) at each boundary; did the approval gates actually pause?
+- Did pi-plan tag the metric group + emit a scaffold task? Did pi-build run it as a concurrent worktree batch (scaffold-first), or sequence it?
+- Per-role model routing: did workers run on M2.7 and reviewers/planner/oracle on M3 (cross-check `/subagents-models` + the session dispatches)?
+- Any acceptance hang (planner or otherwise)? Any `reviewed`-gate stall? (Expect none.)
+- Did a worker escalate via `contact_supervisor`? Sequential (allowed) or batch (should not)? How resolved?
+- Did the final whole-branch review fire regardless of execution shape, and drive real fixes?
+- Any legacy-artifact contamination from weft's `docs/superpowers/` plans?
+- Any description-tuning miss-triggers to carry forward.
+- Session id + commit range.
 
 ## Acceptance criteria
 
-Same as before, but verified against the natural session:
-- 3 parallel worker dispatches in the session log (concurrent/async, not pipelined)
-- 6 tasks total completed (3 parallel + 3 sequential)
-- Each metric group has a corresponding table-driven test (TDD held); a CLI-level integration test for `weft stats` (plain Go test — stats is non-TUI, so no teatest goldens)
-- `pi-sdd` ledger at `.sdd/<plan-stem>-progress.md` shows all tasks complete with review status
-- `pi-review` produced both verdicts on cumulative changes
+- pi-brainstorm wrote `docs/specs/weft-stats.md` and **stopped for approval**
+- pi-plan wrote a plan tagging the metric group + a scaffold task and **stopped for approval**
+- pi-build: scaffold committed first; the 3 metric groups ran as a **concurrent worktree batch**; per-task reviews ran; the **final whole-branch review fired** and was clean before finish
+- Model routing followed the ladder (workers M2.7, reviewers/planner/oracle M3), verified in the session / `/subagents-models`
+- No acceptance-gate hang; no batch-escalation detach
+- Each metric group has a table-driven test (TDD held); a CLI-level integration test for `weft stats` (plain Go test — stats is non-TUI, so no teatest goldens)
 - `go vet ./... && go test ./...` passes; bare `weft` still boots the TUI
 - `weft stats` and `weft stats --format json` both work against `testdata/fixture-graph`
-- 4-option menu presented via `pi-finishing-branch`
+- pi-finish presented the 4-option menu and refused before the `Final whole-branch review: clean` marker
+- Feature shipped working
 
 ## What this test validates
 
-- `pi-parallel` fires on natural-language "prints graph analytics" + independent-metrics + multi-file scope
-- `pi-sdd` fires for the sequential post-fan-out work (different stage, different skill), dispatching **sync/foreground**
-- `pi-parallel` fan-out stays **async** (genuine concurrency) — the dispatch-mode discriminator
-- **pi-intercom** escalation path (if a worker hits a real decision)
-- `pi-review` fires at the end; advisor dispatches `exit=0` (completionGuard fix)
-- `pi-finishing-branch` fires last
-- Worker tool-scope discipline (`go test ./internal/stats/...` not `go test ./...` in a parallel worker)
-- Worker DONE verification (`test -f` / `go build` before claiming done)
-- All doctrines cited cleanly on a non-Python codebase
+- Natural-language triggering of the native pipeline (`pi-brainstorm → pi-plan → pi-build → pi-finish`) on a real Go codebase
+- The **approval gates** actually pause for the human after spec and after plan
+- **Per-role model routing** via `agentOverrides` — the native differentiator the tintinweb stack flattened to one model
+- **pi-build** discovers and runs the parallel metric group as a scaffold-first worktree batch, and runs the mandatory final whole-branch review regardless of execution shape
+- **Acceptance stays out of the way** — inference + explicit reviewer gate, no `reviewed`-gate machinery, no planner hang
+- Native **`contact_supervisor`** escalation on the genuine ambiguities (sequential only; a batch worker returns status instead)
+- Assert-native-conventions over weft's legacy upstream-namespace artifacts
+- All discipline (TDD, verification, root-cause) cited cleanly on a non-Python codebase
 
-If any of these are missing, that's a real description-tuning miss-trigger to capture, not a test failure.
+If any are missing, that's a real miss-trigger to capture — root-cause it, fix the skill, re-run (the Reports E/F defect-discovery loop), not necessarily a test failure.
 
-Full scope is in `/var/home/user/Development/Projects/fiatcode/ai-stack/pi/FIELD-TEST-PREP.md` (Test F section). This protocol is the short version.
+Design + plan: `pi/NATIVE-REBUILD-DESIGN.md`, `pi/NATIVE-REBUILD-PLAN.md`.
