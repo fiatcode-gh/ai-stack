@@ -35,7 +35,9 @@ Add a third task, `researcher`, whenever the design names an external library/AP
 
 `researcher`'s web tools (`web_search`, `fetch_content`) come from the optional `pi-web-access` extension. If it isn't installed, drop the researcher task — degrade to scout + oracle, don't block waiting for it.
 
-**Pre-flight the batch** (role-wiring gotcha 15): before firing, write out the exact `tasks: [ … ]` array and confirm its length matches the agents you intend to run (scout + oracle, plus researcher when applicable). A task left *outside* the array is silently dropped — the recon then runs a subset of what you announced, and the missing perspective (usually `oracle`'s design challenge) just never happens (Report H run 5: "scout + oracle" was announced but the array held only `scout`, and the drop went unnoticed).
+**Recon is ONE batch call, not one dispatch per agent** (role-wiring gotcha 15). Fire a **single** `subagent({ tasks: [scout, oracle(, researcher)] })` — never separate `subagent({ agent: "scout" })` then `subagent({ agent: "oracle" })` calls. Separate single-dispatches block-wait one at a time, so they run **sequentially** — the recon is no longer parallel, which is the whole point of this step (Report H run 7: scout and oracle were dispatched as two single calls and ran serially).
+
+**Pre-flight the batch** (role-wiring gotcha 15): before firing, confirm both — (a) it's **one** `subagent` call carrying a `tasks: [ … ]` array, and (b) the array's length matches the agents you intend to run (scout + oracle, plus researcher when applicable). A task left *outside* the array is silently dropped — the recon then runs a subset of what you announced, and the missing perspective (usually `oracle`'s design challenge) just never happens (Report H run 5: "scout + oracle" was announced but the array held only `scout`, and the drop went unnoticed).
 
 ## Synthesis
 
@@ -70,6 +72,7 @@ Only after that explicit approval: hand to `pi-plan`.
 - Hand off to `pi-plan` before the user explicitly approves the spec.
 - Treat answers to design/clarification questions (or any `ask_user_question`) as spec approval, or declare the spec "approved" yourself — approval is a distinct, explicit user "yes" to the approval question (Report H run 5: the agent read three design-question answers as approval and skipped the gate).
 - Announce a recon set (e.g. scout + oracle) but fire a `tasks:` array with fewer — count the entries before dispatching (role-wiring gotcha 15).
+- Dispatch recon as separate per-agent `subagent({ agent: … })` calls — that runs them sequentially, not in parallel. Recon is one `subagent({ tasks: [...] })` batch (role-wiring gotcha 15).
 - Skip persisting the spec file, even on the inline/prose path.
 - Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
 
