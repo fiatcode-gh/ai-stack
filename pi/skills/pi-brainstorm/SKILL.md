@@ -37,7 +37,9 @@ Add a third task, `researcher`, whenever the design names an external library/AP
 
 **Recon is ONE batch call, not one dispatch per agent** (role-wiring gotcha 15). Fire a **single** `subagent({ tasks: [scout, oracle(, researcher)] })` — never separate `subagent({ agent: "scout" })` then `subagent({ agent: "oracle" })` calls. Separate single-dispatches block-wait one at a time, so they run **sequentially** — the recon is no longer parallel, which is the whole point of this step (Report H run 7: scout and oracle were dispatched as two single calls and ran serially).
 
-**Pre-flight the batch** (role-wiring gotcha 15): before firing, confirm both — (a) it's **one** `subagent` call carrying a `tasks: [ … ]` array, and (b) the array's length matches the agents you intend to run (scout + oracle, plus researcher when applicable). A task left *outside* the array is silently dropped — the recon then runs a subset of what you announced, and the missing perspective (usually `oracle`'s design challenge) just never happens (Report H run 5: "scout + oracle" was announced but the array held only `scout`, and the drop went unnoticed).
+**Pre-flight the batch** (role-wiring gotcha 15): before firing, confirm both — (a) it's **one** `subagent` call carrying a `tasks: [ … ]` array, and (b) the array's length matches the agents you intend to run (scout + oracle, plus researcher when applicable).
+
+**Then verify after dispatch — this is the guard that actually holds** (role-wiring gotcha 15). MiniMax-M3 intermittently mis-serializes the batch (spills a task into a stray key, runs short) and *can't see it did* — it believes both ran. So when the batch returns, **count the outputs**: if only one agent produced a report when you dispatched two, oracle (or scout) was silently dropped — **re-dispatch the missing one** before synthesizing. Do not proceed to the spec on a half-run recon; the missing perspective (usually `oracle`'s design challenge) is the whole reason for the second agent (Report H runs 5 & 8: recon ran scout only, once from a dropped array entry, once from a stray `item:` key).
 
 ## Synthesis
 
