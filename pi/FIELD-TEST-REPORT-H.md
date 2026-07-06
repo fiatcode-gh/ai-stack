@@ -5,7 +5,7 @@
 **Feature:** `weft stats` — page / link / task analytics, `--format text|json`, exit 0/2 (same feature as Test F).
 **Stack under test:** native `pi-*` skills @ `ai-stack/pi/skills` + `pi-subagents` 0.33.1 + MiniMax-M3 / M2.7 (per-role via `agentOverrides`).
 **Stability bar:** mark stable after **2–3 clean field runs** (the user's standard).
-**Verdict:** 🟢 **Run 2 = strong pass.** Full native pipeline fired (`pi-brainstorm → pi-plan → pi-build`), both approval gates paused, per-role model routing resolved correctly, final whole-branch review drove a fix wave + re-review, feature shipped green. Blemishes: `pi-finish` didn't fire (controller hand-parked the branch), one silently-malformed reviewer batch (self-corrected), some todo-status drift, non-fatal acceptance exit-1 noise on planner dispatches — H-3/H-5/H-6 fixed (`94a53cc`). **Runs 3 & 4 then both failed to fire the workflow at all** — two distinct causes (bootstrap non-injection; a trigger-condition gap that let the agent hand-roll inline), both fixed (`282817d`, §5). **Next: 1–2 clean runs on the corrected bootstrap + skills to mark stable.**
+**Verdict:** 🟢 **Run 2 = strong pass.** Full native pipeline fired (`pi-brainstorm → pi-plan → pi-build`), both approval gates paused, per-role model routing resolved correctly, final whole-branch review drove a fix wave + re-review, feature shipped green. Blemishes: `pi-finish` didn't fire (controller hand-parked the branch), one silently-malformed reviewer batch (self-corrected), some todo-status drift, non-fatal acceptance exit-1 noise on planner dispatches — H-3/H-5/H-6 fixed (`94a53cc`). **Runs 3 & 4 then both failed to fire the workflow at all** — two distinct causes (bootstrap non-injection; a trigger-condition gap that let the agent hand-roll inline), both fixed (`282817d`, §5). **Run 5 validated those fixes** (pipeline fired, agent followed it) but surfaced two more: H-5 recurred in the brainstorm recon (dropped oracle) and H-9 (spec-approval gate skipped) — both fixed (`b793b6f`, §6). **Next: a clean-baseline run on the corrected skills to confirm the gate holds + oracle fires, then 1–2 more toward stable.**
 
 > Durable copy (version-controlled in `ai-stack/pi/`). Runs happen on the scratch `feat/weft-stats` branch in the weft repo; session data survives under `~/.pi/agent/sessions/…`.
 
@@ -30,6 +30,7 @@ A valid native-set run requires two things that were **not** in place at run 1 �
 | 2 | `019f34d5` (2026-07-06T00:30Z) | 🟢 **strong pass** | Full native pipeline; 26 subagents, ladder resolved; 13 tasks + 2 fix waves; final review drove fixes; feature shipped green (21 commits, baseline `a9fbb86` → `502bc15`). Misses: `pi-finish` didn't fire; 1 malformed reviewer batch (self-corrected); todo drift; planner acceptance exit-1 noise. §4. |
 | 3 | `019f35c1` (2026-07-06T04:48Z) | ⛔ **workflow didn't fire** (stopped) | No skill loaded, no dispatch — inline build. Cause: bootstrap didn't inject (stale in-process `injectBootstrap` flag). Fix H-7 (`282817d`). §5. |
 | 4 | `019f35dc` (2026-07-06T05:17Z) | ⛔ **workflow didn't fire** (stopped) | Bootstrap injected (fresh launch), but the agent reasoned out of the skills — trigger-condition gap ("not vague"/"no spec" → inline "light ceremony"); wrote to legacy `docs/superpowers/` dir. Fix H-8 (`282817d`). §5. |
+| 5 | `019f35ee` (2026-07-06T05:36Z) | 🟡 **fired, then 2 defects** (stopped) | **H-7/H-8 validated** — bootstrap injected, agent followed the pipeline (`pi-brainstorm` → `pi-plan`, no hand-rolling). But H-5 recurred in brainstorm recon (oracle silently dropped, unrecovered — masked by stale prior-run artifacts) and H-9: spec-approval gate skipped (design-question answers read as approval). Fixes `b793b6f`. §6. |
 
 ---
 
@@ -107,7 +108,17 @@ Runs 3 and 4 both failed to run the native pipeline, for two *different* reasons
 
 **H-8 is the one that matters most.** H-7 only guarantees the skills are *present*; H-8 is why they didn't *fire* even when present. "It's clear, I'll just build it inline" is the exact anti-pattern the native set replaces, and the old descriptions handed the model an easy out. This is the deepest miss-trigger the field test has surfaced.
 
-## 6. Carry-forward lessons
+## 6. Run 5 (`019f35ee`) — pipeline fires (H-7/H-8 validated), two new defects, both fixed (`b793b6f`)
+
+**The core win — H-7 and H-8 both validated.** The bootstrap injected and the agent explicitly followed the pipeline instead of hand-rolling: line 5 *"I'll kick this off through the pi-\* pipeline as the system prompt requires"* → loaded `pi-brainstorm/SKILL.md`; after approval, loaded `pi-plan/SKILL.md`. First run to route a concrete feature *through* the skills rather than inline — exactly what H-8 targeted. (Stopped by the user at the plan stage — 9 tasks, one `[parallel-group: stats-build]` — before `pi-build`.)
+
+**H-5 recurred in `pi-brainstorm` recon (dropped oracle, unrecovered).** The recon batch fired `tasks: [scout]` — oracle silently dropped. *Worse* than run 2's reviewer-drop: the controller never noticed, because it found **stale prior-run artifacts** (a spec + `.sdd/` from run 2/4) and leaned on those + its own fixture re-verification, masking the missing oracle — so oracle's design-challenge never ran. Root cause: the H-5 pre-flight (gotcha 15) lived only in `pi-build`. **Fix:** pre-flight + a Never bullet added to `pi-brainstorm`'s recon. (`pi-debug` audited — single sequential dispatch, not a batch, not exposed.)
+
+**H-9 (new) — spec-approval gate skipped.** The agent fired `ask_user_question` with three *design* questions (top-10 padding, add `Empty.md` fixture, zero-pages avg), the user answered those, and the agent read that as approval — *"recommended picks accepted, spec is locked"* → *"Spec approved. Loading pi-plan"* — with no distinct approve/reject stop. It even quoted the skill's approval rule while violating it. The gate text was correct but not crisp that approval is a step **separate** from clarifications. **Fix:** `pi-brainstorm` and `pi-plan` now state approval is a distinct user "yes," never inferred from clarification answers, never self-declared; Never bullets added.
+
+**Test hygiene:** the stale artifacts that masked the oracle drop are a test-bed problem — `feat/weft-stats` wasn't reset between runs. `PROMPT-TEST-F.md` setup now requires a clean baseline each run. (H-4 planner exit-1 recurred, benign, read past — as expected.)
+
+## 7. Carry-forward lessons
 
 - **Bootstrap is part of the skill-set change surface.** Any future rename/rebuild of `pi/skills/*` must update `pi/extensions/_bootstrap.md` in the same change, or every fresh session advertises a phantom set. (Run-1 root cause; add to the skill-set change checklist.)
 - **A native run has two out-of-repo prerequisites** (fresh session for the bootstrap; `agentOverrides` in `settings.json`) that the in-repo skills can't self-check — the protocol's setup section must call both out (now does).
@@ -116,7 +127,11 @@ Runs 3 and 4 both failed to run the native pipeline, for two *different* reasons
 - **"Installed" ≠ "fired."** A skill set needs (a) reliable injection of its bootstrap and (b) descriptions whose trigger conditions actually match real requests. Runs 3–4 failed on each, separately. Test both.
 - **The bootstrap is an ephemeral per-turn injection** (not persisted to the transcript), so its firing can't be audited from the JSONL — only inferred from the agent's turn-1 behavior. Its reliability rests entirely on the extension's arm/inject lifecycle; keep that lifecycle robust to in-process restarts.
 
-## 7. Provenance
+- **A gate correct in prose is not a reliable gate.** `pi-brainstorm`'s approval text was right, yet the agent conflated clarification-question answers with approval and self-declared it. Gates must say approval is a *separate, explicit* user step — never inferred, never self-declared (run 5, H-9).
+- **A guard added to one skill must be added to every skill with the same dispatch shape.** H-5 recurred because the batch pre-flight (gotcha 15) was only in `pi-build`, not `pi-brainstorm`'s recon. When a shared-reference gotcha gets a skill-side reminder, audit *all* batch sites.
+- **Stale test artifacts can mask a defect.** The leftover spec/`.sdd/` from prior runs is what hid the dropped oracle in run 5 — the controller reconciled against them instead of noticing recon ran short. Clean baseline per run.
+
+## 8. Provenance
 
 - Run 1: session `019f34c6-58e9-71a7-a8bd-085cb7cb9776` (`~/.pi/agent/sessions/--var-home-user-Development-Projects-fiatcode-weft--/`), HTML export in the weft repo. Recon-only; voided on setup.
 - Fixes: `7b37148` (bootstrap → native set); `agentOverrides` applied to `~/.pi/agent/settings.json` by the user (verified against `agentOverrides.example.json`).
