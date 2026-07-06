@@ -79,7 +79,13 @@ Fresh session, both prereqs in place, natural prompt from `PROMPT-TEST-F.md`.
 - [ ] `weft stats` and `weft stats --format json` work against `testdata/fixture-graph`
 - [ ] Each metric group has a table-driven test (TDD held) + a CLI-level integration test
 
-**New defects / miss-triggers:** _(fill)_
+**New defects / miss-triggers:**
+
+_Live observations (run in progress — user-reported, to confirm against the export):_
+
+- **R2-a — todo/ledger status not kept current during work.** The controller didn't keep its progress status updated *as it worked* (stale todos mid-execution). `pi-build` carries a `.sdd/<plan-stem>-progress.md` ledger but the as-you-go update discipline is too loose. Candidate fix: nudge a status update at **each task boundary** (open task → in-progress → complete + ledger line the moment a review comes back clean), not batched at the end; possibly a "never run more than one task ahead of the ledger" red flag. _Not yet implemented (standby)._
+- **R2-b — malformed parallel dispatch, self-corrected next loop.** The first parallel `subagent({ tasks: [...] })` batch was malformed; the engine's schema validation rejected it; the controller fixed it on the next loop. Not a correctness hole (engine caught it) — a wasted loop. Candidate fixes: (1) a **dispatch pre-flight** — write the exact `tasks: [...]` shape and check it against role-wiring's dispatch-shape gotchas before firing; (2) a copy-exact correct batch example in `pi-build` so the shape is unambiguous; (3) `clarify: true` on the first batch dispatch (native TUI preview/edit before execution). _Want the exact malformed shape from the export to pick the right fix. Not yet implemented (standby)._
+
 **Session id + commit range:** _(fill)_
 
 ---
