@@ -78,6 +78,8 @@ The buildability precondition, verbatim from role-wiring.md gotcha 4:
 
 So for a same-package group: commit the scaffold task (compilable types + helpers + a zero-value stub per group task) first so every worktree branches from a green package; separate-package groups can skip it. Working tree clean before dispatch. Then dispatch the group as ONE batch — the batch runs concurrently and the parent block-waits, so keep it sync (`async: false`); concurrency comes from the `tasks:` array, not from `async` (role-wiring gotcha 3).
 
+**Pre-flight the batch** (role-wiring gotcha 15): before firing, write out the exact `tasks: [ … ]` array and confirm its length equals the number of tasks you mean to run. A task object left *outside* the array is silently dropped, not rejected — the engine just runs fewer tasks than you intended.
+
 ```
 subagent({ tasks: [
     { agent: "worker", context: "fresh", task: "<brief 0>", output: ".sdd/<stem>-task-3-report.md", outputMode: "file-only" },
@@ -87,7 +89,7 @@ subagent({ tasks: [
 
 **Batch workers return a status; they never escalate mid-batch** (role-wiring gotcha 5). A `contact_supervisor`/intercom call from inside a batch detaches the whole batch and cuts off siblings — their worktrees are cleaned up and their work is lost. So a batched brief must carry everything the worker needs to finish without a decision; a blocked batch worker returns `BLOCKED`/`DONE_WITH_CONCERNS` instead of talking back. Live escalation is for sequential/foreground dispatches only. If a group's tasks are likely to need a mid-run decision, don't batch them — sequence them.
 
-After the batch: verify each deliverable landed (`test -f`, build), review each task (a `reviewer` per task, same two-verdict contract, run as their own batch or sequentially), fix-wave any findings (same `worker`), mark each group task in the ledger, then resume the sequential loop.
+After the batch: verify each deliverable landed (`test -f`, build), review each task (a `reviewer` per task, same two-verdict contract, run as their own batch or sequentially — **pre-flight a reviewer batch the same way, gotcha 15: count the `tasks:` entries before firing**), fix-wave any findings (same `worker`), mark each group task in the ledger, then resume the sequential loop.
 
 ## Final whole-branch review (mandatory gate)
 
@@ -104,6 +106,8 @@ At skill start, read the ledger for the plan you're executing; tasks marked comp
 ```
 Task N: complete (commits <base7>..<head7>, review clean)
 ```
+
+Keep your task tracker (the todo list) in **lockstep** with the ledger: flip each task open → in-progress → complete at its boundary, in the same message as the ledger line — don't batch status updates and don't run more than one task ahead of the ledger. A tracker that lags execution leaves a watcher (and a resumed session) unable to tell where the build actually is (Report H run 2: todo status drifted behind).
 
 When the mandatory final whole-branch review (see above) comes back clean, append a second, distinct ledger line — separate from the per-task lines, and written only once, for that final review:
 
@@ -124,9 +128,18 @@ Per the standing doctrine ([`references/verification.md`](references/verificatio
 - `git log` shows the commits the ledger claims.
 - `/subagents-models` resolves the role mapping as expected (especially after any `agentOverrides` edit).
 
+## Hand off to pi-finish (terminal step)
+
+The build is not finished when the final review is clean — it is finished when `pi-finish` has run. Once the final whole-branch review is clean and the `Final whole-branch review: clean` ledger line is written, your **terminal action is to load `pi-finish` and invoke it** (it verifies, then presents the merge / PR / keep / discard menu). Presenting those integration options *is* `pi-finish`'s job — firing it is the build's last step.
+
+Do **not** end the build with a completion summary that parks a review-clean branch and waits for the user ("branch is ready when you are"). That drops the pipeline's final segment (Report H run 2, finding H-3): the work is done but the user never gets the integration menu the pipeline promises. A summary is not a substitute for loading `pi-finish`.
+
 ## Never
 
 - Hand off to `pi-finish` (or commit/merge/PR the branch) before the final whole-branch review has run and come back clean. This gate is mandatory and fires even for an inline or batch run — a lighter execution shape never waives it.
+- End the build by parking/summarizing a review-clean branch and waiting — loading `pi-finish` and presenting the integration menu IS the terminal step (see above); a "ready when you are" summary is not a substitute.
+- Run more than one task ahead of the ledger/todo tracker — flip status at each task boundary, in lockstep with the ledger line.
+- Fire a `tasks: [...]` batch without counting its entries first — a task left outside the array is silently dropped (gotcha 15).
 - Start on `main`/`master` without explicit user consent.
 - Skip task review, or accept a report missing either verdict (spec compliance AND code quality both required); proceed past unfixed Critical/Important findings.
 - Dispatch multiple writer subagents against the same worktree, or fan out a same-package group without a scaffold — they collide or block. Parallel batches use `worktree: true` and only for a plan-tagged, independently-buildable group.
