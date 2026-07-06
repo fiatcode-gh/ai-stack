@@ -51,13 +51,15 @@ Annotate each grouped task header: `### Task 3: page metrics — [parallel-group
 
 Do not self-label the plan's size or execution mode ("small, sequential," etc.) — `pi-build` re-derives routing by counting the plan's own `### Task N` headers plus any `[parallel-group: ...]` tags, never from a self-description (role-wiring gotcha 14). State the task count in the handoff, but the count in the file is what governs.
 
-Persist the plan file — always, even for a plan the controller judges "obviously small." After it's saved:
+The approval gate is a **separate, final step** — distinct from any clarifying questions. Resolve those first; their answers are not approval. Approval is a distinct user "yes" to the approval question below — never inferred from answers to other questions, and never declared by you.
+
+Persist the plan file — always, even for a plan the controller judges "obviously small." After it's saved and any clarifications are resolved:
 
 1. Present the task list summary in chat: task count, any tagged parallel group and its scaffold task.
-2. Ask explicitly: **"Plan written to `docs/plans/YYYY-MM-DD-<feature>.md`. Approve to hand off to `pi-build`, or tell me what to change?"**
-3. Wait for explicit approval — silence or a topic change is not approval. On requested changes, re-dispatch `planner` with the delta and re-present; don't patch the plan inline yourself.
+2. Ask explicitly, as its own step: **"Plan written to `docs/plans/YYYY-MM-DD-<feature>.md`. Approve to hand off to `pi-build`, or tell me what to change?"**
+3. Wait for explicit approval — silence, a topic change, or an answer to some *other* question is not approval. On requested changes, re-dispatch `planner` with the delta and re-present; don't patch the plan inline yourself.
 
-Only after approval: hand to `pi-build`.
+Only after that explicit approval: hand to `pi-build`.
 
 ## Never
 
@@ -66,6 +68,7 @@ Only after approval: hand to `pi-build`.
 - Emit upstream-style namespaced skill names anywhere in the plan (required-sub-skill lines, task notes) — this is a pi-* pipeline; name `pi-build` and `pi-finish`, never a legacy harness's sub-skill names, even if a neighboring legacy plan in the repo uses them (role-wiring gotcha 14).
 - Fan out a same-package parallel group without a preceding scaffold task.
 - Hand off to `pi-build` before the user explicitly approves the plan.
+- Treat answers to clarifying questions as plan approval, or declare the plan "approved" yourself — approval is a distinct, explicit user "yes" to the approval question.
 - Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
 
 ## Provenance

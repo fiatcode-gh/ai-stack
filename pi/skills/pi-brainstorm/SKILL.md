@@ -35,6 +35,8 @@ Add a third task, `researcher`, whenever the design names an external library/AP
 
 `researcher`'s web tools (`web_search`, `fetch_content`) come from the optional `pi-web-access` extension. If it isn't installed, drop the researcher task — degrade to scout + oracle, don't block waiting for it.
 
+**Pre-flight the batch** (role-wiring gotcha 15): before firing, write out the exact `tasks: [ … ]` array and confirm its length matches the agents you intend to run (scout + oracle, plus researcher when applicable). A task left *outside* the array is silently dropped — the recon then runs a subset of what you announced, and the missing perspective (usually `oracle`'s design challenge) just never happens (Report H run 5: "scout + oracle" was announced but the array held only `scout`, and the drop went unnoticed).
+
 ## Synthesis
 
 Sequential `planner` dispatch: reads the recon outputs (pass them as context) and writes the spec. Sync, single dispatch — the parent's only next step is to consume the result (role-wiring gotcha 3). Pin acceptance: a doc-authoring `planner` infers the heavier `checked` gate by default but carries no code evidence (tests, commands) to satisfy it, so pin `attested` (role-wiring gotcha 8):
@@ -51,19 +53,23 @@ subagent({ agent: "planner", context: "fresh", async: false,
 
 Always persist `docs/specs/<feature>.md` — even when the design was worked out inline in chat and no `planner` dispatch ran. Skipping the file because the discussion felt sufficient is a legacy-artifact habit, not a shortcut (role-wiring gotcha 14).
 
-After the file is written:
+The approval gate is a **separate, final step** — distinct from any design/clarification questions. Resolve those first (e.g. via `ask_user_question` for open design choices); their answers lock the *design*, not the *spec*. Approval is a distinct user "yes" to the approval question below — you do **not** infer it from answers to clarifying questions, and you never declare the spec approved yourself.
+
+After the file is written and any clarifications are resolved:
 
 1. Present the decision summary in chat: chosen direction, key constraints, open questions.
-2. Ask explicitly: **"Spec written to `docs/specs/<feature>.md`. Approve to hand off to `pi-plan`, or tell me what to change?"**
-3. Wait for explicit approval — silence or a topic change is not approval. On requested changes, re-dispatch `planner` with the delta and re-present; don't patch the spec inline yourself.
+2. Ask explicitly, as its own step: **"Spec written to `docs/specs/<feature>.md`. Approve to hand off to `pi-plan`, or tell me what to change?"**
+3. Wait for explicit approval — silence, a topic change, or an answer to some *other* question is not approval. On requested changes, re-dispatch `planner` with the delta and re-present; don't patch the spec inline yourself.
 4. A NO-GO spec skips the gate: acknowledge the verdict in chat and stop — there is nothing to hand to `pi-plan`.
 
-Only after approval (default outcome): hand to `pi-plan`.
+Only after that explicit approval: hand to `pi-plan`.
 
 ## Never
 
 - Author `docs/specs/<feature>.md` yourself in the controller when a `planner` dispatch is warranted — the planner persona is what makes synthesis structured, not the controller narrating.
 - Hand off to `pi-plan` before the user explicitly approves the spec.
+- Treat answers to design/clarification questions (or any `ask_user_question`) as spec approval, or declare the spec "approved" yourself — approval is a distinct, explicit user "yes" to the approval question (Report H run 5: the agent read three design-question answers as approval and skipped the gate).
+- Announce a recon set (e.g. scout + oracle) but fire a `tasks:` array with fewer — count the entries before dispatching (role-wiring gotcha 15).
 - Skip persisting the spec file, even on the inline/prose path.
 - Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
 

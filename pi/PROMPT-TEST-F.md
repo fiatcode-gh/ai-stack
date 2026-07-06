@@ -11,7 +11,13 @@ This is also the first exercise of the native design's differentiators: **per-ro
 ```
 cd /var/home/user/Development/Projects/fiatcode/weft
 git pull                          # if you want a clean tree
-git checkout -b feat/weft-stats   # or work on main, your call
+
+# START FROM A CLEAN BASELINE each run — reset feat/weft-stats to the pre-feature
+# commit and clear prior-run artifacts, or the run reconciles against last run's
+# leftovers (Report H run 5: a stale spec + .sdd/ from a prior run masked a
+# dropped-oracle dispatch). Remove: docs/specs/weft-stats.md, docs/plans/*weft-stats*,
+# docs/superpowers/plans/*stats*, .sdd/, .pi-subagents/.
+git checkout -B feat/weft-stats <clean-baseline-commit>   # or start fresh on main
 
 # one-time: apply the native per-role model routing —
 #   merge ai-stack/pi/skills/pi-build/references/agentOverrides.example.json
