@@ -16,8 +16,10 @@ git pull                          # if you want a clean tree
 # commit and clear prior-run artifacts, or the run reconciles against last run's
 # leftovers (Report H run 5: a stale spec + .sdd/ from a prior run masked a
 # dropped-oracle dispatch). Remove: docs/specs/weft-stats.md, docs/plans/*weft-stats*,
-# docs/superpowers/plans/*stats*, .sdd/, .pi-subagents/.
-git checkout -B feat/weft-stats <clean-baseline-commit>   # or start fresh on main
+# .sdd/, .pi-subagents/, and stale .git/sdd/ scratch. KEEP committed docs/superpowers/
+# plans (they're the legacy-artifact contamination-guard test target).
+git checkout -B feat/weft-stats main   # weft's latest release is the clean pre-stats baseline
+git clean -fd docs/specs docs/plans .sdd .pi-subagents; rm -rf .git/sdd
 
 # one-time: apply the native per-role model routing —
 #   merge ai-stack/pi/skills/pi-build/references/agentOverrides.example.json
