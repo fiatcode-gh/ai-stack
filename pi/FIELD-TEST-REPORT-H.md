@@ -5,7 +5,7 @@
 **Feature:** `weft stats` — page / link / task analytics, `--format text|json`, exit 0/2 (same feature as Test F).
 **Stack under test:** native `pi-*` skills @ `ai-stack/pi/skills` + `pi-subagents` 0.33.1 + MiniMax-M3 / M2.7 (per-role via `agentOverrides`).
 **Stability bar:** mark stable after **2–3 clean field runs** (the user's standard).
-**Verdict:** 🟢 **Run 2 = strong pass.** Full native pipeline fired (`pi-brainstorm → pi-plan → pi-build`), both approval gates paused, per-role model routing resolved correctly, final whole-branch review drove a fix wave + re-review, feature shipped green. Blemishes: `pi-finish` didn't fire (controller hand-parked the branch), one silently-malformed reviewer batch (self-corrected), some todo-status drift, non-fatal acceptance exit-1 noise on planner dispatches. **1–2 more clean runs to mark stable.**
+**Verdict:** 🟢 **Run 2 = strong pass.** Full native pipeline fired (`pi-brainstorm → pi-plan → pi-build`), both approval gates paused, per-role model routing resolved correctly, final whole-branch review drove a fix wave + re-review, feature shipped green. Blemishes: `pi-finish` didn't fire (controller hand-parked the branch), one silently-malformed reviewer batch (self-corrected), some todo-status drift, non-fatal acceptance exit-1 noise on planner dispatches — H-3/H-5/H-6 fixed (`94a53cc`). **Runs 3 & 4 then both failed to fire the workflow at all** — two distinct causes (bootstrap non-injection; a trigger-condition gap that let the agent hand-roll inline), both fixed (`282817d`, §5). **Next: 1–2 clean runs on the corrected bootstrap + skills to mark stable.**
 
 > Durable copy (version-controlled in `ai-stack/pi/`). Runs happen on the scratch `feat/weft-stats` branch in the weft repo; session data survives under `~/.pi/agent/sessions/…`.
 
@@ -28,6 +28,8 @@ A valid native-set run requires two things that were **not** in place at run 1 �
 |---|---|---|---|
 | 1 | `019f34c6` (2026-07-06T00:14Z) | ⛔ **voided — setup gaps** | Bootstrap advertised the old skills; `agentOverrides` absent. Recon-only before export cut off; no skill invoked. Findings H-1/H-2 below. |
 | 2 | `019f34d5` (2026-07-06T00:30Z) | 🟢 **strong pass** | Full native pipeline; 26 subagents, ladder resolved; 13 tasks + 2 fix waves; final review drove fixes; feature shipped green (21 commits, baseline `a9fbb86` → `502bc15`). Misses: `pi-finish` didn't fire; 1 malformed reviewer batch (self-corrected); todo drift; planner acceptance exit-1 noise. §4. |
+| 3 | `019f35c1` (2026-07-06T04:48Z) | ⛔ **workflow didn't fire** (stopped) | No skill loaded, no dispatch — inline build. Cause: bootstrap didn't inject (stale in-process `injectBootstrap` flag). Fix H-7 (`282817d`). §5. |
+| 4 | `019f35dc` (2026-07-06T05:17Z) | ⛔ **workflow didn't fire** (stopped) | Bootstrap injected (fresh launch), but the agent reasoned out of the skills — trigger-condition gap ("not vague"/"no spec" → inline "light ceremony"); wrote to legacy `docs/superpowers/` dir. Fix H-8 (`282817d`). §5. |
 
 ---
 
@@ -93,13 +95,28 @@ Fresh session, both prereqs in place, natural prompt from `PROMPT-TEST-F.md`. Ba
 
 ---
 
-## 5. Carry-forward lessons
+## 5. Runs 3–4 — the workflow didn't fire (two distinct causes, both fixed `282817d`)
+
+Runs 3 and 4 both failed to run the native pipeline, for two *different* reasons — together they show "the skills are installed" is necessary but not sufficient.
+
+**Run 3 (`019f35c1`, stopped) — the bootstrap didn't inject (infra).** The agent did recon → proposal → `ask_user_question` → then built inline (8 todos, one agent), with **zero** mention of the bootstrap or any pi-* skill. The bootstrap is an *ephemeral per-turn* context injection (never persisted to the transcript — confirmed: the marker appears in no run's JSONL), gated by a single module-level `injectBootstrap` flag (`session_start`→true, `agent_end`→false). Run 3 started with the flag stale-`false`: `agent_end` from a prior in-process run had disarmed it and `session_start` didn't re-fire for the in-process restart. Proven by run 4 — a genuinely fresh `pi` launch injected correctly.
+- **Fix H-7:** `pi-bootstrap.ts` re-arms on `before_agent_start` (fires at every agent run, so an in-process restart can't strand it) and injects once per arm; the fragile `agent_end` disarm is gone.
+
+**Run 4 (`019f35dc`, stopped) — bootstrap injected, but the agent reasoned out of the skills (adherence).** Turn-1 thinking listed the native skills, then: *"pi-brainstorm — vague intent → spec. But the user already has a concrete idea… not really vague"* → skipped brainstorm; *"well-defined enough… straight to a plan + TDD… light ceremony"* → wrote the plan **itself** (no `pi-plan`) into the **legacy `docs/superpowers/plans/`** dir (because `pi-plan`, which carries the convention-assertion, never ran), and was about to build inline (no `pi-build`, no dispatch). Root cause: a **trigger-condition gap** — `pi-brainstorm` gated on "vague intent," `pi-plan` on "approved spec," so a concrete-but-unspecified feature (most real requests) matched neither and fell through to inline "light ceremony."
+- **Fix H-8:** closed the gap — `_bootstrap.md` states a multi-step feature *always* runs the pipeline and concreteness is not an exemption; `pi-brainstorm` fires for feature work vague **or** concrete (a concrete request still gets a persisted spec); `pi-plan` fires from a spec **or** a concrete approved request (no formal spec required); defense-in-depth line in `pi-brainstorm`'s skip conditions.
+
+**H-8 is the one that matters most.** H-7 only guarantees the skills are *present*; H-8 is why they didn't *fire* even when present. "It's clear, I'll just build it inline" is the exact anti-pattern the native set replaces, and the old descriptions handed the model an easy out. This is the deepest miss-trigger the field test has surfaced.
+
+## 6. Carry-forward lessons
 
 - **Bootstrap is part of the skill-set change surface.** Any future rename/rebuild of `pi/skills/*` must update `pi/extensions/_bootstrap.md` in the same change, or every fresh session advertises a phantom set. (Run-1 root cause; add to the skill-set change checklist.)
 - **A native run has two out-of-repo prerequisites** (fresh session for the bootstrap; `agentOverrides` in `settings.json`) that the in-repo skills can't self-check — the protocol's setup section must call both out (now does).
 - **Run-2 fixes implemented (`94a53cc`):** H-3 — `pi-build` now has a "Hand off to pi-finish (terminal step)" section + Never bullets (firing `pi-finish` is the build's last step; parking a review-clean branch is not a substitute); H-5 — new role-wiring **gotcha 15** (batch dispatch pre-flight: a task outside the `tasks[]` array is silently dropped) + `pi-build` pre-flights both the worker and reviewer batches; H-6 — `pi-build` keeps the todo tracker in lockstep with the ledger (flip at each boundary; never run more than one task ahead). **H-4 deferred** (low-priority; the exit-1 is benign and handled). Next 1–2 runs validate the corrected skills toward the stability bar.
 
-## 6. Provenance
+- **"Installed" ≠ "fired."** A skill set needs (a) reliable injection of its bootstrap and (b) descriptions whose trigger conditions actually match real requests. Runs 3–4 failed on each, separately. Test both.
+- **The bootstrap is an ephemeral per-turn injection** (not persisted to the transcript), so its firing can't be audited from the JSONL — only inferred from the agent's turn-1 behavior. Its reliability rests entirely on the extension's arm/inject lifecycle; keep that lifecycle robust to in-process restarts.
+
+## 7. Provenance
 
 - Run 1: session `019f34c6-58e9-71a7-a8bd-085cb7cb9776` (`~/.pi/agent/sessions/--var-home-user-Development-Projects-fiatcode-weft--/`), HTML export in the weft repo. Recon-only; voided on setup.
 - Fixes: `7b37148` (bootstrap → native set); `agentOverrides` applied to `~/.pi/agent/settings.json` by the user (verified against `agentOverrides.example.json`).
