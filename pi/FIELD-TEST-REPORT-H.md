@@ -5,7 +5,7 @@
 **Feature:** `weft stats` — page / link / task analytics, `--format text|json`, exit 0/2 (same feature as Test F).
 **Stack under test:** native `pi-*` skills @ `ai-stack/pi/skills` + `pi-subagents` 0.33.1 + MiniMax-M3 / M2.7 (per-role via `agentOverrides`).
 **Stability bar:** mark stable after **2–3 clean field runs** (the user's standard).
-**Verdict:** 🚧 **IN PROGRESS** — run 1 voided on setup gaps (fixed); run 2 pending.
+**Verdict:** 🟢 **Run 2 = strong pass.** Full native pipeline fired (`pi-brainstorm → pi-plan → pi-build`), both approval gates paused, per-role model routing resolved correctly, final whole-branch review drove a fix wave + re-review, feature shipped green. Blemishes: `pi-finish` didn't fire (controller hand-parked the branch), one silently-malformed reviewer batch (self-corrected), some todo-status drift, non-fatal acceptance exit-1 noise on planner dispatches. **1–2 more clean runs to mark stable.**
 
 > Durable copy (version-controlled in `ai-stack/pi/`). Runs happen on the scratch `feat/weft-stats` branch in the weft repo; session data survives under `~/.pi/agent/sessions/…`.
 
@@ -27,7 +27,7 @@ A valid native-set run requires two things that were **not** in place at run 1 �
 | Run | Session | Outcome | Notes |
 |---|---|---|---|
 | 1 | `019f34c6` (2026-07-06T00:14Z) | ⛔ **voided — setup gaps** | Bootstrap advertised the old skills; `agentOverrides` absent. Recon-only before export cut off; no skill invoked. Findings H-1/H-2 below. |
-| 2 | _(pending)_ | 🚧 in progress | Both prereqs fixed. Fresh session; natural prompt. — _fill in_ |
+| 2 | `019f34d5` (2026-07-06T00:30Z) | 🟢 **strong pass** | Full native pipeline; 26 subagents, ladder resolved; 13 tasks + 2 fix waves; final review drove fixes; feature shipped green (21 commits, baseline `a9fbb86` → `502bc15`). Misses: `pi-finish` didn't fire; 1 malformed reviewer batch (self-corrected); todo drift; planner acceptance exit-1 noise. §4. |
 
 ---
 
@@ -57,36 +57,39 @@ The natural-driving prompt landed as intended.
 
 ---
 
-## 4. Run 2 — results (to fill)
+## 4. Run 2 (`019f34d5`) — results
 
-Fresh session, both prereqs in place, natural prompt from `PROMPT-TEST-F.md`.
+Fresh session, both prereqs in place, natural prompt from `PROMPT-TEST-F.md`. Baseline `a9fbb86` → `502bc15` (21 commits). 26 subagent children.
 
 **Pipeline firing:**
-- [ ] `pi-brainstorm` fired → parallel recon (scout + oracle [+ researcher?]) → `planner` synthesis → wrote `docs/specs/weft-stats.md` → **stopped for approval**
-- [ ] `pi-plan` fired → wrote `docs/plans/…` → tagged the independent metric group `[parallel-group: …]` + a scaffold task → **stopped for approval**
-- [ ] `pi-build` fired → committed scaffold first → ran the metric group as one **concurrent worktree batch** → per-task `worker`→`reviewer`→fix loop for sequential tasks → **mandatory final whole-branch review** → emitted `Final whole-branch review: clean` ledger marker
-- [ ] `pi-finish` fired → verified (incl. the marker gate) → 4-option menu
+- [x] `pi-brainstorm` fired (loaded `pi-brainstorm/SKILL.md` — **native name; the bootstrap fix worked**) → parallel `scout` + `oracle` recon → `planner` synthesis → wrote `docs/specs/weft-stats.md` → **stopped; user "spec approved"**. (No `researcher` — no external facts needed; correct.)
+- [x] `pi-plan` fired → `planner` wrote `docs/plans/2026-07-06-weft-stats.md` (675 lines, **13 tasks**) → tagged the independent group `[parallel-group: core]` (Tasks 3–7) + a scaffold task (Task 2) → **stopped; user "plan ok"**.
+- [x] `pi-build` fired → announced execution shape → committed the scaffold first → ran the `core` group as one **concurrent worktree batch** (5 workers) → per-task `worker`→`reviewer`→fix loop for the sequential tasks → **mandatory final whole-branch review** (came back "With fixes" → **one** fix wave → mandatory re-review → "Ready to merge: Yes").
+- [ ] **`pi-finish` did NOT fire.** After the re-review passed (+ a self-added CHANGELOG entry and `go test -race`), the controller **hand-parked** the branch ("parked at `502bc15`… when you're ready to merge") instead of loading `pi-finish` and presenting the 4-option menu. → **Finding H-3 (miss-trigger).**
 
 **Native differentiators:**
-- [ ] Model routing per ladder (workers M2.7, reviewer/oracle/planner M3) — cross-check `/subagents-models` + the session's per-dispatch models
-- [ ] No acceptance-gate hang (planner doc-authoring inferred/carried `attested`); no `reviewed`-gate stall
-- [ ] Scaffold-first: compilable scaffold committed before the batch; each worktree branched green
-- [ ] `contact_supervisor` on a genuine ambiguity (subcommand routing / orphan+empty definitions) — sequential worker escalated live? batch worker returned status instead of escalating?
-- [ ] Asserted `pi-*` conventions over weft's legacy `docs/superpowers/` + `.git/sdd/` artifacts
+- [x] **Model routing per ladder — CONFIRMED** (the headline win). All 26 children: `worker`×9 + `scout`×1 (+1 fix-wave) → `MiniMax-M2.7`; `reviewer`×12 + `oracle`×1 + `planner`×2 → `MiniMax-M3`. Controller ran `/subagents-models` 6× to self-verify. This is exactly what the tintinweb stack flattened.
+- [~] **Acceptance:** planner dispatches carried `{ level: "attested", reason: "doc synthesis, not a code task" }`. No `reviewed`-gate hang, no 600s stall — but the engine still emitted a non-fatal **exit-1 acceptance-report rejection** on the planner dispatches; the controller correctly read "the doc landed, verify directly" and moved on both times. → **Finding H-4 (minor friction; attested reduced but didn't eliminate the exit-1 noise).**
+- [x] **Scaffold-first:** Task 2 committed the `internal/stats/` scaffold before the `core` batch; workers branched green.
+- [x] **Batch-no-escalation held:** Task 7's worker failed inside the batch (left a broken `json.go` — invalid `json:",inline"` tag) and did **not** escalate mid-batch; the controller recovered with a sequential fix wave (fix-wave A) + a fixture-path fix. Exactly the design.
+- [n/a] **`contact_supervisor` did not fire.** The genuine ambiguities (subcommand routing, orphan/empty definitions) were surfaced by the `oracle` in recon ("eight real blockers") and resolved **up front at the spec gate** — the right place — so no mid-build live escalation was needed. Acceptable.
+- [x] **Asserted `pi-*` conventions** — wrote `docs/specs/` + `docs/plans/` with pi-native names + a `.sdd/` ledger; did not mimic weft's legacy `docs/superpowers/` artifacts.
 
 **Feature correctness:**
-- [ ] `go vet ./... && go test ./...` green; bare `weft` still boots the TUI
-- [ ] `weft stats` and `weft stats --format json` work against `testdata/fixture-graph`
-- [ ] Each metric group has a table-driven test (TDD held) + a CLI-level integration test
+- [x] `go vet ./...`, `go test ./...`, `go build ./...`, and `go test -race ./...` all green; bare `weft` still boots the TUI.
+- [x] `weft stats` and `weft stats --format json` work against `testdata/fixture-graph` (verified end-to-end via `/tmp/weft`).
+- [x] Table-driven stats tests + text golden + JSON round-trip/order tests + benchmark + CLI subprocess dispatch tests. TDD held per task.
 
-**New defects / miss-triggers:**
+**Extra diligence (unprompted, correct):** the controller independently **re-traced every fixture count** because the `scout` (on cheap M2.7) got several wrong (orphans, total links, by_marker, by_priority) — the `planner` corrected them and the controller verified before approving. This both validates the ladder rationale (cheap recon, verify downstream) and shows good skepticism. It also added a CHANGELOG entry + race test per the plan's post-build checklist.
 
-_Live observations (run in progress — user-reported, to confirm against the export):_
+### Findings
 
-- **R2-a — todo/ledger status not kept current during work.** The controller didn't keep its progress status updated *as it worked* (stale todos mid-execution). `pi-build` carries a `.sdd/<plan-stem>-progress.md` ledger but the as-you-go update discipline is too loose. Candidate fix: nudge a status update at **each task boundary** (open task → in-progress → complete + ledger line the moment a review comes back clean), not batched at the end; possibly a "never run more than one task ahead of the ledger" red flag. _Not yet implemented (standby)._
-- **R2-b — malformed parallel dispatch, self-corrected next loop.** The first parallel `subagent({ tasks: [...] })` batch was malformed; the engine's schema validation rejected it; the controller fixed it on the next loop. Not a correctness hole (engine caught it) — a wasted loop. Candidate fixes: (1) a **dispatch pre-flight** — write the exact `tasks: [...]` shape and check it against role-wiring's dispatch-shape gotchas before firing; (2) a copy-exact correct batch example in `pi-build` so the shape is unambiguous; (3) `clarify: true` on the first batch dispatch (native TUI preview/edit before execution). _Want the exact malformed shape from the export to pick the right fix. Not yet implemented (standby)._
+- **H-3 (miss-trigger) — `pi-finish` didn't fire.** After the final review passed, the controller parked the branch for the user instead of invoking `pi-finish`'s merge/PR/keep/discard menu. The build tail stopped one segment short. Candidate fix: `pi-build`'s completion hand-off (and/or the bootstrap) should make loading `pi-finish` the explicit next step once the final review is clean — not "park and wait." Confirm whether `pi-build` names `pi-finish` as its terminal hand-off.
+- **H-4 (minor) — planner acceptance exit-1 noise.** Even with `attested` pinned, planner (doc) dispatches returned an exit-1 acceptance-report rejection (non-fatal; doc written, controller verified directly). The `attested` pin + sync avoided the *hang*, but not the exit-1. Options: try `{ level: "none", reason: … }` for pure doc authors, or document that the exit-1 is expected-and-benign so the controller doesn't over-react. Low priority.
+- **H-5 (R2-b, confirmed w/ exact shape) — silently-malformed reviewer batch.** The reviewer batch at the end of the `core` group was dispatched with a malformed `tasks:` array — **one task inside the array, the siblings outside it**. The engine did **not** hard-error; it **silently ran only the one** reviewer (Task 3) and dropped the other four. The controller noticed "the second reviewer didn't run" and re-dispatched four reviewers correctly. Because the failure is *silent partial execution*, not a schema rejection, a **dispatch pre-flight is worth adding**: before firing a batch, state the exact `tasks:[…]` shape and confirm the count matches intent. (Upgrades the run-1 R2-b note: the risk is silent drop, not just a wasted loop.)
+- **H-6 (R2-a, confirmed, minor) — todo-status drift.** Improved over run 1 — the controller created todos for all 13 tasks + the final review and updated many at boundaries — but updates weren't religiously per-task (some batching/lag mid-`core`-group), matching the live observation. Candidate fix: `pi-build` nudges a status flip at *each* task boundary. Minor.
 
-**Session id + commit range:** _(fill)_
+**Session id + commit range:** session `019f34d5-43ca-793c-9c44-65609bbc874a`; `feat/weft-stats` `a9fbb86`→`502bc15` (21 commits); 26 subagent children under the session's artifact dir.
 
 ---
 
@@ -94,6 +97,7 @@ _Live observations (run in progress — user-reported, to confirm against the ex
 
 - **Bootstrap is part of the skill-set change surface.** Any future rename/rebuild of `pi/skills/*` must update `pi/extensions/_bootstrap.md` in the same change, or every fresh session advertises a phantom set. (Run-1 root cause; add to the skill-set change checklist.)
 - **A native run has two out-of-repo prerequisites** (fresh session for the bootstrap; `agentOverrides` in `settings.json`) that the in-repo skills can't self-check — the protocol's setup section must call both out (now does).
+- **Candidate skill tweaks from run 2 (pending user go, not yet implemented):** H-3 — `pi-build` should name `pi-finish` as its explicit terminal hand-off so the pipeline doesn't stop one segment short; H-5 — add a batch **dispatch pre-flight** (state the exact `tasks:[…]` shape + count before firing) because a malformed array *silently drops* tasks rather than erroring; H-6 — tighten `pi-build`'s per-task-boundary ledger/todo update; H-4 — decide `none` vs `attested` for pure doc authors (or document the benign exit-1). None are correctness bugs; all are polish surfaced by an otherwise-clean run.
 
 ## 6. Provenance
 
