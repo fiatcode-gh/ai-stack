@@ -1,11 +1,11 @@
 ---
 name: pi-debug
-description: Auto-invoke when a bug, test failure, or unexpected behavior appears — reproduce, find the root cause before any fix (read-only scout/oracle for deep investigation), fix test-first, then verify. Not a feature build (no spec/plan). Trigger on "debug X", "why is Y failing", crashes, flaky tests. Reads references/systematic-debugging.md for the investigation method.
+description: Auto-invoke when a bug, test failure, or unexpected behavior appears — reproduce, find the root cause before any fix (investigate inline, or a read-only Explore dispatch for a deep trace), fix test-first, then verify. Not a feature build (no spec/plan). Trigger on "debug X", "why is Y failing", crashes, flaky tests. Reads references/systematic-debugging.md for the investigation method.
 ---
 
 # pi-debug — reproduce, root-cause, fix, verify
 
-> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the single source for slot→role, model routing (`agentOverrides`), and dispatch-shape gotchas. This skill names the role and dispatch shape for each step and defers the wiring to that file; it does not restate it. Model routing lives in `agentOverrides`, **not** on dispatch snippets — never carry `model:` as the routing mechanism.
+> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the `Agent`-tool dispatch idiom and the `worker` agent this skill's fix step uses. Investigation is inline (optionally a read-only `Explore` dispatch); only the fix dispatches. The `worker`'s model lives in its agent definition, not on the dispatch.
 
 ## Not a pipeline segment
 
@@ -27,31 +27,31 @@ A fix that isn't traced to a root cause is a guess. Guesses that happen to work 
 
 1. **Reproduce.** Confirm you can trigger it reliably before dispatching anything — an unreproduced bug means gather more data, not guess. Do this directly (run the failing test / repro steps) if the context is already loaded; dispatch `scout` only if you need to find where or how to reproduce it first.
 
-2. **Root-cause (read-only).** Dispatch whichever fits the unknown — sync, `context: "fresh"` (role-wiring gotcha 3):
-   - `scout` — trace the failure through the code: where does the bad value/state originate, what's the call/data path.
-   - `oracle` — reason about *why*: architecture-level judgment, contradictions, "is this even the right layer to fix."
+2. **Root-cause (read-only, inline).** Trace the failure yourself — where the bad value/state originates, the call/data path — and reason about *why* (architecture-level judgment, "is this even the right layer to fix"). This is thinking; keep it in your own context and the dialogue with the user. For a large or unfamiliar codebase where tracing would flood your context, dispatch tintinweb's read-only **`Explore`** agent for the trace and consume its findings:
 
    ```
-   subagent({ agent: "scout", context: "fresh", async: false,
-     task: "Trace <failure>: reproduce steps are <...>. Find where the bad value/state "
-         + "originates and the path that produces it. Do not propose a fix — report the root cause with evidence." })
+   Agent({ subagent_type: "Explore",
+     description: "Trace <failure>",
+     prompt: "Trace <failure>; reproduce steps: <...>. Find where the bad value/state originates and the "
+           + "path that produces it. Do not propose a fix — report the root cause with evidence." })
    ```
 
-   Don't dispatch both by default — pick the one the unknown calls for. Escalate from `scout` to `oracle` (or dispatch both) only if tracing surfaces a genuine "why does this design do X" question scout can't resolve read-only.
+   Don't reach for it by default — inline tracing is the norm for a familiar area.
 
-3. **Fix (worker, test-first).** Once you can state the root cause with evidence, dispatch `worker` sync to fix it. The brief must require [`references/tdd.md`](references/tdd.md): write the failing test that reproduces the root cause first, watch it fail, then the minimal fix.
+3. **Fix (`worker`, test-first).** Once you can state the root cause with evidence, dispatch `worker` (foreground) to fix it. The `worker` agent already carries the TDD discipline ([`references/tdd.md`](references/tdd.md)); your prompt supplies the root cause and the constraint:
 
    ```
-   subagent({ agent: "worker", context: "fresh", async: false,
-     task: "Root cause: <finding, with evidence>. Write a failing test that reproduces it "
-         + "(references/tdd.md — watch it fail first), then the minimal fix. No unrelated changes." })
+   Agent({ subagent_type: "worker",
+     description: "Fix <bug>",
+     prompt: "Root cause: <finding, with evidence>. Write a failing test that reproduces it "
+           + "(watch it fail first), then the minimal fix. No unrelated changes. Report status when done." })
    ```
 
 4. **Verify.** Before calling it done, the fix must clear [`references/verification.md`](references/verification.md): run the full verification command fresh, read the output, confirm the original repro no longer fails and nothing else broke. If the worker's report already shows this evidence, re-running it yourself is optional; if it doesn't, don't take the claim on faith — run it.
 
 If the fix doesn't hold on the first attempt, don't dispatch another guess — return to step 2 with what the failed attempt taught you. Three failed fixes on the same issue means the problem is architectural, not a fix you haven't found yet; stop and raise that with the user before trying a fourth.
 
-Two or three dispatches total (investigation, fix, occasionally a second investigation round). No chains, no batch/worktree fanout, no acceptance overrides — this is a short sync loop, not pipeline machinery.
+Usually one dispatch (the fix `worker`), occasionally a read-only `Explore` for the trace. No batch/worktree fanout, no pipeline machinery — this is a short loop.
 
 ## Never
 
@@ -59,7 +59,7 @@ Two or three dispatches total (investigation, fix, occasionally a second investi
 - Skip the failing test in step 3 because the fix "is obviously right."
 - Claim the bug is fixed without running the verification command in this loop (references/verification.md).
 - Batch multiple fix attempts into one dispatch, or stack a second fix on an unverified first one.
-- Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
+- Dispatch the investigation by default — trace inline; reach for `Explore` only when a familiar-area trace won't fit your context.
 
 ## Provenance
 

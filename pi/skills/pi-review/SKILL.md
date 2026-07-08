@@ -5,7 +5,7 @@ description: Auto-invoke for on-demand adversarial code review outside a build �
 
 # pi-review — standalone adversarial review
 
-> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the single source for slot→role, model routing (`agentOverrides`), and dispatch-shape gotchas. This skill names the role and dispatch shape and defers the wiring to that file; it does not restate it. Model routing lives in `agentOverrides`, **not** on dispatch snippets — never carry `model:` as the routing mechanism.
+> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the reviewer wiring (the `Agent`-tool dispatch idiom, the two agents, model routing via agent frontmatter) and the review gotchas. The `reviewer`'s model and rubric live in its agent definition (`~/.pi/agent/agents/reviewer.md`), not on the dispatch — never carry `model:` as the routing mechanism.
 
 ## Your segment
 
@@ -17,7 +17,7 @@ Completed work, human-triggered: "review this," "check my changes," pre-merge au
 
 ## Dispatch
 
-One `reviewer`, `context: "fresh"`, sync (the parent's only next step is to consume the verdict — role-wiring gotcha 3). Compose the `task` from [`references/code-reviewer.md`](references/code-reviewer.md) — that template carries the What-to-Check matrix, calibration, and DO/DON'T rules; the packaged `reviewer` role is generic without it.
+One `reviewer` via the `Agent` tool, foreground (your only next step is to consume the verdict). The two-verdict contract, What-to-Check matrix, calibration, and DO/DON'T rules live in the `reviewer` agent definition (`~/.pi/agent/agents/reviewer.md`); [`references/code-reviewer.md`](references/code-reviewer.md) is the fuller source rubric. You supply the scope, not the rubric.
 
 Build the diff as a file first — never paste it into the dispatch prompt:
 
@@ -29,11 +29,14 @@ git diff -U10 <BASE>..<HEAD> >> /tmp/review.diff
 `<BASE>..<HEAD>` picks the scope: a task's pre-commit SHA for a per-task-shaped review, `git merge-base main HEAD` for a whole-branch review (never `main` directly — that pulls in commits the branch didn't make).
 
 ```
-subagent({ agent: "reviewer", context: "fresh", async: false,
-  task: "<code-reviewer.md, filled — points at the diff file and any plan/requirements doc>" })
+Agent({ subagent_type: "reviewer",
+  description: "Review <scope>",
+  prompt: "Whole-branch review. Diff package: /tmp/review.diff. "
+        + "Plan/requirements: <path, or a short inline summary of what it should do>. "
+        + "Return the two verdicts." })
 ```
 
-The reviewer returns two verdicts (role-wiring row: per-task reviewer / final whole-branch review both resolve to this contract):
+Say "Task review" or "Whole-branch review" in the prompt to set the verdict mode — `reviewer.md` handles both. The reviewer returns two verdicts:
 
 - **Spec Compliance** ✅/❌ (with ⚠️ cannot-verify items alongside, for anything outside the diff's range).
 - **Code Quality** — Approved / Needs fixes.
@@ -52,7 +55,6 @@ Plus severity-graded findings (Critical / Important / Minor) with file:line evid
 
 - Skip review because the change looks small — blast radius, not line count, is the gate.
 - Paste a diff into the dispatch prompt. File handoff only.
-- Omit `context: "fresh"` on the reviewer dispatch.
 - Pre-judge findings in the brief.
 - Treat a Critical or Important finding as optional.
 

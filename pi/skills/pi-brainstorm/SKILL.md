@@ -5,7 +5,7 @@ description: Auto-invoke before any feature/change work to turn intent into a sp
 
 # pi-brainstorm — intent to spec
 
-> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the single source for slot→role, model routing (`agentOverrides`), and dispatch-shape gotchas. This skill names the role and dispatch shape for each slot and defers the wiring to that file; it does not restate it. Model routing lives in `agentOverrides`, **not** on dispatch snippets — never carry `model:` as the routing mechanism.
+> **Load first:** [`references/role-wiring.md`](references/role-wiring.md) — the `Agent`-tool dispatch idiom and the agents available. `pi-brainstorm` writes the spec **inline**; it dispatches a subagent only for optional recon (a read-only `Explore` scan). Never carry `model:` as a routing mechanism.
 
 ## Your segment
 
@@ -17,28 +17,17 @@ Skip this segment (go straight to `pi-plan`, or to prose discussion) when a spec
 
 Default: **you (the controller) do the recon inline** — read the code you need, note the conventions, and form the design *in conversation with the user*. Brainstorming's value is that dialogue; keep the thinking in your own head, the way superpowers does. A recon subagent is the exception, not the default step — dispatch one only when it genuinely earns the round-trip:
 
-- **`scout` — conditional.** Dispatch when the feature touches a large or unfamiliar area whose exploration would flood your context with file reads; a fresh `scout` returns just the findings and keeps your context clean (the same reason `pi-build` isolates task work). For a small or familiar change, skip it and read the files yourself.
+- **Codebase scan — conditional.** For a large or unfamiliar area whose exploration would flood your context with file reads, dispatch tintinweb's read-only **`Explore`** agent — it returns findings, not a pile of file reads. For a small or familiar change, read the files yourself.
 
   ```
-  subagent({ agent: "scout", context: "fresh", async: false,
-    task: "Recon codebase: does this already exist? What patterns/conventions apply? Where would this fit?" })
+  Agent({ subagent_type: "Explore", description: "Recon <feature>",
+    prompt: "Does <feature> already exist? What patterns/conventions apply? Where would it fit? "
+          + "Report findings with file:line evidence; propose no design." })
   ```
 
-- **`oracle` — situational.** Assumption-challenge is thinking you should do *with the user*, not fire-and-forget. Dispatch `oracle` only when you want an independent adversarial read on a genuinely risky or contested design — not as a reflex on every feature.
+- **Assumption-challenge — situational, inline.** An adversarial read of the design (contradictions, unstated constraints, hidden dependencies) is thinking you do *with the user*, not fire-and-forget. Do it inline; a separate read is worth a `general-purpose` dispatch only for a genuinely risky or contested design.
 
-  ```
-  subagent({ agent: "oracle", context: "fresh", async: false,
-    task: "Challenge the stated assumptions: contradictions, unstated constraints, hidden dependencies." })
-  ```
-
-- **`researcher` — when external facts need verifying**, i.e. the design names a library/API/tool/version. Its web tools (`web_search`, `fetch_content`) come from the optional `pi-web-access` extension; skip it if that isn't installed — don't block waiting for it.
-
-  ```
-  subagent({ agent: "researcher", context: "fresh", async: false,
-    task: "Verify external facts: library docs, current API, version compatibility, prior art." })
-  ```
-
-When you do dispatch, use **single** `subagent({ agent })` calls, `context: "fresh"`, sync (`async: false`) — never a `tasks[]` batch for recon. On the current controller model a 2-element `tasks[]` batch mis-serializes *most of the time* (spills a task into a stray key → silently drops one; Report H runs 5/7/8/9), and recon concurrency isn't worth that churn. (The one *genuine* parallel batch, where concurrency pays, is `pi-build`'s task-group of workers — `tasks: [...]` + gotcha 15's post-verify. Recon isn't one.)
+- **External facts — when the design names a library/API/tool/version.** Verify current docs / API / version compatibility inline with your own web tools (`web_search`, `fetch_content` from the optional `pi-web-access` extension); skip if that extension isn't installed — don't block waiting for it.
 
 ## Write the spec (inline)
 
@@ -71,10 +60,8 @@ Only after that explicit approval: hand to `pi-plan`.
 - Skip the post-write self-review re-read — with no synthesis subagent, that pass is yours to run; a spec that contradicts itself at the gate is the failure this catches.
 - Hand off to `pi-plan` before the user explicitly approves the spec.
 - Treat answers to design/clarification questions (or any `ask_user_question`) as spec approval, or declare the spec "approved" yourself — approval is a distinct, explicit user "yes" to the approval question (Report H run 5: the agent read three design-question answers as approval and skipped the gate).
-- Batch the recon agents into one `subagent({ tasks: [...] })` call — on the current model a 2-element batch mis-serializes most of the time (Report H runs 5/7/8/9). Dispatch recon agents as single calls, and only the ones the change actually warrants — `scout` and `oracle` are conditional, not a mandatory pair (Report H H-14). (This is recon-specific; `pi-build`'s genuine worker task-group stays a `tasks:[...]` batch with gotcha-15 post-verify.)
-- Reflexively dispatch `scout` + `oracle` on every feature — the default is inline recon + dialogue with the user; a subagent is the exception you reach for when it earns the round-trip (H-14).
+- Reflexively dispatch a recon agent on every feature — inline recon + dialogue is the default; reach for a read-only `Explore` scan only when the codebase question is large enough that reading it yourself would flood your context (H-14). Do the assumption-challenge inline, not as a reflex dispatch.
 - Skip persisting the spec file, even on the inline/prose path.
-- Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
 
 ## Provenance
 

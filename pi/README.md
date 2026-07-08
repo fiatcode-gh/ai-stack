@@ -27,10 +27,17 @@ workflow-skill layer (`pi-sdd`, `pi-plans`, `pi-parallel`, `pi-review`,
 and the rest of the 11-skill pi-* family) that names `pi-subagents`
 roles by type and wouldn't translate to the other harnesses.
 
-Plus one symlink so pi picks up the global doctrine:
+Plus symlinks so pi picks up the global doctrine and the subagent definitions:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
+ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
+```
+
+And install the subagent engine:
+
+```sh
+pi install @tintinweb/pi-subagents
 ```
 
 After editing `settings.json`, restart pi (or `/reload`) for the changes
@@ -38,22 +45,24 @@ to take effect. The startup header should list every skill — the
 harness-agnostic ones (`/skill:journal-update`, etc.) and the pi-native
 workflow ones (`/skill:pi-sdd`, etc.).
 
-### Subagent overrides
+### Subagents (tintinweb)
 
-`settings.example.json` also carries a `subagents.agentOverrides` block that
-encodes two things:
+The build pipeline dispatches subagents via
+[`@tintinweb/pi-subagents`](https://github.com/tintinweb/pi-subagents) — the
+same engine the daily driver uses (the migration off Bailon's `pi-subagents`
+is recorded in `TINTINWEB-MIGRATION-BRIEF.md`). Two custom agents live in
+`pi/agents/` and are discovered from the `~/.pi/agent/agents` symlink above:
 
-- **Per-role model policy** — `reviewer`/`planner`/`oracle` on the stronger
-  `MiniMax-M3` (judgment-heavy work), the rest on `M2.7` with M3 as fallback.
-- **`completionGuard: false` on the advisor roles** (`reviewer`, `oracle`,
-  `scout`, `researcher`, `context-builder`). These roles legitimately finish
-  *without editing files*, but they carry mutation-capable tools (`bash`/
-  `write`), so pi-subagents' foreground completion guard would otherwise flip
-  their clean, no-edit completion into a spurious `exit=1` ("completed without
-  making edits for an implementation task"). `worker` and `planner` keep the
-  guard on — they must mutate (implement code / write the plan file). This
-  surfaced once `pi-sdd` moved to sync/foreground dispatch, which routes
-  advisors through the foreground guard path.
+- **`worker`** (`MiniMax-M2.7`) — implements one plan task with TDD discipline
+  and a four-status report.
+- **`reviewer`** (`MiniMax-M3`, read-only) — two-verdict adversarial review.
+
+Model routing lives in each agent's `.md` frontmatter, not in `settings.json`
+(there is no `agentOverrides` block anymore). `pi-build` is the only skill
+that dispatches by default — spec/plan authoring is inline — while
+`pi-review`/`pi-debug` dispatch situationally. For a small/local controller
+model, enable tintinweb's **compact tool-description mode** via
+`/agents → Settings` to cut tool-spec tokens.
 
 ## What this is (and isn't)
 
