@@ -2,7 +2,7 @@
 
 **What this proposes:** move the native `pi-*` skill set off **Bailon's** `pi-subagents` (nicobailon, 0.34.0 — the engine the set was rebuilt around) onto **tintinweb's** `@tintinweb/pi-subagents` (0.13.0 — the engine the daily driver already uses), and finish inlining the "thinking" phases so subagents are used in exactly one skill (`pi-build`). Net effect: one engine across daily-driver and fallback, the whole `tasks[]` mis-serialize finding-class deleted, and a much smaller skill/reference surface.
 
-> Status: **draft for review.** No skill edits until this is agreed and Test G's philosophy signal is banked (it is — see §1). Field-hardened Bailon set stays intact until cutover.
+> Status: **green-lit; ported.** Steps 1–5 below are done (`0436dba` inlined spec/plan authoring; `61bf5c1` ported `pi-build` + dispatch to tintinweb, added `pi/agents/worker.md`+`reviewer.md`, rewrote `role-wiring.md`, dropped `agentOverrides`). **Next: step 6 — field-test under Report I** (first run re-confirms the pipeline + the parallel worktree-branch path without the old mis-serialize risk). Bailon (`npm:pi-subagents`) stays installed until Report I is clean (step 7).
 
 ## 1. Why — the premise for Bailon collapsed
 
