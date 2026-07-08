@@ -13,33 +13,27 @@ You are the first pipeline segment: intent → spec. The user arrives with an id
 
 Skip this segment (go straight to `pi-plan`, or to prose discussion) when a spec file already exists or the change is a one-line fix — no spec file is needed for those. When the design has instead already converged in this session's chat, persist the spec file before handing off (see "Stop for approval"). A concrete, well-specified multi-step feature request is **not** a skip condition — its clarity just makes the spec faster to write; it still gets one, and the pipeline still runs.
 
-## Recon (parallel)
+## Recon (sequential)
 
-Dispatch codebase and assumption recon as one foreground parallel batch — the parent block-waits; concurrency comes from the `tasks:` array, not from `async` (role-wiring gotcha 3):
-
-```
-subagent({ tasks: [
-    { agent: "scout", context: "fresh", async: false,
-      task: "Recon codebase: does this already exist? What patterns/conventions apply? Where would this fit?" },
-    { agent: "oracle", context: "fresh", async: false,
-      task: "Challenge the stated assumptions: contradictions, unstated constraints, hidden dependencies." },
-  ] })
-```
-
-Add a third task, `researcher`, whenever the design names an external library/API/tool/version to verify — an independent axis from codebase recon, not gated on whether scout or oracle ran:
+Dispatch codebase recon (`scout`) then an assumption-challenge (`oracle`) as **two separate sequential single dispatches**, each `context: "fresh"`, sync (`async: false`):
 
 ```
-    { agent: "researcher", context: "fresh", async: false,
-      task: "Verify external facts: library docs, current API, version compatibility, prior art." },
+subagent({ agent: "scout", context: "fresh", async: false,
+  task: "Recon codebase: does this already exist? What patterns/conventions apply? Where would this fit?" })
+subagent({ agent: "oracle", context: "fresh", async: false,
+  task: "Challenge the stated assumptions: contradictions, unstated constraints, hidden dependencies." })
 ```
 
-`researcher`'s web tools (`web_search`, `fetch_content`) come from the optional `pi-web-access` extension. If it isn't installed, drop the researcher task — degrade to scout + oracle, don't block waiting for it.
+**Do not batch these into one `subagent({ tasks: [...] })` call.** They're independent (oracle doesn't need scout's output), so a batch would buy only concurrency — and on the current controller model a 2-element `tasks[]` batch mis-serializes *most of the time* (spilling a task into a stray key → runs one agent, silently drops the other; Report H runs 5/7/8/9). For two short read-only recon agents the concurrency isn't worth the mis-serialize-and-repair churn; sequential is reliable and the latency cost is trivial. (A *genuine* parallel batch where concurrency actually pays — `pi-build`'s task-group of workers — still uses `tasks: [...]` + gotcha 15's post-dispatch verify. Recon just isn't one.)
 
-**Recon is ONE batch call, not one dispatch per agent** (role-wiring gotcha 15). Fire a **single** `subagent({ tasks: [scout, oracle(, researcher)] })` — never separate `subagent({ agent: "scout" })` then `subagent({ agent: "oracle" })` calls. Separate single-dispatches block-wait one at a time, so they run **sequentially** — the recon is no longer parallel, which is the whole point of this step (Report H run 7: scout and oracle were dispatched as two single calls and ran serially).
+Add a third dispatch, `researcher`, whenever the design names an external library/API/tool/version to verify — an independent axis from codebase recon:
 
-**Pre-flight the batch** (role-wiring gotcha 15): before firing, confirm both — (a) it's **one** `subagent` call carrying a `tasks: [ … ]` array, and (b) the array's length matches the agents you intend to run (scout + oracle, plus researcher when applicable).
+```
+subagent({ agent: "researcher", context: "fresh", async: false,
+  task: "Verify external facts: library docs, current API, version compatibility, prior art." })
+```
 
-**Then verify after dispatch — this is the guard that actually holds** (role-wiring gotcha 15). A multi-element batch can be silently mis-serialized and run short — the engine won't error, and the dispatching model often can't see its own malformed tool-call, so it believes both ran. So when the batch returns, **count the outputs**: if only one agent produced a report when you dispatched two, oracle (or scout) was silently dropped — **re-dispatch the missing one** before synthesizing. Do not proceed to the spec on a half-run recon; the missing perspective (usually `oracle`'s design challenge) is the whole reason for the second agent (Report H runs 5 & 8: recon ran scout only, once from a dropped array entry, once from a stray `item:` key).
+`researcher`'s web tools (`web_search`, `fetch_content`) come from the optional `pi-web-access` extension. If it isn't installed, skip it — don't block waiting for it.
 
 ## Synthesis
 
@@ -73,8 +67,7 @@ Only after that explicit approval: hand to `pi-plan`.
 - Author `docs/specs/<feature>.md` yourself in the controller when a `planner` dispatch is warranted — the planner persona is what makes synthesis structured, not the controller narrating.
 - Hand off to `pi-plan` before the user explicitly approves the spec.
 - Treat answers to design/clarification questions (or any `ask_user_question`) as spec approval, or declare the spec "approved" yourself — approval is a distinct, explicit user "yes" to the approval question (Report H run 5: the agent read three design-question answers as approval and skipped the gate).
-- Announce a recon set (e.g. scout + oracle) but fire a `tasks:` array with fewer — count the entries before dispatching (role-wiring gotcha 15).
-- Dispatch recon as separate per-agent `subagent({ agent: … })` calls — that runs them sequentially, not in parallel. Recon is one `subagent({ tasks: [...] })` batch (role-wiring gotcha 15).
+- Batch the recon agents into one `subagent({ tasks: [...] })` call — on the current model a 2-element batch mis-serializes most of the time (Report H runs 5/7/8/9). Dispatch scout, then oracle, sequentially. (This is recon-specific; `pi-build`'s genuine worker task-group stays a `tasks:[...]` batch with gotcha-15 post-verify.)
 - Skip persisting the spec file, even on the inline/prose path.
 - Carry `model:` on a dispatch as the routing mechanism — routing lives in `agentOverrides`.
 
