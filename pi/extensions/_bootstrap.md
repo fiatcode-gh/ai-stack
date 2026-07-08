@@ -6,8 +6,8 @@ Available pi-* skills (registered at session start — load with the skill mecha
 
 **Build pipeline** — each segment hands to the next; the pipeline pauses for your approval after the spec and after the plan:
 
-- **`pi-brainstorm`** — feature/change work → spec (whether the request is vague **or already concrete**): light recon (investigate inline; dispatch `scout`/`oracle`/`researcher` only when it pays) → `planner` synthesis → writes `docs/specs/<feature>.md`, then stops for approval. A concrete, well-specified request still gets a persisted spec — "it's not vague" is not a reason to skip.
-- **`pi-plan`** — a feature ready to plan → task-by-task plan at `docs/plans/…`, tagging any independent parallel group + its scaffold task, then stops for approval. Fires from an approved spec **or directly from a concrete approved request** — a pre-existing formal spec is not required.
+- **`pi-brainstorm`** — feature/change work → spec (whether the request is vague **or already concrete**): light recon (investigate inline; dispatch `scout`/`oracle`/`researcher` only when it pays) → **you write the spec inline and incrementally** at `docs/specs/<feature>.md`, then stops for approval. A concrete, well-specified request still gets a persisted spec — "it's not vague" is not a reason to skip.
+- **`pi-plan`** — a feature ready to plan → **you author a task-by-task plan inline** at `docs/plans/…`, tagging any independent parallel group + its scaffold task, then stops for approval. Fires from an approved spec **or directly from a concrete approved request** — a pre-existing formal spec is not required.
 - **`pi-build`** — execute an approved plan: per-task `worker`→`reviewer`→fix loop; independent same-package tasks run as one scaffold-first worktree batch; then a mandatory final whole-branch review
 - **`pi-finish`** — verify (including the final-review-clean gate) → integrate: merge / open PR / keep / discard → clean up worktrees
 
@@ -17,6 +17,6 @@ Available pi-* skills (registered at session start — load with the skill mecha
 - **`pi-review`** — on-demand adversarial code review outside a build: a fresh-context `reviewer`, two verdicts (spec compliance + code quality)
 - **`pi-receiving-review`** — receiving review feedback: verify before implementing, reasoned pushback, no performative agreement
 
-Model routing is per-role via `agentOverrides` in settings (workers → `MiniMax-M2.7`; `reviewer`/`oracle`/`planner` → `MiniMax-M3`) — do not set `model:` on dispatches. `pi-build`'s `references/role-wiring.md` is the single source for role/model/dispatch/acceptance wiring; TDD, verification, and systematic-debugging discipline live as reference docs the skills point at, not as separate skills.
+Model routing is per-role via `agentOverrides` in settings (workers → `MiniMax-M2.7`; `reviewer`/`oracle` → `MiniMax-M3`) — do not set `model:` on dispatches. Spec/plan authoring is inline (no `planner` dispatch); subagents are used in `pi-build` (and situationally in `pi-review`/`pi-debug`). `pi-build`'s `references/role-wiring.md` is the single source for role/model/dispatch/acceptance wiring; TDD, verification, and systematic-debugging discipline live as reference docs the skills point at, not as separate skills.
 
 This bootstrap is already loaded for this session. Do not try to load this again. Follow the pi-* protocol now.

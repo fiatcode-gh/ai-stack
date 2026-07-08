@@ -24,7 +24,7 @@ The **Model** column names the `agentOverrides` role and the tier it resolves to
 | Pre-flight conflict check (reads plan + code, flags contradictions before any worker runs) | `oracle` | Reads plan + code, flags contradictions — exactly oracle's job | `oracle` → M3 |
 | Context gathering (what files exist, where the entry points are) | `scout` | Read-only recon, cheap extraction | `scout` → M2.7 |
 | External fact-check (lib version, API change, behavior of an external system) | `researcher` | Verifies external sources with citations | `researcher` → M2.7 |
-| Spec / plan authoring (decomposes scope into ordered tasks with contracts) | `planner` | Built for spec synthesis and plan decomposition | `planner` → M3 |
+| Spec / plan authoring | *(inline — no dispatch)* | The controller writes the spec (`pi-brainstorm`) and plan (`pi-plan`) itself, incrementally + self-reviewed; the `planner` role is retired for the pipeline (Report H run 11 / migration D1) | controller (M3) |
 | **Per-task implementer** | `worker` | Generic implementer role; the TDD / self-review / status contract comes from `references/implementer-prompt.md` in the dispatch | `worker` → M2.7 floor; `pi-build` escalates per the ladder below |
 | **Per-task reviewer (spec compliance + code quality)** | `reviewer` | Generic review role; the two-verdict contract and calibration come from `references/task-reviewer-prompt.md` (`pi-build`) / `references/code-reviewer.md` (`pi-review`) | `reviewer` → M3 |
 | Per-task fix subagent | `worker` | **Same role as the implementer** — the subagent that wrote the code fixes it. Setting this slot to anything else is a bug. | `worker` → per fix complexity |
@@ -113,7 +113,7 @@ These rules apply to every `subagent(...)` call any pi-* skill issues. Wrong on 
 This file owns the wiring contract. The native skills that consume it:
 
 - [`../SKILL.md`](../SKILL.md) — `pi-build` (per-task `worker`→`reviewer`→fix loop + parallel batch + mandatory final review).
-- `../../pi-brainstorm/SKILL.md` — parallel recon → `planner` synthesis → spec (produces what `pi-plan` consumes).
+- `../../pi-brainstorm/SKILL.md` — inline recon → controller writes the spec inline → spec (produces what `pi-plan` consumes).
 - `../../pi-plan/SKILL.md` — spec → task-by-task plan (produces what `pi-build` consumes).
 - `../../pi-review/SKILL.md` — standalone code review outside the build loop.
 - `../../pi-debug/SKILL.md` — reproduce → root-cause (read-only `scout`/`oracle`) → fix (`worker`, TDD) → verify.
