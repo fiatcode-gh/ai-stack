@@ -2,9 +2,13 @@
 
 Operational rules common to journal-update, find-todo, and retrofit. Loaded on demand; the SKILL.md files point here instead of restating them.
 
+## Graph path — required env var
+
+The weft graph root lives in the shell variable `${WEFT_GRAPH}`. If you reached this reference file without `${WEFT_GRAPH}` already validated by your SKILL.md, **stop and ask the user to configure it** (typically `export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in their shell rc). Do not fall back to a hardcoded default.
+
 ## Git and sync — never commit, never sync
 
-The graph at `~/Documents/fiat-codex` is in git. Do not run `git commit`. Do not sync the graph. Sync is a manual step the user owns — even reverts are theirs. If a write goes wrong, the user reverts via their own tooling.
+The graph at `${WEFT_GRAPH}` is in git. Do not run `git commit`. Do not sync the graph. Sync is a manual step the user owns — even reverts are theirs. If a write goes wrong, the user reverts via their own tooling.
 
 ## Block indentation — 2 spaces per nesting level
 

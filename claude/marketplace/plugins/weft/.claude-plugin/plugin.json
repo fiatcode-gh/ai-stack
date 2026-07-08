@@ -1,6 +1,6 @@
 {
   "name": "weft",
-  "description": "Helpers for the user's weft graph at ~/Documents/fiat-codex: journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + session-start injection).",
+  "description": "Helpers for the user's weft graph (path controlled by the shell variable ${WEFT_GRAPH} — typically ~/Documents/fiat-codex): journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + session-start injection).",
   "author": {
     "name": "fiatcode",
     "email": "103254895+fiatcode-gh@users.noreply.github.com"

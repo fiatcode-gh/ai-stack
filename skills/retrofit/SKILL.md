@@ -1,13 +1,13 @@
 ---
 name: retrofit
-description: Refactor and clean up the user's weft graph at ~/Documents/fiat-codex — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
+description: Refactor and clean up the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
 ---
 
 # weft — Retrofit
 
 > **Sibling skills** in the same weft skill set: `journal-update` is for *new* work logged into today's journal. `find-todo` is for *querying* open TODOs. This skill is for *modifying old content* — promotion, linking, cleanup, distillation. Modify-old-content is the dangerous mode; the other two are append-only.
 
-The user's weft graph at `~/Documents/fiat-codex` accretes structure over time. Topics that started as casual mentions earn pagehood once they recur. New pages need their plain-text mentions linked back. Voice and format drift across months of journals. Patterns hide in scattered entries until someone consolidates them. This skill is the careful, dry-run-first tool that handles those refactors.
+The user's weft graph at `${WEFT_GRAPH}` accretes structure over time. Topics that started as casual mentions earn pagehood once they recur. New pages need their plain-text mentions linked back. Voice and format drift across months of journals. Patterns hide in scattered entries until someone consolidates them. This skill is the careful, dry-run-first tool that handles those refactors.
 
 Your job, when this skill triggers, is to:
 
@@ -15,6 +15,22 @@ Your job, when this skill triggers, is to:
 2. Scan the graph and produce a **proposal** — never silent edits.
 3. Walk the user through what you'd change, get per-batch consent, then apply.
 4. Show the diff after applying, in the same plain shape as the proposal.
+
+## Graph path — required env var
+
+The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any other step**, confirm it is set and points at an existing directory:
+
+```bash
+[ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
+```
+
+If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
+
+```bash
+echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
+```
+
+Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
 
 ## Why this skill is the dangerous one
 
@@ -43,7 +59,7 @@ A noun keeps appearing in plain text (or as an inline wiki-link to a page that d
 
 ```bash
 # Count plain-text occurrences of candidate nouns across the graph.
-rg --no-heading -c --pcre2 '\b<candidate>\b' ~/Documents/fiat-codex/journals/ ~/Documents/fiat-codex/pages/
+rg --no-heading -c --pcre2 '\b<candidate>\b' "${WEFT_GRAPH}/journals/" "${WEFT_GRAPH}/pages/"
 ```
 
 For unprompted promotion-candidate discovery (user said *"any pages I should be making?"*), look for:
@@ -69,7 +85,7 @@ A page exists (`pages/Authelia.md`), but old journal entries still say *Authelia
 
 ```bash
 # Find plain-text mentions of an existing page name.
-rg --no-heading -n --pcre2 '(?<!\[\[)\bAuthelia\b(?!\]\])' ~/Documents/fiat-codex/journals/ ~/Documents/fiat-codex/pages/
+rg --no-heading -n --pcre2 '(?<!\[\[)\bAuthelia\b(?!\]\])' "${WEFT_GRAPH}/journals/" "${WEFT_GRAPH}/pages/"
 ```
 
 Refinements:
@@ -161,7 +177,7 @@ A topic — usually a recurring footgun, a debugging heuristic, or an architectu
 
 ```bash
 # Find every journal entry where the topic shows up in a lesson/sub-bullet shape.
-rg --no-heading -n -B 2 -A 6 '<keyword>' ~/Documents/fiat-codex/journals/
+rg --no-heading -n -B 2 -A 6 '<keyword>' "${WEFT_GRAPH}/journals/"
 ```
 
 **Substance bar.** A new `[[Pattern]]` page has to clear the recurrence bar before you draft it — see `references/conventions.md`. Don't promote prematurely; a single sighting is a lesson, not a pattern.
@@ -181,7 +197,7 @@ The same scaffolding wraps every operation:
 
 ### Step 1 — Reconnaissance
 
-- `ls ~/Documents/fiat-codex/pages/` to see what already exists. A "page doesn't exist" assumption you make wrong becomes a duplicate-page bug.
+- `ls "${WEFT_GRAPH}/pages/"` to see what already exists. A "page doesn't exist" assumption you make wrong becomes a duplicate-page bug.
 - Read 2-3 recent journal entries to calibrate voice before any rewrite. Same rule as journal-update — voice is a register, the only way to stay in it is to re-read.
 - Read whichever existing page is closest to what you'll create or modify; mirror its shape.
 
@@ -220,7 +236,7 @@ On user say-so, apply the changes. Match exactly what was proposed — no silent
 
 After a substantial retrofit (>5 files modified or any new page created), do a quick post-hoc check:
 
-- `grep -l "<old form>" pages/ journals/` to confirm no missed mentions of what you renamed.
+- `grep -l "<old form>" "${WEFT_GRAPH}/pages/" "${WEFT_GRAPH}/journals/"` to confirm no missed mentions of what you renamed.
 - For new pages: confirm the tag prefix (`[[Service]]`, `[[Pattern]]`, etc.) is present.
 - For cleanups: re-read one or two of the rewritten bullets and ask yourself: *does this still sound like the user?* If no, propose the revert.
 

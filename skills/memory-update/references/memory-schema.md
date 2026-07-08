@@ -1,7 +1,7 @@
 # AI Memory — hub schema
 
 Shared by `memory-update` (writes) and `recall-memory` (reads). The store is a
-single weft page, `~/Documents/fiat-codex/pages/AI Memory.md`. This is
+single weft page, `${WEFT_GRAPH}/pages/AI Memory.md`. This is
 **agent-facing memory** — what an AI tool should recall to serve the user
 better — kept separate from the human-facing journal/knowledge pages that
 `journal-update` writes.

@@ -1,13 +1,13 @@
 ---
 name: find-todo
-description: Surface outstanding TODOs and LATERs from the user's weft graph at ~/Documents/fiat-codex — either filtered by a topic the user names ("what's open for Fruit Tracker?", "any TODOs on OpenClaw?", "show me my pending weft tasks about X") or auto-pulled at the end of a session to remind the user of follow-ups touching whatever they just worked on. Trigger this whenever the user asks what's left to do, what's outstanding, what they were going to follow up on, or what pending items exist in their notes — phrasings include "what's open", "follow-ups", "pending", "still to do", "what was I going to revisit", and "show me TODOs". Also trigger proactively at the end of substantive work on a project to surface any stale TODOs touching it. Do not trigger when the user is asking about external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
+description: Surface outstanding TODOs and LATERs from the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — either filtered by a topic the user names ("what's open for Fruit Tracker?", "any TODOs on OpenClaw?", "show me my pending weft tasks about X") or auto-pulled at the end of a session to remind the user of follow-ups touching whatever they just worked on. Trigger this whenever the user asks what's left to do, what's outstanding, what they were going to follow up on, or what pending items exist in their notes — phrasings include "what's open", "follow-ups", "pending", "still to do", "what was I going to revisit", and "show me TODOs". Also trigger proactively at the end of substantive work on a project to surface any stale TODOs touching it. Do not trigger when the user is asking about external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
 ---
 
 # weft — Find TODO
 
 > **Sibling skills** in the same weft skill set: `journal-update` logs new work into today's journal. `retrofit` cleans up and promotes content across the graph. If the user wants to *add* a TODO or *log work*, that's `journal-update`. If they want to *promote / clean up* notes, that's `retrofit`.
 
-The user's weft graph at `~/Documents/fiat-codex` carries open work as `TODO` and `LATER` bullets, scattered across daily journals and a few pages. The graph has no built-in cross-project query UI for them — that's what this skill provides.
+The user's weft graph at `${WEFT_GRAPH}` carries open work as `TODO` and `LATER` bullets, scattered across daily journals and a few pages. The graph has no built-in cross-project query UI for them — that's what this skill provides.
 
 Your job, when this skill triggers, is to:
 
@@ -16,10 +16,26 @@ Your job, when this skill triggers, is to:
 3. Group, age, and present them in the user's terse style so they can decide what to pick up next.
 4. Optionally, on the user's say-so, flip one to `DONE` or pull it into today's journal as the active task.
 
+## Graph path — required env var
+
+The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any other step**, confirm it is set and points at an existing directory:
+
+```bash
+[ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
+```
+
+If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
+
+```bash
+echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
+```
+
+Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
+
 ## Graph layout & TODO conventions
 
 ```
-~/Documents/fiat-codex/
+${WEFT_GRAPH}/
 ├── journals/yyyy_MM_dd.md   ← dated entries; TODOs here are sticky-by-date
 └── pages/Page Name.md        ← topic pages; TODOs here are floating
 ```
@@ -50,7 +66,7 @@ Run the search in parallel — the graph is small enough that two `rg` passes co
 
 ```bash
 # Open TODOs (open = TODO or LATER, not DONE)
-rg --line-number -e '^\s*-\s+(TODO|LATER)\b' ~/Documents/fiat-codex/journals/ ~/Documents/fiat-codex/pages/
+rg --line-number -e '^\s*-\s+(TODO|LATER)\b' "${WEFT_GRAPH}/journals/" "${WEFT_GRAPH}/pages/"
 ```
 
 Then filter the matches by topic. For wiki-link topics, prefer exact match on `[[Topic]]` — that's the deliberate, indexed reference. Also accept bare-token mentions in the same bullet text (the user often writes a topic without bracketing when it's the obvious subject), but treat those as weaker evidence — flag them in the output so the user can spot false positives.

@@ -1,13 +1,13 @@
 ---
 name: journal-update
-description: Log just-finished Claude Code work into the user's weft graph at ~/Documents/fiat-codex — appends a journal bullet for today, creates or extends any wiki-linked pages it touches, and matches the user's terse engineer-direct style. Trigger this whenever the user signals a task is wrapping up ("log this", "update weft", "write it up", "add to journal", "fiat-codex this", "I'm done"), and also proactively at the end of substantive coding work (a feature shipped, a bug rooted-caused, a service deployed, a learning worth remembering) — even if the user doesn't explicitly ask. Do not trigger for trivial one-line fixes, exploratory chatter, or work the user has not approved as finished.
+description: Log just-finished Claude Code work into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — appends a journal bullet for today, creates or extends any wiki-linked pages it touches, and matches the user's terse engineer-direct style. Trigger this whenever the user signals a task is wrapping up ("log this", "update weft", "write it up", "add to journal", "fiat-codex this", "I'm done"), and also proactively at the end of substantive coding work (a feature shipped, a bug rooted-caused, a service deployed, a learning worth remembering) — even if the user doesn't explicitly ask. Do not trigger for trivial one-line fixes, exploratory chatter, or work the user has not approved as finished.
 ---
 
 # weft — Journal Update
 
 > **Sibling skills** in the same weft skill set: `find-todo` surfaces outstanding TODOs from the graph by topic or session context. `retrofit` cleans up old entries, promotes recurring nouns to pages, and links unlinked references. If the user is asking *"what's left to do about X?"* or *"clean up / promote `[[X]]`"*, hand off rather than logging here.
 
-The user keeps a personal weft graph at `~/Documents/fiat-codex` — a daily-journal-driven knowledge base (flat markdown under `pages/` + `journals/`, format adapted from Logseq). The daily journal is the entry point — every notable thing they did flows through there as a single bullet, and anything worth remembering past today gets distilled into a wiki-linked page.
+The user keeps a personal weft graph at `${WEFT_GRAPH}` — a daily-journal-driven knowledge base (flat markdown under `pages/` + `journals/`, format adapted from Logseq). The daily journal is the entry point — every notable thing they did flows through there as a single bullet, and anything worth remembering past today gets distilled into a wiki-linked page.
 
 Your job, when this skill triggers, is to:
 
@@ -18,10 +18,26 @@ Your job, when this skill triggers, is to:
 
 The graph is in git — never commit or sync (see `references/conventions.md`).
 
+## Graph path — required env var
+
+The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any other step**, confirm it is set and points at an existing directory:
+
+```bash
+[ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
+```
+
+If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
+
+```bash
+echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
+```
+
+Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
+
 ## Graph layout
 
 ```
-~/Documents/fiat-codex/
+${WEFT_GRAPH}/
 ├── journals/yyyy_MM_dd.md   ← daily entry, your main target
 ├── pages/Page Name.md        ← wiki-link targets; filenames keep spaces
 └── logseq/config.edn
@@ -50,7 +66,7 @@ The reference is the steady-state pattern; recent entries are ground truth — r
 
 Tier the recon to the work; run the reads in parallel.
 
-- **Appending a DONE bullet to an existing day** (light): read today's journal plus one recent non-empty day to re-calibrate voice, and `ls ~/Documents/fiat-codex/pages/` so your wiki-links match existing page names. That's enough to match the register and avoid forking a page name.
+- **Appending a DONE bullet to an existing day** (light): read today's journal plus one recent non-empty day to re-calibrate voice, and `ls "${WEFT_GRAPH}/pages/"` so your wiki-links match existing page names. That's enough to match the register and avoid forking a page name.
 - **Creating or extending a page** (full): also read 3 recent journal entries (today + 2 prior non-empty days) and the 2 pages closest to what you're touching — you need their structure before you mirror it, and the extra context is what prevents duplicate pages and shape drift.
 
 Compute today's date pinned to WIB (the `TZ='Asia/Jakarta' date …` commands in Graph layout). **Re-run the date commands on every invocation** — a session can roll across midnight, in which case a date cached from a prior turn targets yesterday's file and the write succeeds silently under the wrong day. If today's journal already has content, read it carefully — you're inserting into an existing structure (Step 5b), not overwriting it. Don't duplicate an entry that's already there in a different phrasing.
