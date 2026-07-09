@@ -85,6 +85,7 @@ Custom agents defined once as `.pi/agents/*.md`:
    - **`pi-receiving-review`** (238 lines — the fat outlier, untouched by the migration) — audit for Bailon-isms and compact.
    - **Light trim across the set** — tighten prose the iterations left redundant; measure controller-path load (one SKILL.md + `role-wiring.md`), not raw totals.
    - **Stale README lower sections** — still name-drop `pi-sdd` / the 11-skill family; rewrite for the tintinweb 7-skill set.
+   - **De-emphasize the `pi-build` todo tracker (Report I, I-1)** — rpiv-todo loses its own task state mid-run (confirmed run 2); state it's best-effort, the `.sdd` ledger is authoritative, and a vanished list should not be rebuilt/fought (stops the re-creation churn). Build correctness is unaffected either way.
 
 ## 7. Risks
 
