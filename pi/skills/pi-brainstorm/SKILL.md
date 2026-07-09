@@ -1,6 +1,6 @@
 ---
 name: pi-brainstorm
-description: Auto-invoke before any feature/change work to turn intent into a spec — light recon (you investigate inline, dispatching a scout/oracle/researcher only when it pays) then you write the spec inline and incrementally at docs/specs/<feature>.md. Stops for user approval before planning. Trigger on "let's build/design X", feature ideas, or feature requests whether vague OR already concrete — a well-specified request still gets a persisted spec; "it's not vague" is not a reason to skip. Reads references/role-wiring.md for role/model wiring.
+description: Auto-invoke before any feature/change work to turn intent into a spec — light recon (investigate inline, dispatching a read-only Explore scan only when it pays), shape the design with the user in prose, then write the spec inline and incrementally at docs/specs/<feature>.md. Stops for user approval before planning. Trigger on "let's build/design X", feature ideas, or feature requests whether vague OR already concrete — a well-specified request still gets a persisted spec; "it's not vague" is not a reason to skip. Reads references/role-wiring.md for role/model wiring.
 ---
 
 # pi-brainstorm — intent to spec
@@ -29,9 +29,19 @@ Default: **you (the controller) do the recon inline** — read the code you need
 
 - **External facts — when the design names a library/API/tool/version.** Verify current docs / API / version compatibility inline with your own web tools (`web_search`, `fetch_content` from the optional `pi-web-access` extension); skip if that extension isn't installed — don't block waiting for it.
 
+## Shape the design with the user (before writing)
+
+Brainstorming's payoff is co-developing the design, not presenting a finished one. **Before you write the spec**, shape it in dialogue:
+
+1. Give an **opinionated prose read** of the design shape — the approach you'd take and *why*, the key decisions and their tradeoffs, what the recon changes, the open questions. Lead with a recommendation, not a menu.
+2. **Invite changes explicitly** — end with "here's the shape; what would you change?" and let the user react in their own words. Iterate in prose until the shape holds. This is where the design actually gets made; don't rush past it.
+3. Only *after* the shape holds, use `ask_user_question` to converge any remaining discrete choices (a default value, an included/excluded edge case) — reserve the multiple-choice for converging, never lead with it.
+
+Do **not** jump from your own read straight to a finished spec: a spec written before the user has shaped the design is a monologue persisted as a decision — the miss this segment exists to prevent (Report I, I-2).
+
 ## Write the spec (inline)
 
-**You (the controller) write the spec yourself — no `planner` dispatch.** Once recon + dialogue converge, the design is settled; authoring is just serializing that decision into a structured artifact. You already hold the recon in context, so a fresh subagent would only re-read the project redundantly.
+**You (the controller) write the spec yourself — no `planner` dispatch.** Once you've shaped the design with the user (above) and the shape holds, the design is settled; authoring is just serializing that decision into a structured artifact. You already hold the recon in context, so a fresh subagent would only re-read the project redundantly.
 
 Write `docs/specs/<feature>.md` with these sections: **Intent, Design space, Decision, Constraints, Open questions, References.** Write NO-GO instead of Decision if the recon (and any oracle challenge) indicate the feature shouldn't be built.
 
@@ -43,9 +53,9 @@ Write `docs/specs/<feature>.md` with these sections: **Intent, Design space, Dec
 
 Always persist `docs/specs/<feature>.md`. Skipping the file because the design converged in chat and "felt sufficient" is a legacy-artifact habit, not a shortcut (role-wiring gotcha 14).
 
-The approval gate is a **separate, final step** — distinct from any design/clarification questions. Resolve those first (e.g. via `ask_user_question` for open design choices); their answers lock the *design*, not the *spec*. Approval is a distinct user "yes" to the approval question below — you do **not** infer it from answers to clarifying questions, and you never declare the spec approved yourself.
+The approval gate is a **separate, final step** — distinct from the design-shaping dialogue above. The design choices were settled there; this gate is the written spec's sign-off. Approval is a distinct user "yes" to the approval question below — you do **not** infer it from the shaping answers, and you never declare the spec approved yourself.
 
-After the file is written and any clarifications are resolved:
+After the file is written:
 
 1. Present the decision summary in chat: chosen direction, key constraints, open questions.
 2. Ask explicitly, as its own step: **"Spec written to `docs/specs/<feature>.md`. Approve to hand off to `pi-plan`, or tell me what to change?"**
@@ -58,6 +68,7 @@ Only after that explicit approval: hand to `pi-plan`.
 
 - Emit the whole spec in a single `write` — author incrementally (title + first section, then one `edit` per section), then re-read the saved file to self-check before the gate.
 - Skip the post-write self-review re-read — with no synthesis subagent, that pass is yours to run; a spec that contradicts itself at the gate is the failure this catches.
+- Jump from your own read straight to a finished spec — shape the design *with* the user first (prose read → invite changes → converge), or you persist a monologue (Report I, I-2).
 - Hand off to `pi-plan` before the user explicitly approves the spec.
 - Treat answers to design/clarification questions (or any `ask_user_question`) as spec approval, or declare the spec "approved" yourself — approval is a distinct, explicit user "yes" to the approval question (Report H run 5: the agent read three design-question answers as approval and skipped the gate).
 - Reflexively dispatch a recon agent on every feature — inline recon + dialogue is the default; reach for a read-only `Explore` scan only when the codebase question is large enough that reading it yourself would flood your context (H-14). Do the assumption-challenge inline, not as a reflex dispatch.
