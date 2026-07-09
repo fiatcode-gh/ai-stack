@@ -19,7 +19,7 @@ cd /var/home/user/Development/Projects/fiatcode/weft
 # reconcile against leftovers (Report H run 5 lesson). KEEP committed
 # docs/superpowers/ (legacy contamination-guard target — never git-clean it)
 # and KEEP the .html session exports.
-git checkout -B feat/weft-stats main
+git checkout -B feat/experimental main
 git clean -fd .sdd .pi-subagents; rm -rf .git/sdd
 rm -f docs/superpowers/plans/*weft-stats*.md docs/superpowers/specs/*weft-stats*.md   # untracked run-10 leftovers only
 
