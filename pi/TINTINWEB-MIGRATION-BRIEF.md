@@ -80,6 +80,11 @@ Custom agents defined once as `.pi/agents/*.md`:
 5. **Update `role-wiring.md`, `_bootstrap.md`, `settings.json`** (§4); enable compact tool mode.
 6. **Field-test** on weft (new Report I) — first run re-confirms the pipeline + the parallel path *without* the mis-serialize risk; mark stable at 2–3 clean runs.
 7. **Retire Bailon** — remove `npm:pi-subagents` + the `agentOverrides` block once Report I is clean.
+8. **Post-stability cleanup** (only *after* Report I is stable — 2–3 clean runs — and the queued `pi-brainstorm` design-dialogue fix has landed; don't polish a moving target). One pass, in order:
+   - **Orphaned templates** — `references/{implementer-prompt,task-reviewer-prompt,code-reviewer}.md` (~500 lines) now duplicate the `worker.md`/`reviewer.md` system prompts. If the runs show the agent prompts hold up, delete them (or slim to a one-line pointer); if the agents needed the fuller rubric, keep them as the source. Gated on the run, not a polish whim.
+   - **`pi-receiving-review`** (238 lines — the fat outlier, untouched by the migration) — audit for Bailon-isms and compact.
+   - **Light trim across the set** — tighten prose the iterations left redundant; measure controller-path load (one SKILL.md + `role-wiring.md`), not raw totals.
+   - **Stale README lower sections** — still name-drop `pi-sdd` / the 11-skill family; rewrite for the tintinweb 7-skill set.
 
 ## 7. Risks
 
