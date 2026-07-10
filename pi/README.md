@@ -1,125 +1,76 @@
 # ai-stack pi adapter
 
-Minimal port of [ai-stack](../README.md) onto the
-[@earendil-works/pi-coding-agent](https://pi.dev) terminal harness.
+Thin adapter for [ai-stack](../README.md) on the [pi](https://pi.dev) terminal
+harness. pi is ai-stack's **cheap/local fallback** (MiniMax models); the daily
+driver is superpowers on Claude Code.
+
+## What runs the workflow
+
+The pi workflow layer is **upstream [obra/superpowers](https://github.com/obra/superpowers)**,
+installed as a pi package — not a bespoke skill set.
+
+> ai-stack once carried a *native* pi-\* skill set built around `pi-subagents`
+> (brainstorm → plan → build → finish + situational skills). A head-to-head
+> field test — `FIELD-TEST-REPORT-I.md`, run 4 — showed upstream superpowers on
+> the *same* harness matched-or-beat it at **zero maintenance** and was stronger
+> in the design phase, so the native set was retired. The arc's lesson: a
+> bespoke workflow set that keeps getting simplified toward superpowers
+> eventually *is* superpowers — so the fallback just runs superpowers, and
+> ai-stack/pi keeps only the harness glue. See "History" below.
+
+pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
+
+- **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
+  prompt each turn (pi port of the Claude Code SessionStart hook). Silent no-op
+  when `$WEFT_GRAPH` is unset, missing, or empty.
+- **`extensions/model-ladder.ts`** — injects a capability-ranked catalog of the
+  harness's models (MiniMax **M3** strongest → **M2.7** cheapest) so the
+  controller and superpowers' subagent dispatch map role intent ("cheap
+  implementer / capable reviewer") onto the concrete models automatically,
+  without a per-session nudge. This is pi/MiniMax-specific knowledge, so it
+  lives here — **not** in the shared `agents/GLOBAL.md`, which Claude Code and
+  OpenCode also read on different models.
 
 ## Install
 
-Lines to merge into `~/.pi/agent/settings.json` (preserve any other keys
-already there):
+Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-```json
-{
-  "skills": [
-    "~/Development/Projects/fiatcode/ai-stack/skills",
-    "~/Development/Projects/fiatcode/ai-stack/pi/skills"
-  ],
-  "extensions": [
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-bootstrap.ts"
-  ]
-}
-```
+- **`skills`** — `~/…/ai-stack/skills` (the harness-agnostic skill layer:
+  `journal-update`, `recall-memory`, `find-todo`, etc.).
+- **`extensions`** — `ai-memory.ts` + `model-ladder.ts`.
+- **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
+  the subagent/todo/support packages (`@tintinweb/pi-subagents`,
+  `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
+  `pi-lens`, `@hypabolic/pi-hypa`).
 
-The first `skills` path is the harness-agnostic layer (read by Claude
-Code and OpenCode via their own adapters). The second is the pi-native
-workflow-skill layer (`pi-sdd`, `pi-plans`, `pi-parallel`, `pi-review`,
-and the rest of the 11-skill pi-* family) that names `pi-subagents`
-roles by type and wouldn't translate to the other harnesses.
-
-Plus symlinks so pi picks up the global doctrine and the subagent definitions:
+Plus the global-doctrine symlink:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
-ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
 
-And install the subagent engine:
+**Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
+per-call `model:`; the `model-ladder` extension is what makes it choose M2.7 for
+implementation and M3 for review. No custom agent definitions are needed — an
+earlier attempt to pin models via named `worker`/`reviewer` agent files was
+retired because superpowers never dispatches those names (Report I, §5).
 
-```sh
-pi install @tintinweb/pi-subagents
-```
+## Not a pi package
 
-After editing `settings.json`, restart pi (or `/reload`) for the changes
-to take effect. The startup header should list every skill — the
-harness-agnostic ones (`/skill:journal-update`, etc.) and the pi-native
-workflow ones (`/skill:pi-sdd`, etc.).
+ai-stack stays a directory repo — the same one Claude Code and OpenCode symlink
+into. pi consumes it via the `skills`/`extensions` settings + the superpowers
+package, not a `pi install` manifest. See the top-level [README](../README.md).
 
-### Subagents (tintinweb)
+## History
 
-The build pipeline dispatches subagents via
-[`@tintinweb/pi-subagents`](https://github.com/tintinweb/pi-subagents) — the
-same engine the daily driver uses (the migration off Bailon's `pi-subagents`
-is recorded in `TINTINWEB-MIGRATION-BRIEF.md`). Two custom agents live in
-`pi/agents/` and are discovered from the `~/.pi/agent/agents` symlink above:
+The native pi-\* skill set and its two engine iterations (Bailon's
+`pi-subagents` → tintinweb's `@tintinweb/pi-subagents`) live in git history and
+the field-test reports:
 
-- **`worker`** (`MiniMax-M2.7`) — implements one plan task with TDD discipline
-  and a four-status report.
-- **`reviewer`** (`MiniMax-M3`, read-only) — two-verdict adversarial review.
+- `NATIVE-REBUILD-{BRIEF,DESIGN,PLAN}.md` — the native rebuild.
+- `FIELD-TEST-REPORT-{E,F,G,H}.md` — the port + Bailon-engine validation.
+- `TINTINWEB-MIGRATION-BRIEF.md` + `FIELD-TEST-REPORT-I.md` — the engine
+  migration and the A/B that retired the whole native set for upstream
+  superpowers.
 
-Model routing lives in each agent's `.md` frontmatter, not in `settings.json`
-(there is no `agentOverrides` block anymore). `pi-build` is the only skill
-that dispatches by default — spec/plan authoring is inline — while
-`pi-review`/`pi-debug` dispatch situationally. For a small/local controller
-model, enable tintinweb's **compact tool-description mode** via
-`/agents → Settings` to cut tool-spec tokens.
-
-## What this is (and isn't)
-
-This is **not** a `pi install`-able package. ai-stack stays a directory
-repo, the same one Claude Code and OpenCode already symlink into. The
-`pi/` directory holds the pi-specific adapter surface:
-
-- `extensions/ai-memory.ts` — the pi port of `hooks/load-ai-memory.sh`.
-  Reads `~/Documents/fiat-codex/pages/AI Memory.md` on every turn and
-  appends it to the system prompt. Silent no-op when the hub is missing
-  or empty (same failure-mode contract as the shell hook). The
-  `recall-memory` skill is the on-demand depth layer in both harnesses.
-- `extensions/pi-bootstrap.ts` + `extensions/_bootstrap.md` — mirrors
-  upstream superpowers' `.pi/extensions/superpowers.ts` mechanism:
-  auto-injects a bootstrap message on `session_start` and
-  `session_compact`, wrapped in `<EXTREMELY_IMPORTANT>` markers, so the
-  model always consults the pi-* skills before responding. The bootstrap
-  content lives in `_bootstrap.md` (editable); the extension code
-  doesn't need to change when the content changes. Without this, natural-
-  language skill triggering is best-effort per pi's docs ("models don't
-  always read the SKILL.md body") — the bootstrap primes the model to
-  consult skills rather than improvising with bash.
-- `skills/<name>/SKILL.md` — pi-native workflow skills — the full 11-skill pi-* family (see `skills/`); PORT-PLAN.md has the coverage map.
-  These can name `pi-subagents` roles by type and reference pi-specific
-  tooling, unlike the harness-agnostic skills at `../skills/` which
-  must describe behavior in tool-neutral terms. Registered in
-  `settings.json` via the `skills` array, alongside the harness-agnostic
-  path. The family uses a `pi-` prefix to keep the namespace obvious in
-  `/skill:` autocomplete and `ls` listings.
-
-The Claude Code `hooks/` directory and `claude/marketplace/` tree stay
-Claude-Code-only. Pi doesn't import or symlink any of that.
-
-## Maintenance
-
-- **Edit a harness-agnostic skill?** It's in `skills/<name>/SKILL.md` —
-  same canonical source Claude Code and OpenCode read. Three-way
-  consumers, no pi-specific edits. The existing pi-discovery path
-  (`skills:` array in settings.json) auto-registers changes after
-  `/reload`.
-- **Edit a pi-native workflow skill?** It's in
-  `pi/skills/<name>/SKILL.md` and references `pi-subagents` by role
-  name and tool signature. Keep it pi-only: do not move it to `skills/`,
-  it won't make sense on Claude Code or OpenCode. The second entry in
-  `settings.json`'s `skills` array registers it after `/reload`.
-- **Add a new pi-* skill?** Keep the `pi-` prefix so the family
-  clusters visually. Read [`pi/skills/pi-sdd/references/sdd-role-mapping.md`](skills/pi-sdd/references/sdd-role-mapping.md)
-  before authoring — it's the single source for slot→role mapping and
-  dispatch-shape gotchas every pi-* skill must respect.
-- **Edit `agents/GLOBAL.md`?** Symlinked, no work needed.
-- **Edit the hub path?** `pi/extensions/ai-memory.ts`, the `HUB`
-  constant at the top. No other surface cares about that path.
-
-## Why not a pi package?
-
-A pi package (`pi install`-able, with a `package.json` `pi` manifest)
-would be cleaner for distribution, but ai-stack is a personal stack and
-the other two harnesses use it as a directory repo too. The directory
-adapter keeps all three harnesses on the same artifact; packaging would
-fork them.
+These stay as the record of how the fallback got to "just run superpowers."

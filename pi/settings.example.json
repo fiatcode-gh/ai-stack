@@ -1,10 +1,20 @@
 {
+  "defaultProvider": "minimax",
+  "defaultModel": "MiniMax-M3",
   "skills": [
-    "~/Development/Projects/fiatcode/ai-stack/skills",
-    "~/Development/Projects/fiatcode/ai-stack/pi/skills"
+    "~/Development/Projects/fiatcode/ai-stack/skills"
   ],
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-bootstrap.ts"
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts"
+  ],
+  "packages": [
+    "git:github.com/obra/superpowers",
+    "npm:@tintinweb/pi-subagents",
+    "npm:@juicesharp/rpiv-todo",
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:pi-web-access",
+    "npm:pi-lens",
+    "npm:@hypabolic/pi-hypa"
   ]
 }
