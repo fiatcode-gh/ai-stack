@@ -30,6 +30,10 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   without a per-session nudge. This is pi/MiniMax-specific knowledge, so it
   lives here — **not** in the shared `agents/GLOBAL.md`, which Claude Code and
   OpenCode also read on different models.
+- **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
+  agent, whose default `model: haiku` is invalid on MiniMax (it would fall back
+  to inherit → the expensive M3). Pins the read-only search agent to cheap
+  `minimax/MiniMax-M2.7`. Symlinked into `~/.pi/agent/agents/`.
 
 ## Install
 
@@ -47,13 +51,16 @@ Plus the global-doctrine symlink:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md ~/.pi/agent/agents/Explore.md
 ```
 
 **Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
 per-call `model:`; the `model-ladder` extension is what makes it choose M2.7 for
-implementation and M3 for review. No custom agent definitions are needed — an
-earlier attempt to pin models via named `worker`/`reviewer` agent files was
-retired because superpowers never dispatches those names (Report I, §5).
+implementation and M3 for review. The only custom agent def kept is
+`agents/Explore.md` — an override of the built-in `Explore` search agent whose
+default `haiku` model is invalid on MiniMax (above). Named `worker`/`reviewer`
+agent files were *not* kept: superpowers never dispatches those names, so pinning
+models there did nothing (Report I, §5).
 
 ## Not a pi package
 
