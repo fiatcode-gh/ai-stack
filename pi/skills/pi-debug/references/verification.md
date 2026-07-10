@@ -1,1 +1,0 @@
-../../pi-build/references/verification.md
