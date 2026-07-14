@@ -129,15 +129,15 @@ The write has three sub-steps in order. **Don't skip the insertion-point decisio
 
 **5a. Re-pin today's date and filename.** Run the `TZ='Asia/Jakarta' date` commands again. A long session can roll across midnight, in which case the filename from Step 1 is stale and a write would land in yesterday's file silently. Show the resolved filename in your proposal — *which file you're about to write* is part of the diff, not an implementation detail.
 
-**5b. Decide the insertion point.** The day's journal is grouped, not streamed. Read the existing file before writing (you already did in Step 1; re-read if it has grown since). Apply these rules in order:
+**5b. Decide the insertion point.** The day's journal is grouped by project under `## [[Project]]` headings (the house style — see "Headings" in `references/conventions.md`), not streamed. Read the existing file before writing (you already did in Step 1; re-read if it has grown since). Apply these rules in order:
 
-1. **Existing project group matches the bullet's primary wiki-link** → insert at the end of that group, immediately after the last same-project bullet and before the next project's group.
-2. **No matching group, but other project groups are present** → create a new project group. Default placement: above any meta/skill/housekeeping block at the bottom; otherwise at the bottom.
-3. **Empty file, or only meta/housekeeping entries** → append at the bottom (the project group *is* the new content).
+1. **A `## [[Project]]` heading matches the bullet's primary wiki-link** → insert the bullet at the end of that section, before the next `## ` heading.
+2. **No matching heading, but other `## [[Project]]` sections are present** → add a new `## [[Project]]` heading with the bullet under it. Default placement: above any trailing meta / `## Misc` block; otherwise at the bottom.
+3. **Empty file, or a single topic / one-off** → stay flat: append the bullet(s) with no heading. Only introduce headings once the day has **2+** project groups worth of content — a lone `## Heading` over one bullet is ceremony, not clarity. (If the file is already flat and this bullet makes it the second topic, that's the moment to add headings to *both* groups.)
 
-*Primary wiki-link* = the first root-level project page (`[[Eventur]]`, `[[Neovim]]`, `[[AI Stack]]`, etc.) appearing in the DONE headline. Cross-project bullets go under the primary project; secondary links stay inline in the headline.
+*Primary wiki-link* = the first root-level project page (`[[Eventur]]`, `[[Neovim]]`, `[[AI Stack]]`, etc.) in the DONE headline; that project's `## [[Project]]` heading is where the bullet lands. Under its own heading, **drop the now-redundant primary link from the bullet** — the heading carries it; secondary / cross-project links stay inline.
 
-Meta entries — skill iterations, graph housekeeping, retrospectives — sort to the bottom of the day regardless of when they happened. They don't break up project groups; the project signal stays clean above them.
+Meta entries — skill iterations, graph housekeeping, retrospectives — sort to a trailing `## Misc` (or their own `## [[weft]]` / `## [[AI Stack]]` section when they clearly belong to one) at the bottom of the day, below the project sections.
 
 **5c. Apply and show.** Make the edit. Then show the user a focused diff:
 
@@ -152,14 +152,14 @@ Ask: "Anything to tweak?" Wait for the green light before treating the entry as 
 
 Never commit or sync — see `references/conventions.md`.
 
-**Why the insertion-point decision is binding, not stylistic.** When each invocation appends to the literal end of the file, the day's journal becomes a stream with no project signal — a `[[Neovim]]` fix lands next to an `[[Eventur]]` follow-up which lands next to a `[[Fruit Tracker]]` PR review. Reading top-to-bottom bounces between contexts and the cross-reference patterns in `references/voice.md` ("same wiring-split footgun as the polygon fix earlier today") stop working, because *earlier* and *later* are no longer meaningful positions in the file. The grouping is the journal's primary navigation aid; the append-at-end habit erodes it on every re-invocation. Step 5b is the explicit fix.
+**Why the insertion-point decision is binding, not stylistic.** When each invocation appends to the literal end of the file, the day's journal becomes a stream with no project signal — a `[[Neovim]]` fix lands next to an `[[Eventur]]` follow-up which lands next to a `[[Fruit Tracker]]` PR review. Reading top-to-bottom bounces between contexts and the cross-reference patterns in `references/voice.md` ("same wiring-split footgun as the polygon fix earlier today") stop working, because *earlier* and *later* are no longer meaningful positions in the file. The `## [[Project]]` headings are the journal's primary navigation aid; the append-at-end habit erodes them on every re-invocation. Step 5b is the explicit fix.
 
 ## What to never do
 
 - Don't write multi-sentence prose bullets. If a bullet has three commas and a "moreover," rewrite it.
 - Don't fabricate ClickUp/GitHub/PR links. If you don't have the URL, omit the link or leave a `TODO link` placeholder for the user.
 - Don't use AI-stock phrases. The user's prose is plain; yours should be too — the blocklist is in `references/conventions.md`.
-- **Don't append to the literal end of the file when today's journal already has a project group for the bullet's project** — slot into that group per Step 5b rule 1. The append-at-end pattern is the exact bug this skill exists to prevent; "Append only" was the wrong binding directive because it encouraged it.
+- **Don't append to the literal end of the file when today's journal already has a `## [[Project]]` heading for the bullet's project** — slot into that section per Step 5b rule 1. The append-at-end pattern is the exact bug this skill exists to prevent; "Append only" was the wrong binding directive because it encouraged it.
 - **Don't trust a cached date from a prior turn.** Re-run `TZ='Asia/Jakarta' date` in Step 5a before opening the file; a long session can roll across midnight and target yesterday's file silently. The user's journal entry logged under the wrong date is one of the harder bugs to spot later.
 - Don't reformat or delete existing *substantive* bullets in today's journal, unless the user asks for cleanup. Inserting into a project group is not reformatting; rewriting existing prose is.
 - The one exception: `- nothing notable` is a placeholder for an empty day, not real content. If the day has actual work to log now, replace the stub with the new bullet. Don't keep `- nothing notable` sitting above real entries — it reads as a contradiction. Same for `- nothing happened` or other obvious empty-day stubs the user has used.

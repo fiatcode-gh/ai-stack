@@ -24,6 +24,17 @@ Nest child blocks with **2 spaces per level** — never a tab, never 4 spaces. A
 
 weft parses both tabs and spaces, so 2-space stays readable — but the graph is normalized to 2-space and mixed indentation reads as drift. Don't emit tabs; older entries carry them from the retired Logseq desktop app (which wrote tabs on save), but the user now edits via weft + these skills. Code **inside** fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence under its bullet follows the 2-space rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.
 
+## Headings — group content with `##`, bullets underneath
+
+The graph's house style is document-shaped, not a pure Logseq outline: a section is a **bare markdown heading** (`## Title`), and its content sits as bullets *underneath* it — not as a `- ` bullet whose children are the section. weft renders bare headings and backlink-indexes any `[[link]]` in them; this is the *navigator, not an outliner* line the tool is built around. The old everything-is-a-bullet shape (and the bulleted-heading `- ## X` form) is retired Logseq residue.
+
+- **`##` is the top level inside a file.** The page/journal title is the filename (weft displays it), so `#` stays unused: sections are `##`, sub-sections `###`. Never write a bulleted heading (`- ## X`).
+- **Lead prose sits above the first heading** as bare text (no `- ` bullet) — a page opens with its identity line(s), then the first `##`.
+- **Journals group by project.** Cluster a day's entries under `## [[Project]]` headings — the heading *is* the wiki-link, so each day contributes one clean backlink and backlink-jump lands on the day's work. Only group when a day has **2+ topics**; a single-topic or one-off day stays flat (no heading).
+- **A heading that names an existing page is a wiki-link** (`## [[Fruit Tracker]]`). A plain-text heading of a page name would trip weft's unlinked-references nag — so link it. A heading that is *not* a page name (`## Overview`, `## Gotchas`, `## Misc`) stays plain text.
+- **Don't repeat the group's scope in its bullets.** Under `## [[Eventur]]`, a bullet drops the now-redundant `[[Eventur]]` link; a *secondary* / cross-project link stays inline in the bullet.
+- **Sectioning is positional** — everything after a `## heading` reads as belonging to it until the next heading. Put loose one-offs *above* the first heading, or under a trailing `## Misc`; never leave a stray bullet stranded after a project group.
+
 ## Scan exclusions
 
 When scanning for drift, plain-text mentions, residue, or markers, exclude these — a false positive inside any of them turns a proposal into noise the user has to filter, which defeats the purpose of the per-bullet consent flow:

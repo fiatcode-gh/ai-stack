@@ -1,6 +1,6 @@
 ---
 name: retrofit
-description: Refactor and clean up the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
+description: Refactor and clean up the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — promote recurring nouns to dedicated pages, retrofit plain-text mentions of existing pages to wiki-links, clean up voice/format drift in old entries, migrate legacy bullet-outline pages to the `##` heading house style, and distill multi-mention topics into proper [[Pattern]] or [[Concept]] pages. Trigger this whenever the user asks to "clean up", "retrofit", "promote `[[X]]`", "make X a page", "link the mentions of Y", "audit my notes for drift", "migrate to headings", "consolidate", or "distill" anything in their graph. Also trigger when the user signals that a recurring topic has earned its own node ("X keeps coming up", "Y is becoming a real pattern"). Do not trigger for one-off edits the user is making themselves, for writing new journal entries (that's the sibling `journal-update` skill), or for querying open work (that's the sibling `find-todo` skill).
 ---
 
 # weft — Retrofit
@@ -149,6 +149,17 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 
 - **TODO without an actionable.** A `TODO` whose body is a vague *"think about X"* or *"contribute to Y"* — propose either making it concrete or moving to `LATER` / `[[Inbox]]`.
 - **Process-recital bullets.** A `process —` sub-bullet that only restates the standard pipeline (`brainstorm → spec → plan → subagent-driven-development → ship`) or lists model-tier assignments (*"haiku implementers, sonnet reviewers, opus review"*), with no finding the process actually produced — boilerplate; propose deletion. Keep `process —` bullets that carry a real finding (a review that caught a bug, a resume mechanic that bit, a pre-publish state-check). See the "Don't recite the process" rule in `references/voice.md`.
+
+*Structure (Logseq outline → heading house style):*
+
+The graph is migrating from the pure-bullet Logseq shape to document-shaped pages: sections are bare `## ` headings with bullets underneath, journals group under `## [[Project]]` headings. Full rules in `references/conventions.md` ("Headings"). The drift shapes to catch:
+
+- **Bulleted section labels.** A top-level `- Overview` / `- Features` / `- Gotchas` bullet whose children are the section — the retired outline shape. Promote the label to a bare `## ` heading and dedent its children one level (they become top-level bullets under it).
+- **Bulleted headings (`- ## X`).** The Logseq heading-in-a-bullet form. Strip the leading `- ` so it's a bare `## X` heading.
+- **Lead as a bullet.** A page whose opening identity line is a `- ` bullet. Un-bullet it to bare lead prose above the first heading.
+- **Journal days without project grouping.** A multi-topic day that streams `- DONE …` bullets with no `## [[Project]]` headings. Group them under `## [[Project]]` headings (heading = the wiki-link), drop the now-redundant project link from each grouped bullet, and keep genuine one-offs above the first heading or under a trailing `## Misc`. Leave single-topic days flat.
+
+This structural migration is **per-file** consent, not per-bullet — a page's restructure is one reviewable unit. Show the before/after of the whole file (or its section skeleton) and apply on the user's say-so. Range-scope it (a handful of pages, one project's files) — this is how the graph's ~170 legacy files get migrated over time, not in one sweep.
 
 **Scan exclusions — important.** When scanning for drift, exclude `:LOGBOOK:` blocks, code fences, inline code, URLs, and the current page's own self-mentions. The full list and the reason it matters are in `references/conventions.md`.
 

@@ -72,8 +72,8 @@ near-duplicate is the main failure mode; prefer editing.
 Match the schema. **Pick the section = scope:** `## Global` for a fact that
 applies everywhere, else the `## [[Project]]` section. Check
 `ls "${WEFT_GRAPH}/pages/"` so the project name matches an existing page (don't
-fork it); if the project has no section yet, you'll add a `- ## [[Project]]`
-header in Step 5. Getting the section right matters — injection is scope-sliced,
+fork it); if the project has no section yet, you'll add a bare `## [[Project]]`
+heading in Step 5. Getting the section right matters — injection is scope-sliced,
 so a misfiled memory won't load where it's needed.
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
@@ -92,7 +92,7 @@ write is final. If they push back on wording or scope, fix it.
 ### Step 5 — Write
 
 Append the new bullet under its section (or edit in place). If the target
-`## [[Project]]` section doesn't exist yet, add the `- ## [[Project]]` header,
+`## [[Project]]` section doesn't exist yet, add the bare `## [[Project]]` heading,
 then the bullet under it. Never commit, never sync
 (`references/conventions.md`).
 
