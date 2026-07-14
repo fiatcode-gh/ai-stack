@@ -1,6 +1,6 @@
 ---
 name: memory-update
-description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a property-tagged bullet. Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
+description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a one-line bullet under its scope section (`## Global` or `## [[Project]]`). Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
 ---
 
 # weft — Memory Update
@@ -13,13 +13,13 @@ description: Write a durable AI memory into the user's weft graph (path controll
 The user keeps agent-facing memory in one weft page,
 `${WEFT_GRAPH}/pages/AI Memory.md`. This is the cross-tool, cross-session
 store: anything written here is meant to be recalled by any AI harness later.
-Your job when this skill triggers is to capture one durable fact as a
-property-tagged bullet, in the user's voice, after showing a diff.
+Your job when this skill triggers is to capture one durable fact as a one-line
+bullet under the right section, in the user's voice, after showing a diff.
 
-The schema (bullet shape, the four `type::` values, `scope::`/`source::`/`created::`,
-the plaintext-first rule, promotion) is in `references/memory-schema.md`. Read it
-before your first write. The graph is in git — never commit, never sync
-(`references/conventions.md`).
+The schema (section-based scope, the one-line bullet shape, the optional
+`(via [[source]])` link, the plaintext-first rule, promotion) is in
+`references/memory-schema.md`. Read it before your first write. The graph is in
+git — never commit, never sync (`references/conventions.md`).
 
 ## Graph path — required env var
 
@@ -63,24 +63,25 @@ existing bullet so you can dedupe.
 ### Step 2 — Dedupe / update-in-place
 
 If an existing bullet already covers the fact, **update it** rather than adding a
-duplicate — tighten the wording, widen `scope::` if it now applies more broadly,
-refresh `created::` only if the fact materially changed. Adding a near-duplicate
-is the main failure mode; prefer editing.
+duplicate — tighten the wording, or move it to a broader section (e.g. from a
+project section into `## Global`) if it now applies more widely. Adding a
+near-duplicate is the main failure mode; prefer editing.
 
 ### Step 3 — Compose the bullet
 
-Match the schema. Pick `type::` from the four values. Set `scope::` to `global` or
-the relevant `[[Project]]` page (check `ls "${WEFT_GRAPH}/pages/"` so the
-project name matches an existing page — don't fork it). Set `source::` to where it
-was learned. Set `created::` to today, pinned to WIB:
-
-```bash
-TZ='Asia/Jakarta' date '+%Y_%m_%d'   # for created:: [[yyyy_MM_dd]]
-```
+Match the schema. **Pick the section = scope:** `## Global` for a fact that
+applies everywhere, else the `## [[Project]]` section. Check
+`ls "${WEFT_GRAPH}/pages/"` so the project name matches an existing page (don't
+fork it); if the project has no section yet, you'll add a `- ## [[Project]]`
+header in Step 5. Getting the section right matters — injection is scope-sliced,
+so a misfiled memory won't load where it's needed.
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
-(`references/voice.md`). One line. No AI-stock phrases (blocklist in
-`references/conventions.md`).
+(`references/voice.md`). One line, no `::` properties. Optionally end with
+`(via [[source]])` where it was learned — but omit it when the source is just the
+section's own project (redundant); keep it on Global bullets. No AI-stock phrases
+(blocklist in `references/conventions.md`). Dates aren't recorded — git history
+carries them.
 
 ### Step 4 — Show diff and confirm
 
@@ -90,8 +91,10 @@ write is final. If they push back on wording or scope, fix it.
 
 ### Step 5 — Write
 
-Append the new bullet (or edit in place). Never commit, never
-sync (`references/conventions.md`).
+Append the new bullet under its section (or edit in place). If the target
+`## [[Project]]` section doesn't exist yet, add the `- ## [[Project]]` header,
+then the bullet under it. Never commit, never sync
+(`references/conventions.md`).
 
 ## What to never do
 

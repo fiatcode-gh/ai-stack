@@ -12,14 +12,14 @@ The graph at `${WEFT_GRAPH}` is in git. Do not run `git commit`. Do not sync the
 
 ## Block indentation — 2 spaces per nesting level
 
-Nest child blocks with **2 spaces per level** — never a tab, never 4 spaces. A level-1 child is 2 spaces, level-2 is 4, level-3 is 6. Block properties (`type::`, `scope::`, …) sit 2 spaces in from their parent bullet's text, so a property under a level-1 bullet is 4 spaces total (2 nesting + 2 alignment).
+Nest child blocks with **2 spaces per level** — never a tab, never 4 spaces. A level-1 child is 2 spaces, level-2 is 4, level-3 is 6. The rare surviving block property (`alias::`, …) sits 2 spaces in from its parent bullet's text, so a property under a level-1 bullet is 4 spaces total (2 nesting + 2 alignment).
 
 ```
 - top-level bullet
   - child (2 spaces)
     - grandchild (4 spaces)
   - child with a property
-    type:: feedback        # 2 (nesting) + 2 (property alignment) = 4 spaces
+    alias:: old-name       # 2 (nesting) + 2 (property alignment) = 4 spaces
 ```
 
 weft parses both tabs and spaces, so 2-space stays readable — but the graph is normalized to 2-space and mixed indentation reads as drift. Don't emit tabs; older entries carry them from the retired Logseq desktop app (which wrote tabs on save), but the user now edits via weft + these skills. Code **inside** fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence under its bullet follows the 2-space rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.

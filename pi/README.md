@@ -21,8 +21,10 @@ installed as a pi package — not a bespoke skill set.
 pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
 - **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
-  prompt each turn (pi port of the Claude Code SessionStart hook). Silent no-op
-  when `$WEFT_GRAPH` is unset, missing, or empty.
+  prompt each turn, sliced to the current project (the `## Global` section plus
+  the `## [[Project]]` section matching `$WEFT_PROJECT`/the git repo name — a pi
+  port of the Claude Code SessionStart hook). Silent no-op when `$WEFT_GRAPH` is
+  unset, missing, or empty.
 - **`extensions/model-ladder.ts`** — injects a capability-ranked catalog of the
   harness's models (MiniMax **M3** strongest → **M2.7** cheapest) so the
   controller and superpowers' subagent dispatch map role intent ("cheap

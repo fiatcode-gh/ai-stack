@@ -6,53 +6,78 @@ single weft page, `${WEFT_GRAPH}/pages/AI Memory.md`. This is
 better — kept separate from the human-facing journal/knowledge pages that
 `journal-update` writes.
 
+## Structure — sections carry scope
+
+The hub is a flat list of one-line bullets grouped under `## ` section headers.
+**The section a bullet lives under is its scope** — there is no per-bullet scope
+property:
+
+- `## Global — workflow & preferences` — memories that apply everywhere, every
+  tool, every project.
+- `## [[Project]]` — memories scoped to one project; the header is a wiki-link to
+  that project's page.
+- `## Other` — recall-only catch-all for orphans that are neither global nor tied
+  to a project. It matches no project key, so injection never emits it; it's
+  reachable only via `recall-memory`. Use sparingly.
+
+Section headers are bare markdown headings (`## [[weft]]`), so weft renders and
+backlink-indexes them. (Legacy Logseq bulleted headings, `- ## [[weft]]`, are
+still accepted by the injector during migration.)
+
 ## Bullet shape
 
-Each memory is one top-level bullet with plaintext block properties:
+Each memory is one top-level bullet, one line, in the user's terse register (see
+`references/voice.md`). It may end with a `(via [[source]])` provenance link:
 
 ```
-- prefers fvm-prefixed flutter/dart commands when .fvmrc present
-  type:: feedback
-  scope:: global
-  source:: [[Fruit Tracker]]
-  created:: [[2026_06_08]]
+- ## Global — workflow & preferences (apply everywhere, every tool)
+- deuteranomalous — encode state by shape/position, never hue alone (via [[Site]])
+- ## [[weft]]
+- design line: weft is a navigator, not an outliner — no fold/unfold, no zoom
 ```
 
-- The bullet text **is** the memory — one line, the user's terse register
-  (see `references/voice.md`).
-- `type::` — one of:
-  - `preference` — who the user is / how they like things (tools, defaults).
-  - `feedback` — how the agent should work (corrections, confirmed approaches).
-  - `project` — ongoing work, goals, constraints not derivable from the repo.
-  - `reference` — pointer to an external resource (URL, dashboard, ticket).
-- `scope::` — `global`, or a `[[Project]]` wiki-link. Controls recall filtering:
-  a `global` memory applies everywhere; a project-scoped one is only loaded when
-  working on that project.
-- `source::` — provenance: a `[[Project]]` wiki-link, a session note, or
-  `migration` for facts imported from Claude Code native memory. Distinct from
-  `scope::` — a `global` preference can still record where it was learned.
-- `created::` — `[[yyyy_MM_dd]]` date page, pinned to WIB (see conventions).
+- **The bullet text is the memory.** One line. No block properties, no `::`.
+- **`(via [[source]])`** — optional trailing provenance: where the memory was
+  learned (a `[[Project]]`, a session-date `[[yyyy_MM_dd]]`, a context page). It's
+  a real wiki-link, so it surfaces in that page's backlinks. Include it **only
+  when it adds information** — omit it inside a `## [[Project]]` section when the
+  source is that same project (redundant with the header). Global bullets keep it
+  (it records which project taught the lesson).
+- **Dates are not stored inline** — the graph is in git, so `git log -S'<text>'`
+  or `git blame` recovers when any bullet was added.
+- **Kind is not tagged** — the old `type::` (preference / feedback / project /
+  reference) is gone; the section plus the wording carry it.
+
+## Scope-sliced injection
+
+The session-start hook and the pi extension don't inject the whole hub — they
+slice it to the **current project**: always the intro + `## Global` section, plus
+the one `## [[Project]]` section matching the working directory (`$WEFT_PROJECT`,
+else the git repo directory name; normalised match, so `fruit-tracker` resolves
+`## [[Fruit Tracker]]`). Other projects' sections load on demand via
+`recall-memory`. Practical consequence for writing: **put a memory under the
+right section, or it won't be injected where it's needed** — a project fact filed
+under `## Global` bloats every session; a global preference filed under a project
+never loads elsewhere.
 
 ## Plaintext-first — the recall path never needs weft
 
-Block properties are literal text in the `.md` file. Any tool, `grep`, or `cat`
-reads them directly — no graph engine required. `{{query …}}` blocks are a
-Logseq-era rendering affordance (weft doesn't evaluate them) and must **never**
-be part of the agent's recall path.
-The hub may carry one or two as a human-browsing affordance; the agent ignores
-them.
+Everything is literal text in the `.md` file. Any tool — `grep`, `cat`, `awk` —
+reads it directly, no graph engine required. `{{query …}}` blocks are a
+Logseq-era rendering affordance (weft doesn't evaluate them) and must **never** be
+part of the agent's recall path.
 
 ## Promotion — earn your page
 
-A memory stays a bullet on the hub. It graduates to its own
+A memory stays a one-line bullet on the hub. It graduates to its own
 `[[AI Memory/<slug>]]` namespaced page only when it grows past one line with
 durable sub-detail worth its own node — same earned-promotion rule the journal
-follows. On promotion, the hub bullet becomes a one-line pointer:
-`- see [[AI Memory/<slug>]]` keeping its properties.
+follows. On promotion, the hub bullet becomes a one-line pointer under its
+section: `- <topic> → see [[AI Memory/<slug>]]`.
 
 ## Substance bar — what is a memory
 
 A memory must be **durable** (true beyond this session), **general** (applies to
-future work, not a one-off), and **new** (not already on the hub — update in
-place instead of duplicating). "use port 8081 here" is not a memory;
-"defaults services to the 8080–8090 range" is.
+future work, not a one-off), and **new** (not already on the hub — update in place
+instead of duplicating). "use port 8081 here" is not a memory; "defaults services
+to the 8080–8090 range" is.

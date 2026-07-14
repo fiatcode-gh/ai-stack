@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Runs every ai-stack test suite. Run before committing hook/extension changes.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+sh "$HERE/load-ai-memory.test.sh"
+printf '\n'
+node "$HERE/ai-memory.test.mjs"

@@ -33,22 +33,26 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start hook (Claude Code) and the `instructions` config (OpenCode)
-already inject the **full hub** into context each session — so you normally
-have every hub bullet without this skill. Invoke it only when you need *more*
-than that baseline gives you:
+The session-start hook (Claude Code) and the pi extension inject a
+**scope-sliced** baseline each session — the `## Global` section plus the one
+`## [[Project]]` section matching the current working directory. So you normally
+have global memory and *this* project's memory without this skill, but **not**
+other projects' sections. Invoke it when you need *more* than that baseline:
 
+- **Another project's memory** — you're asking about project B while working in
+  project A's directory, so B's section was never injected. This is the most
+  common reason now that injection is scoped.
 - A relevant bullet points to a graduated `[[AI Memory/<slug>]]` page and you
   need that page's detail.
-- The baseline wasn't loaded this session (a tool without the hook/instructions,
-  or the hook didn't fire) and you need the hub itself.
+- The baseline wasn't loaded this session (a tool without the hook/extension, the
+  hook didn't fire, or the cwd matched no section) and you need the hub itself.
 - The user explicitly asks you to check the live hub.
 
 Do **not** invoke it — and don't offer to "pull the full detail" — just to
-re-read bullets already in your context. If the bullets relevant to the topic
-carry no `[[AI Memory/<slug>]]` pointer, the baseline is already complete for
-that topic; answer from it directly. The hook reloads fresh every session, so
-the baseline is never stale mid-session.
+re-read bullets already in your context. If the topic is the current project or
+global, and the relevant bullets carry no `[[AI Memory/<slug>]]` pointer, the
+baseline is already complete for that topic; answer from it directly. The hook
+reloads fresh every session, so the baseline is never stale mid-session.
 
 ## Process
 
@@ -59,17 +63,23 @@ memories yet — say so and stop.
 
 ### Step 2 — Filter by relevance
 
-Match on topic (bullet text + wiki-links) and on `scope::`:
+Scope is the `## ` section a bullet lives under, so filter by section, not by a
+property. Match on topic (bullet text + wiki-links) and on section:
 
 ```bash
-# scope-filter examples (plaintext — no graph engine needed)
-grep -A4 'scope:: global'             "${WEFT_GRAPH}/pages/AI Memory.md"
-grep -A4 'scope:: \[\[Fruit Tracker'  "${WEFT_GRAPH}/pages/AI Memory.md"
-grep -rin '<topic>'                   "${WEFT_GRAPH}/pages/AI Memory.md"
+HUB="${WEFT_GRAPH}/pages/AI Memory.md"
+
+# pull one section (its header through the line before the next "## ")
+awk '/^- ## \[\[Fruit Tracker/{on=1;print;next} /^- ## /{on=0} on' "$HUB"
+awk '/^- ## Global/{on=1;print;next} /^- ## /{on=0} on'            "$HUB"
+
+# or just search the text
+grep -in '<topic>' "$HUB"
 ```
 
-A memory applies if it's `global` or its `scope::` matches the project being
-worked on. Ignore `{{query}}` blocks — they're human-browsing sugar, not data.
+A memory applies if it's under `## Global` or under the `## [[Project]]` section
+for the project being worked on. Ignore `{{query}}` blocks — they're
+human-browsing sugar, not data.
 
 ### Step 3 — Follow promoted pages
 
@@ -79,12 +89,12 @@ If a relevant bullet points to `[[AI Memory/<slug>]]`, read
 
 ### Step 4 — Report
 
-Summarize the relevant memories plainly, grouped by `type::` if there are several.
-Cite each so the user can find it. Don't dump the whole hub — report only what
-bears on the task.
+Summarize the relevant memories plainly, grouped by section (scope) if there are
+several. Cite each so the user can find it. Don't dump the whole hub — report only
+what bears on the task.
 
 ## What to never do
 
 - Don't write, edit, or reformat the hub — read-only. Hand off to `memory-update`.
-- Don't rely on `{{query}}` rendering — read the raw properties.
+- Don't rely on `{{query}}` rendering — read the raw bullets.
 - Don't report irrelevant memories just because they exist.
