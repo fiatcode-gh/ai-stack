@@ -32,6 +32,12 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   without a per-session nudge. This is pi/MiniMax-specific knowledge, so it
   lives here — **not** in the shared `agents/GLOBAL.md`, which Claude Code and
   OpenCode also read on different models.
+- **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
+  single-line footer: git branch/changes, model, thinking effort, context
+  length, and MiniMax block + weekly usage gauges from `mmx quota`. Degrades
+  full → compact → two lines as the terminal narrows, never dropping a
+  segment. pi/MiniMax-specific because of the `mmx` dependency, so it lives
+  here — not in the shared doctrine.
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent, whose default `model: haiku` is invalid on MiniMax (it would fall back
   to inherit → the expensive M3). Pins the read-only search agent to cheap
@@ -43,7 +49,7 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
 - **`skills`** — `~/…/ai-stack/skills` (the harness-agnostic skill layer:
   `journal-update`, `recall-memory`, `find-todo`, etc.).
-- **`extensions`** — `ai-memory.ts` + `model-ladder.ts`.
+- **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts`.
 - **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
   the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,

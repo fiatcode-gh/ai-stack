@@ -1,0 +1,342 @@
+/**
+ * ai-stack — statusline extension (pi adapter)
+ *
+ * A ccstatusline-faithful, responsive footer for the pi harness. Reproduces the
+ * user's ccstatusline segments (git branch/changes, model, thinking effort,
+ * context length) and their exact Tango truecolor palette, plus MiniMax usage
+ * quotas from the `mmx` CLI (block + weekly gauges). Single line, left/right
+ * justified; degrades full -> compact -> two lines as the terminal narrows,
+ * never dropping a segment.
+ *
+ * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
+ * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
+ * the default export.
+ *
+ * `@earendil-works/pi-tui` is imported dynamically (not as a static top-level
+ * import) inside the default export. pi's real extension loader (jiti) aliases
+ * this specifier to its own install regardless of the extension's location, so
+ * either form works live — but a *static* import is part of the module's ESM
+ * link graph and Node's bare `node <file>.ts` loader (used by the unit tests,
+ * with no jiti/node_modules in this repo) would eagerly resolve and fail on it
+ * even though the binding is only ever called from inside the default export.
+ * The dynamic `import()` defers resolution until the default export actually
+ * runs, which the pure-export unit tests never trigger.
+ */
+import type { ExtensionAPI, ExtensionContext, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+
+/** ccstatusline truecolor (Tango) palette, hex. */
+export const COLORS = {
+	magenta: "#ad7fa8", // brightMagenta — git-changes
+	blue: "#729fcf", // brightBlue — model
+	cyanBright: "#34e2e2", // brightCyan — context, session/weekly usage
+	cyan: "#06989a", // cyan — reset timers
+	gray: "#8c8c8c", // mid-gray — git-branch, thinking-effort, separators (matches ccstatusline)
+	dim: "dim", // sentinel → ANSI bright-black (SGR 90); the dimmer secondary stats line
+};
+
+/** Wrap text in a truecolor SGR sequence; null hex = no color. */
+export function paint(hex: string | null, text: string): string {
+	if (!hex) return text;
+	if (hex === "dim") return `\x1b[90m${text}\x1b[0m`;
+	const r = parseInt(hex.slice(1, 3), 16);
+	const g = parseInt(hex.slice(3, 5), 16);
+	const b = parseInt(hex.slice(5, 7), 16);
+	return `\x1b[38;2;${r};${g};${b}m${text}\x1b[0m`;
+}
+
+/** Compact duration: 1h47m, 1d8h17m, 3m. Clamps <=0 to "0m". */
+export function compactDuration(ms: number): string {
+	const totalMin = Math.max(0, Math.floor(ms / 60_000));
+	const days = Math.floor(totalMin / 1440);
+	const hours = Math.floor((totalMin % 1440) / 60);
+	const mins = totalMin % 60;
+	if (days > 0) return `${days}d${hours}h${mins}m`;
+	if (hours > 0) return `${hours}h${mins}m`;
+	return `${mins}m`;
+}
+
+/** Token count: 950, 241.4k, 2.5M. compact drops the k decimal (241k). */
+export function formatTokens(n: number, compact = false): string {
+	if (n < 1000) return `${n}`;
+	if (n < 1_000_000) return compact ? `${Math.round(n / 1000)}k` : `${(n / 1000).toFixed(1)}k`;
+	return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/** Usage percent REMAINING (mmx's own convention). Full "66.0%", compact "66%". */
+export function formatUsage(remainingPercent: number, compact = false): string {
+	return compact ? `${Math.round(remainingPercent)}%` : `${remainingPercent.toFixed(1)}%`;
+}
+
+/** Display model name: name, else id without provider prefix, else "no model". */
+export function prettyModel(model: { id?: string; name?: string } | undefined): string {
+	if (model?.name) return model.name;
+	if (model?.id) return model.id.split("/").pop() as string;
+	return "no model";
+}
+
+/** Sum git diff --numstat output. Binary rows ("-") count as 0. */
+export function parseNumstat(stdout: string): { added: number; removed: number } {
+	let added = 0;
+	let removed = 0;
+	for (const line of stdout.split("\n")) {
+		const [a, r] = line.split("\t");
+		if (a === undefined || r === undefined) continue;
+		added += a === "-" ? 0 : parseInt(a, 10) || 0;
+		removed += r === "-" ? 0 : parseInt(r, 10) || 0;
+	}
+	return { added, removed };
+}
+
+export interface Quota {
+	intervalRemainingPct: number;
+	intervalEndMs: number;
+	weeklyRemainingPct: number;
+	weeklyEndMs: number;
+}
+
+/** Parse `mmx quota show --output json`; null on any fault. */
+export function parseQuota(json: string): Quota | null {
+	try {
+		const data = JSON.parse(json);
+		const row = data?.model_remains?.find((m: { model_name?: string }) => m.model_name === "general");
+		if (!row) return null;
+		const q: Quota = {
+			intervalRemainingPct: row.current_interval_remaining_percent,
+			intervalEndMs: row.end_time,
+			weeklyRemainingPct: row.current_weekly_remaining_percent,
+			weeklyEndMs: row.weekly_end_time,
+		};
+		if (Object.values(q).some((v) => typeof v !== "number")) return null;
+		return q;
+	} catch {
+		return null;
+	}
+}
+
+export interface TokenStats {
+	input: number;
+	output: number;
+	cacheRead: number;
+	cacheWrite: number;
+	hitRate: number | null;
+}
+
+export function sumTokenStats(
+	usages: { input: number; output: number; cacheRead: number; cacheWrite: number }[],
+): TokenStats {
+	const t: TokenStats = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, hitRate: null };
+	for (const u of usages) {
+		t.input += u.input;
+		t.output += u.output;
+		t.cacheRead += u.cacheRead;
+		t.cacheWrite += u.cacheWrite;
+		const prompt = u.input + u.cacheRead + u.cacheWrite;
+		t.hitRate = prompt > 0 ? (u.cacheRead / prompt) * 100 : null;
+	}
+	return t;
+}
+
+export function buildStatsLine(s: TokenStats, compact = false): string {
+	const parts = [`↑${formatTokens(s.input, compact)}`];
+	if (s.output) parts.push(`↓${formatTokens(s.output, compact)}`);
+	if (s.cacheRead) parts.push(`R${formatTokens(s.cacheRead, compact)}`);
+	if (s.cacheWrite) parts.push(`W${formatTokens(s.cacheWrite, compact)}`);
+	if ((s.cacheRead > 0 || s.cacheWrite > 0) && s.hitRate !== null) {
+		parts.push(`CH${compact ? Math.round(s.hitRate) : s.hitRate.toFixed(1)}%`);
+	}
+	return parts.join(" ");
+}
+
+/** ccstatusline git-branch DEFAULT_SYMBOL (U+2387). */
+export const BRANCH_SYMBOL = "⎇";
+
+export interface Snapshot {
+	branch: string | null;
+	changes: { added: number; removed: number } | null;
+	model: string;
+	effort: string;
+	contextTokens: number | null;
+	contextWindow: number | null;
+	quota: Quota | null;
+	now: number;
+}
+
+export interface Token {
+	text: string;
+	color: string | null;
+}
+
+const sep = (text: string): Token => ({ text, color: COLORS.gray });
+
+export function buildGroups(s: Snapshot): {
+	leftFull: Token[];
+	leftCompact: Token[];
+	rightFull: Token[];
+	rightCompact: Token[];
+} {
+	const left = (compact: boolean): Token[] => {
+		const out: Token[] = [];
+		if (s.branch) out.push({ text: `${BRANCH_SYMBOL} ${s.branch}`, color: COLORS.gray });
+		if (s.changes) {
+			if (out.length) out.push(sep(" "));
+			out.push({ text: `(+${s.changes.added},-${s.changes.removed})`, color: COLORS.magenta });
+		}
+		// group boundary
+		if (out.length) out.push(sep(compact ? "|" : " | "));
+		out.push({ text: s.model, color: COLORS.blue });
+		out.push(sep(compact ? "," : ", "));
+		out.push({ text: s.effort, color: COLORS.gray });
+		if (s.contextTokens != null) {
+			out.push(sep(compact ? "-" : " - "));
+			const ctxText =
+				s.contextWindow && s.contextWindow > 0
+					? `${formatTokens(s.contextTokens, compact)}/${formatTokens(s.contextWindow, compact)}`
+					: formatTokens(s.contextTokens, compact);
+			out.push({ text: ctxText, color: COLORS.cyanBright });
+		}
+		return out;
+	};
+	const right = (compact: boolean): Token[] => {
+		if (!s.quota) return [];
+		return [
+			{ text: formatUsage(s.quota.intervalRemainingPct, compact), color: COLORS.cyanBright },
+			sep(" "),
+			{ text: compactDuration(s.quota.intervalEndMs - s.now), color: COLORS.cyan },
+			sep(compact ? "|" : " | "),
+			{ text: formatUsage(s.quota.weeklyRemainingPct, compact), color: COLORS.cyanBright },
+			sep(" "),
+			{ text: compactDuration(s.quota.weeklyEndMs - s.now), color: COLORS.cyan },
+		];
+	};
+	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
+}
+
+const plainWidth = (toks: Token[], measure: (s: string) => number): number => measure(toks.map((t) => t.text).join(""));
+const paintTokens = (toks: Token[]): string => toks.map((t) => paint(t.color, t.text)).join("");
+
+export function layout(
+	g: { leftFull: Token[]; leftCompact: Token[]; rightFull: Token[]; rightCompact: Token[] },
+	width: number,
+	measure: (s: string) => number,
+	truncate: (s: string, w: number) => string,
+): string[] {
+	// One justified line if the groups + a >=1 space gap fit; null otherwise.
+	// An empty group renders the other group with no padding.
+	const oneLine = (l: Token[], r: Token[]): string | null => {
+		if (r.length === 0) return plainWidth(l, measure) <= width ? paintTokens(l) : null;
+		if (l.length === 0) return plainWidth(r, measure) <= width ? paintTokens(r) : null;
+		const gap = width - plainWidth(l, measure) - plainWidth(r, measure);
+		return gap < 1 ? null : paintTokens(l) + " ".repeat(gap) + paintTokens(r);
+	};
+	const full = oneLine(g.leftFull, g.rightFull);
+	if (full !== null) return [full];
+	const compact = oneLine(g.leftCompact, g.rightCompact);
+	if (compact !== null) return [compact];
+	// Wrap: each group on its own line — full form if it fits, else compact,
+	// else truncate (only at widths narrower than a single group).
+	const line = (fullToks: Token[], compactToks: Token[]): string => {
+		if (plainWidth(fullToks, measure) <= width) return paintTokens(fullToks);
+		if (plainWidth(compactToks, measure) <= width) return paintTokens(compactToks);
+		return truncate(paintTokens(compactToks), width);
+	};
+	return [line(g.leftFull, g.leftCompact), line(g.rightFull, g.rightCompact)].filter((s) => s !== "");
+}
+
+const POLL_MS = 60_000; // mmx quota refresh
+const TICK_MS = 30_000; // liveness re-render so timers count down while idle
+const MMX_TIMEOUT_MS = 8_000;
+
+export default async function (pi: ExtensionAPI) {
+	const { truncateToWidth, visibleWidth } = await import("@earendil-works/pi-tui");
+	let thinkingLevel = "";
+	let quota: Quota | null = null;
+	let changes: { added: number; removed: number } | null = null;
+	let tokenStats: TokenStats = sumTokenStats([]);
+
+	pi.on("thinking_level_select", async (event) => {
+		thinkingLevel = event.level;
+	});
+
+	// exec lives on the ExtensionAPI (pi.exec), NOT on ctx. ExecResult fields
+	// are { stdout, stderr, code, killed } — success is `code === 0`.
+	const refreshQuota = async () => {
+		try {
+			const res = await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS });
+			if (res.code === 0) quota = parseQuota(res.stdout);
+		} catch {
+			/* missing tool / timeout: leave last known quota, never throw */
+		}
+	};
+
+	const refreshChanges = async () => {
+		try {
+			const res = await pi.exec("git", ["diff", "HEAD", "--numstat"], { timeout: 3_000 });
+			changes = res.code === 0 ? parseNumstat(res.stdout) : null;
+		} catch {
+			changes = null;
+		}
+	};
+
+	// Sums token usage from all assistant messages in the session so far. No
+	// exec/IO involved — reads the in-memory session tree — so no try/catch
+	// needed; a missing/empty session simply yields an all-zero TokenStats.
+	const refreshTokenStats = (ctx: ExtensionContext) => {
+		const usages = ctx.sessionManager
+			.getEntries()
+			.filter((e): e is SessionMessageEntry & { message: AssistantMessage } => e.type === "message" && e.message.role === "assistant")
+			.map((e) => e.message.usage);
+		tokenStats = sumTokenStats(usages);
+	};
+
+	pi.on("session_start", async (_event, ctx) => {
+		thinkingLevel = pi.getThinkingLevel();
+		await Promise.all([refreshQuota(), refreshChanges()]);
+		refreshTokenStats(ctx);
+
+		ctx.ui.setFooter((tui, _theme, footerData) => {
+			const unsubBranch = footerData.onBranchChange(() => {
+				void refreshChanges();
+				tui.requestRender();
+			});
+			const poll = setInterval(() => void refreshQuota().then(() => tui.requestRender()).catch(() => {}), POLL_MS);
+			const tick = setInterval(() => tui.requestRender(), TICK_MS);
+			return {
+				dispose() {
+					unsubBranch();
+					clearInterval(poll);
+					clearInterval(tick);
+				},
+				invalidate() {},
+				render(width: number): string[] {
+					const usage = ctx.getContextUsage();
+					const snap: Snapshot = {
+						branch: footerData.getGitBranch(),
+						changes,
+						model: prettyModel(ctx.model),
+						effort: thinkingLevel,
+						contextTokens: usage?.tokens ?? null,
+						contextWindow: usage?.contextWindow ?? null,
+						quota,
+						now: Date.now(),
+					};
+					const inner = Math.max(0, width - 2);
+					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth);
+					const pad = (s: string) => ` ${s} `;
+					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0) {
+						return mainLines.map(pad);
+					}
+					let statsText = buildStatsLine(tokenStats);
+					if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, true);
+					if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
+					return [...mainLines, paint(COLORS.dim, statsText)].map(pad);
+				},
+			};
+		});
+	});
+
+	pi.on("turn_end", async (_event, ctx) => {
+		await refreshChanges();
+		refreshTokenStats(ctx);
+	});
+}
