@@ -30,10 +30,10 @@ The graph's house style is document-shaped, not a pure Logseq outline: a section
 
 - **`##` is the top level inside a file.** The page/journal title is the filename (weft displays it), so `#` stays unused: sections are `##`, sub-sections `###`. Never write a bulleted heading (`- ## X`).
 - **Lead prose sits above the first heading** as bare text (no `- ` bullet) — a page opens with its identity line(s), then the first `##`.
-- **Journals group by project.** Cluster a day's entries under `## [[Project]]` headings — the heading *is* the wiki-link, so each day contributes one clean backlink and backlink-jump lands on the day's work. Only group when a day has **2+ topics**; a single-topic or one-off day stays flat (no heading).
-- **A heading that names an existing page is a wiki-link** (`## [[Fruit Tracker]]`). A plain-text heading of a page name would trip weft's unlinked-references nag — so link it. A heading that is *not* a page name (`## Overview`, `## Gotchas`, `## Misc`) stays plain text.
+- **Journals group by project.** Cluster a day's entries under `## [[Project]]` headings — the heading *is* the wiki-link, so each day contributes one clean backlink and backlink-jump lands on the day's work. Any entry with an owning project gets that project's heading from the first bullet, even if it's the only project that day; only genuinely project-less one-offs (a stray TODO, a cross-cutting note) stay flat, above the first heading.
+- **A heading that names an existing page is a wiki-link** (`## [[Fruit Tracker]]`). A plain-text heading of a page name would trip weft's unlinked-references nag — so link it. A heading that is *not* a page name (`## Overview`, `## Gotchas`, `## See also`) stays plain text.
 - **Don't repeat the group's scope in its bullets.** Under `## [[Eventur]]`, a bullet drops the now-redundant `[[Eventur]]` link; a *secondary* / cross-project link stays inline in the bullet.
-- **Sectioning is positional** — everything after a `## heading` reads as belonging to it until the next heading. Put loose one-offs *above* the first heading, or under a trailing `## Misc`; never leave a stray bullet stranded after a project group.
+- **Sectioning is positional** — everything after a `## heading` reads as belonging to it until the next heading. Put loose project-less one-offs *above* the first heading (the day's flat inbox); never leave a stray bullet stranded after a project group.
 
 ## Scan exclusions
 
