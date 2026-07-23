@@ -1,0 +1,1 @@
+../../memory-update/references/memory-schema.md

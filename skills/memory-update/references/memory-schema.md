@@ -1,6 +1,7 @@
 # AI Memory — hub schema
 
-Shared by `memory-update` (writes) and `recall-memory` (reads). The store is a
+Shared by `memory-update` (writes), `recall-memory` (reads), and `memory-gc`
+(prunes). The store is a
 single weft page, `${WEFT_GRAPH}/pages/AI Memory.md`. This is
 **agent-facing memory** — what an AI tool should recall to serve the user
 better — kept separate from the human-facing journal/knowledge pages that
@@ -74,6 +75,14 @@ A memory stays a one-line bullet on the hub. It graduates to its own
 durable sub-detail worth its own node — same earned-promotion rule the journal
 follows. On promotion, the hub bullet becomes a one-line pointer under its
 section: `- <topic> → see [[AI Memory/<slug>]]`.
+
+## Lifecycle — the hub is kept lean by GC, not by write-time restraint alone
+
+`memory-update` dedupes at write time, but nothing at write time removes,
+demotes, or merges — so the hub grows monotonically between `memory-gc` passes.
+The injected-everywhere `## Global` section is the budget that matters; when it
+bloats or carries stale facts, that's a GC trigger, not a reason to relax the
+write-time substance bar.
 
 ## Substance bar — what is a memory
 

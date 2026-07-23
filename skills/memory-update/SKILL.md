@@ -6,9 +6,11 @@ description: Write a durable AI memory into the user's weft graph (path controll
 # weft — Memory Update
 
 > **Sibling skills.** `recall-memory` reads this store back (use it when you need
-> to find what's already remembered). `journal-update` writes the human-facing
-> worklog/knowledge base — a different region of the same graph. If the user is
-> logging *what they did*, that's `journal-update`, not this.
+> to find what's already remembered). `memory-gc` shrinks it — hand off when the
+> ask is hub hygiene (pruning, demoting, merging) rather than one new fact.
+> `journal-update` writes the human-facing worklog/knowledge base — a different
+> region of the same graph. If the user is logging *what they did*, that's
+> `journal-update`, not this.
 
 The user keeps agent-facing memory in one weft page,
 `${WEFT_GRAPH}/pages/AI Memory.md`. This is the cross-tool, cross-session

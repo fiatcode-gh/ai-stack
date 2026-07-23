@@ -6,8 +6,9 @@ description: "Read back the user's stored AI memories from their weft graph (pat
 # weft — Recall Memory
 
 > **Sibling skills.** `memory-update` writes this store (use it to record a new
-> fact). `find-todo` surfaces open `TODO`/`LATER` from the human journal — a
-> different region and a different intent. This skill is read-only.
+> fact). `memory-gc` prunes and consolidates it. `find-todo` surfaces open
+> `TODO`/`LATER` from the human journal — a different region and a different
+> intent. This skill is read-only.
 
 Agent-facing memory lives in one hub page,
 `${WEFT_GRAPH}/pages/AI Memory.md`, with substantial entries graduated
