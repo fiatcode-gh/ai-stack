@@ -16,7 +16,10 @@ ai-stack/
 │   ├── recall-memory/
 │   ├── frontend-design/
 │   └── blog-post/
+├── lib/                     shared harness-neutral logic
+│   └── ai-memory.ts         AI-memory scope slicing (pi + OpenCode adapters)
 ├── hooks/                   harness-neutral hook scripts
+├── opencode/plugin/         OpenCode plugins (symlinked to ~/.config/opencode/plugin/)
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
     │   └── skills/          symlinks back into ../../../../../skills/
@@ -114,7 +117,16 @@ ln -s ~/Development/Projects/fiatcode/ai-stack/skills/blog-post        ~/.config
 
 OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `weft:journal-update` resolution. Verified working on OpenCode 1.15.5.
 
-For memory recall, OpenCode uses its `instructions` config field instead of a hook: an entry in `~/.config/opencode/opencode.json` points at `~/Documents/fiat-codex/pages/AI Memory.md`, so OpenCode loads the hub as ambient context each session (the file is read directly — `load-ai-memory.sh` is not needed here). Note: the `instructions` field includes the file statically, so OpenCode loads the **full** hub — it does not get the per-project scope-slicing that `load-ai-memory.sh` (Claude Code) and the pi extension apply. The `weft-recall-memory` skill provides on-demand depth, same as on Claude Code. The hub file is created by the memory migration; until then the `instructions` entry is simply skipped.
+For memory recall, OpenCode runs a plugin — `opencode/plugin/ai-memory.ts`, symlinked into its plugin directory:
+
+```sh
+mkdir -p ~/.config/opencode/plugin
+ln -sfn ~/Development/Projects/fiatcode/ai-stack/opencode/plugin/ai-memory.ts ~/.config/opencode/plugin/ai-memory.ts
+```
+
+It hooks `experimental.chat.system.transform` — the only hook that reaches the system prompt, since OpenCode has no session-start hook — and appends the project-scoped slice, giving parity with `load-ai-memory.sh` (Claude Code) and the pi extension. All three share the slicing contract in `lib/ai-memory.ts`; the plugin resolves the project key from `PluginInput.directory`. Being `experimental.`, the hook may churn upstream; `chat.message` is the stable fallback. The `weft-recall-memory` skill still provides on-demand depth for other projects.
+
+This replaces the earlier `instructions` config entry, which included the hub file statically and so loaded the **full** hub unscoped — remove it from `~/.config/opencode/opencode.json` when installing the plugin, or the hub loads twice. As with the other adapters, a missing `$WEFT_GRAPH` or absent hub is a silent no-op. Verified on OpenCode 1.18.5.
 
 ### Pi
 

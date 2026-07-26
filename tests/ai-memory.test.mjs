@@ -1,14 +1,16 @@
-// Tests for pi/extensions/ai-memory.ts scope-aware slicing — mirrors the shell
-// hook's contract. Dependency-free: Node's native TS type-stripping loads the
-// .ts module directly (the only import is `import type`, which is erased).
+// Tests for lib/ai-memory.ts scope-aware slicing — mirrors the shell hook's
+// contract, and shared by the pi extension and the OpenCode plugin.
+// Dependency-free: Node's native TS type-stripping loads the .ts module
+// directly (the only import is `import type`, which is erased).
 // Run: node tests/ai-memory.test.mjs
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sliceHubForProject, projectKey } from "../pi/extensions/ai-memory.ts";
+import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../lib/ai-memory.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const hub = fs.readFileSync(path.join(here, "fixtures/graph/pages/AI Memory.md"), "utf8");
+const graph = path.join(here, "fixtures/graph");
+const hub = fs.readFileSync(path.join(graph, "pages/AI Memory.md"), "utf8");
 
 let n = 0;
 let fails = 0;
@@ -50,6 +52,27 @@ check("bulleted headings: fruit absent", !s.includes("FRUIT_MARK"));
 check("projectKey: override wins", projectKey("/nowhere", { WEFT_PROJECT: "weft" }) === "weft");
 check("projectKey: empty override falls through", projectKey("/", { WEFT_PROJECT: "" }) === "");
 check("projectKey: git repo basename", projectKey(here, {}) === "ai-stack");
+
+// memoryBlock — the harness-neutral "read hub, slice, format or bail" step
+const env = { WEFT_GRAPH: graph, WEFT_PROJECT: "weft" };
+const block = memoryBlock(env, here);
+check("memoryBlock: carries the shared header", block.startsWith(MEMORY_HEADER));
+check("memoryBlock: global present", block.includes("GLOBAL_MARK"));
+check("memoryBlock: scoped project present", block.includes("WEFT_MARK"));
+check("memoryBlock: other project absent", !block.includes("FRUIT_MARK"));
+
+check(
+	"memoryBlock: null when WEFT_GRAPH unset",
+	memoryBlock({}, here) === null,
+);
+check(
+	"memoryBlock: null when hub missing",
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/nonesuch") }, here) === null,
+);
+check(
+	"memoryBlock: falls back to git repo name when no override",
+	memoryBlock({ WEFT_GRAPH: graph }, here).includes("GLOBAL_MARK"),
+);
 
 console.log("");
 if (fails === 0) console.log(`PASS — ${n} checks green`);

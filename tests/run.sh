@@ -8,4 +8,7 @@ printf '\n'
 node "$HERE/ai-memory.test.mjs"
 
 printf '\n'
+node "$HERE/opencode-plugin.test.mjs"
+
+printf '\n'
 node "$HERE/statusline.test.mjs"
