@@ -4,6 +4,7 @@
 // directly (the only import is `import type`, which is erased).
 // Run: node tests/ai-memory.test.mjs
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../lib/ai-memory.ts";
@@ -51,7 +52,15 @@ check("bulleted headings: fruit absent", !s.includes("FRUIT_MARK"));
 
 check("projectKey: override wins", projectKey("/nowhere", { WEFT_PROJECT: "weft" }) === "weft");
 check("projectKey: empty override falls through", projectKey("/", { WEFT_PROJECT: "" }) === "");
-check("projectKey: git repo basename", projectKey(here, {}) === "ai-stack");
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ai-memory-"));
+try {
+	const project = path.join(tempRoot, "sample-project");
+	fs.mkdirSync(project);
+	fs.mkdirSync(path.join(project, ".git"));
+	check("projectKey: git repo basename", projectKey(project, {}) === "sample-project");
+} finally {
+	fs.rmSync(tempRoot, { recursive: true, force: true });
+}
 
 // memoryBlock — the harness-neutral "read hub, slice, format or bail" step
 const env = { WEFT_GRAPH: graph, WEFT_PROJECT: "weft" };
