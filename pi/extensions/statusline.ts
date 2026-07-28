@@ -96,7 +96,7 @@ export interface Quota {
 }
 
 /** Parse `mmx quota show --output json`; null on any fault. */
-export function parseQuota(json: string): Quota | null {
+export function parseMinimaxQuota(json: string): Quota | null {
 	try {
 		const data = JSON.parse(json);
 		const row = data?.model_remains?.find((m: { model_name?: string }) => m.model_name === "general");
@@ -112,6 +112,43 @@ export function parseQuota(json: string): Quota | null {
 	} catch {
 		return null;
 	}
+}
+
+/** One quota-refresh attempt, classified. `fatal` will not fix itself. */
+export type QuotaFetch =
+	| { kind: "ok"; quota: Quota }
+	| { kind: "fatal"; full: string; compact: string }
+	| { kind: "transient" };
+
+/**
+ * Classify an `mmx quota show` invocation.
+ *
+ * pi.exec never rejects — a missing binary resolves to {stdout:"", code:1}, so
+ * the exit code alone cannot tell "not installed" from "ran and failed". A
+ * parseable {"error":{…}} envelope means mmx ran and reported a problem; empty
+ * stdout with a non-zero exit means it never ran at all.
+ */
+export function readMinimaxFetch(res: { stdout: string; code: number; killed: boolean }): QuotaFetch {
+	if (res.killed) return { kind: "transient" };
+	let parsed: { error?: { code?: unknown } } | null = null;
+	try {
+		parsed = JSON.parse(res.stdout);
+	} catch {
+		parsed = null;
+	}
+	const err = parsed?.error;
+	if (err && typeof err === "object") {
+		return err.code === 3
+			? { kind: "fatal", full: "mmx logged out", compact: "mmx auth" }
+			: { kind: "fatal", full: "mmx auth failed", compact: "mmx auth" };
+	}
+	if (res.code !== 0) {
+		return res.stdout.trim() === ""
+			? { kind: "fatal", full: "mmx not installed", compact: "no mmx" }
+			: { kind: "transient" };
+	}
+	const quota = parseMinimaxQuota(res.stdout);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 
 /** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
@@ -317,7 +354,7 @@ export default async function (pi: ExtensionAPI) {
 	const refreshQuota = async () => {
 		try {
 			const res = await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS });
-			if (res.code === 0) quota = parseQuota(res.stdout);
+			if (res.code === 0) quota = parseMinimaxQuota(res.stdout);
 		} catch {
 			/* missing tool / timeout: leave last known quota, never throw */
 		}

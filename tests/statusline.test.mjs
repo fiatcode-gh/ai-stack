@@ -9,7 +9,8 @@ import {
 	formatUsage,
 	prettyModel,
 	parseNumstat,
-	parseQuota,
+	parseMinimaxQuota,
+	readMinimaxFetch,
 	parseZaiQuota,
 	readZaiKey,
 	buildGroups,
@@ -67,7 +68,7 @@ check("numstat sums", JSON.stringify(parseNumstat("4\t5\tfile\n2\t0\tother\n")) 
 check("numstat binary rows zero", JSON.stringify(parseNumstat("-\t-\timg.png\n")) === JSON.stringify({ added: 0, removed: 0 }));
 check("numstat empty", JSON.stringify(parseNumstat("")) === JSON.stringify({ added: 0, removed: 0 }));
 
-// parseQuota
+// parseMinimaxQuota
 const QUOTA_JSON = JSON.stringify({
 	model_remains: [
 		{ model_name: "general", current_interval_remaining_percent: 66, end_time: 1784091600000, current_weekly_remaining_percent: 23, weekly_end_time: 1784505600000 },
@@ -75,11 +76,34 @@ const QUOTA_JSON = JSON.stringify({
 	],
 });
 
-let q = parseQuota(QUOTA_JSON);
+let q = parseMinimaxQuota(QUOTA_JSON);
 check("quota picks general row", q && q.intervalRemainingPct === 66 && q.weeklyRemainingPct === 23);
 check("quota end epochs", q && q.intervalEndMs === 1784091600000 && q.weeklyEndMs === 1784505600000);
-check("quota malformed json -> null", parseQuota("{not json") === null);
-check("quota no general row -> null", parseQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
+check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
+check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
+
+// readMinimaxFetch — stdout is the discriminator, not the exit code.
+const mmxOk = { stdout: QUOTA_JSON, code: 0, killed: false };
+const mmxLoggedOut = {
+	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
+	code: 3,
+	killed: false,
+};
+const mmxBadKey = {
+	stdout: JSON.stringify({ error: { code: 1, message: "API error: cookie is missing, log in again (HTTP 200)" } }),
+	code: 1,
+	killed: false,
+};
+const mmxMissing = { stdout: "", code: 1, killed: false };
+
+check("mmx ok -> ok with quota", (() => { const f = readMinimaxFetch(mmxOk); return f.kind === "ok" && f.quota.intervalRemainingPct === 66; })());
+check("mmx empty stdout + nonzero -> fatal not installed", (() => { const f = readMinimaxFetch(mmxMissing); return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx"; })());
+check("mmx error.code 3 -> fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOut); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
+check("mmx other error envelope -> fatal auth failed", (() => { const f = readMinimaxFetch(mmxBadKey); return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth"; })());
+check("mmx exit 0 unparseable -> transient", readMinimaxFetch({ stdout: "{not json", code: 0, killed: false }).kind === "transient");
+check("mmx exit 0 no general row -> transient", readMinimaxFetch({ stdout: JSON.stringify({ model_remains: [{ model_name: "video" }] }), code: 0, killed: false }).kind === "transient");
+check("mmx killed (timeout) -> transient", readMinimaxFetch({ stdout: QUOTA_JSON, code: 0, killed: true }).kind === "transient");
+check("mmx nonzero with non-error stdout -> transient", readMinimaxFetch({ stdout: "some warning text", code: 1, killed: false }).kind === "transient");
 
 // buildGroups / layout
 const plain = (toks) => toks.map((t) => t.text).join("");
