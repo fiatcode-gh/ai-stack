@@ -15,6 +15,7 @@ import {
 	readZaiKey,
 	readZaiFetch,
 	ZAI_NO_KEY,
+	applyFetch,
 	buildGroups,
 	layout,
 	BRANCH_SYMBOL,
@@ -270,6 +271,21 @@ check("zai null status (threw/timeout) -> transient", readZaiFetch(null, "").kin
 check("zai 500 -> transient", readZaiFetch(500, "").kind === "transient");
 check("zai 200 unparseable -> transient", readZaiFetch(200, "{not json").kind === "transient");
 check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
+
+// applyFetch
+const Q1 = { intervalRemainingPct: 66, intervalEndMs: 1_000_000, weeklyRemainingPct: 23, weeklyEndMs: 100_000_000 };
+const Q2 = { intervalRemainingPct: 10, intervalEndMs: 2_000_000, weeklyRemainingPct: 5, weeklyEndMs: 200_000_000 };
+const OK1 = { kind: "ok", quota: Q1 };
+const TRANSIENT = { kind: "transient" };
+const FATAL = { kind: "fatal", full: "mmx logged out", compact: "mmx auth" };
+
+check("applyFetch ok replaces none", (() => { const s = applyFetch({ kind: "none" }, OK1); return s.kind === "ok" && s.quota === Q1; })());
+check("applyFetch ok replaces stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, { kind: "ok", quota: Q2 }); return s.kind === "ok" && s.quota === Q2; })());
+check("applyFetch fatal DISCARDS cached quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, FATAL); return s.kind === "unavailable" && s.full === "mmx logged out" && !("quota" in s); })());
+check("applyFetch transient over ok -> stale keeps quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
+check("applyFetch transient over stale -> stays stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
+check("applyFetch transient over none -> unavailable", (() => { const s = applyFetch({ kind: "none" }, TRANSIENT); return s.kind === "unavailable" && s.full === "quota unavailable" && s.compact === "quota ?"; })());
+check("applyFetch transient over unavailable -> unavailable", applyFetch({ kind: "unavailable", full: "x", compact: "y" }, TRANSIENT).full === "quota unavailable");
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

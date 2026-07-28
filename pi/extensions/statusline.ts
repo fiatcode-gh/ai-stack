@@ -166,6 +166,27 @@ export function readZaiFetch(status: number | null, body: string): QuotaFetch {
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 
+/** What the right-hand group currently knows. `none` = provider has no quota source. */
+export type QuotaState =
+	| { kind: "ok"; quota: Quota }
+	| { kind: "stale"; quota: Quota }
+	| { kind: "unavailable"; full: string; compact: string }
+	| { kind: "none" };
+
+/**
+ * Fold one attempt into the running state.
+ *
+ * A `fatal` DISCARDS any cached quota: a logged-out CLI must say so, not keep
+ * rendering the numbers it returned ten minutes ago. A `transient` falls back
+ * to the last known values, which the renderer marks with a leading "~".
+ */
+export function applyFetch(prev: QuotaState, next: QuotaFetch): QuotaState {
+	if (next.kind === "ok") return { kind: "ok", quota: next.quota };
+	if (next.kind === "fatal") return { kind: "unavailable", full: next.full, compact: next.compact };
+	if (prev.kind === "ok" || prev.kind === "stale") return { kind: "stale", quota: prev.quota };
+	return { kind: "unavailable", full: "quota unavailable", compact: "quota ?" };
+}
+
 /** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
 const ZAI_INTERVAL_UNIT = 3;
 const ZAI_WEEKLY_UNIT = 6;
