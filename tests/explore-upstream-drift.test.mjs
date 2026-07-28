@@ -124,6 +124,32 @@ check(
 	`  ours ${body.length} chars, upstream ${up.systemPrompt.length} chars — re-copy the built-in body`,
 );
 
+// Everything above compares a NAMED field, so none of it can notice a field
+// upstream ADDS. That is the same defect twice over: the `extensions`/`skills`
+// checks above were this bug found one instance at a time. registerAgents does
+// whole-object replacement, so any key upstream gains that our override does not
+// declare resolves to `undefined` and is silently dropped — with every named
+// comparison still green. This closes the class by pinning the key set itself.
+const COMPARED = [
+	"builtinToolNames", "description", "displayName", "extensions",
+	"model", "promptMode", "skills", "systemPrompt",
+];
+// Cannot drift meaningfully: `name` is the Map key we look Explore up by, and
+// `isDefault` is upstream's own bookkeeping for "ships with the package".
+const IGNORED = ["name", "isDefault"];
+const seen = Object.keys(up).filter((k) => up[k] !== undefined).sort();
+const expected = [...COMPARED, ...IGNORED].sort();
+check(
+	"upstream Explore defines no field this guard ignores",
+	JSON.stringify(seen) === JSON.stringify(expected),
+	`  upstream keys: ${JSON.stringify(seen)}\n` +
+		`  accounted for: ${JSON.stringify(expected)}\n` +
+		"  A new upstream key is UNDETECTED DRIFT: our override does not declare it,\n" +
+		"  so whole-object replacement resolves it to `undefined` and drops it\n" +
+		"  silently while every comparison above stays green. Fix by comparing the\n" +
+		"  new key here, or by adding it to IGNORED with a reason it cannot drift.",
+);
+
 // The load-bearing one. Our override exists ONLY to strip this pin.
 check(
 	"upstream still pins anthropic/claude-haiku-4-5",
