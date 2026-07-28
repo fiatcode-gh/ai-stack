@@ -9,3 +9,6 @@
 # superpowers SDD workspaces + handoff prompts — local scratch, never committed.
 # Durable design records live in docs/superpowers/{specs,plans}/ instead.
 .superpowers/
+
+# isolated feature worktrees
+.worktrees/
