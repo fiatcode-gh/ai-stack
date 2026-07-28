@@ -1,4 +1,4 @@
-# Codex CLI Adapter Design
+# Codex CLI Adapter and Shared Skill Discovery Design
 
 ## Goal
 
@@ -13,6 +13,11 @@ The integration must preserve `agents/`, `skills/`, and the existing memory
 loader as canonical sources. Codex-specific code should only translate between
 Codex's native interfaces and those shared artifacts.
 
+At the same time, consolidate user-level skill discovery for Codex, OpenCode,
+and Pi under the cross-agent `~/.agents/skills/` location. Claude Code remains
+on the repository's local marketplace because it does not discover that shared
+location and its plugin namespaces are useful.
+
 ## Chosen Approach
 
 Use Codex's native user-level discovery paths with live symlinks:
@@ -22,7 +27,8 @@ Use Codex's native user-level discovery paths with live symlinks:
 - `~/.codex/hooks.json` registers a `SessionStart` command pointing to a thin
   Codex adapter in this repository.
 
-This matches the existing live-development model: edits in `ai-stack` become
+Codex, OpenCode, and Pi all discover the links in `~/.agents/skills/`. This
+matches the existing live-development model: edits in `ai-stack` become
 available to every harness without copying or reinstalling artifacts.
 
 A Codex plugin is intentionally out of scope. It would still require separate
@@ -42,17 +48,28 @@ No Codex-specific doctrine file will be introduced.
 
 ### Skills
 
-Codex discovers global skills under `~/.agents/skills/` and follows symlinked
-skill directories. Installation documentation will create one link per
-canonical directory under `skills/`.
+Codex, OpenCode, and Pi discover global skills under `~/.agents/skills/`.
+Installation documentation will create one link per canonical directory under
+`skills/`. Keeping individual links inside the shared directory allows
+unrelated cross-agent skills to coexist there.
 
 The canonical `SKILL.md` files keep bare, harness-neutral names. No Codex
 copies, prefixes, or plugin namespaces will be introduced.
 
-As part of the adapter work, text that incorrectly claims only three harnesses
-are supported or assumes Claude Code where the workflow is actually
-harness-neutral will be corrected. This is a compatibility wording audit, not
-a redesign of the skills.
+OpenCode's existing `~/.config/opencode/skills/weft-*` aliases will be retired.
+OpenCode will expose the same bare names as Codex and Pi: `journal-update`,
+`find-todo`, `retrofit`, `memory-update`, and `recall-memory`. Claude Code keeps
+its marketplace namespaces such as `weft:journal-update`.
+
+Pi's explicit `skills` entry pointing at this repository will also be removed
+from `pi/settings.example.json` and its setup documentation because native
+`~/.agents/skills/` discovery replaces it. Pi-specific extensions and packages
+remain configured in `~/.pi/agent/settings.json`.
+
+As part of the adapter work, text that incorrectly claims only three harnesses,
+describes the superseded OpenCode aliases, or assumes Claude Code where the
+workflow is actually harness-neutral will be corrected. This is a compatibility
+wording audit, not a redesign of the skills.
 
 ### AI Memory
 
@@ -108,8 +125,10 @@ plain stdout from `SessionStart` as developer context.
 
 ## Installation Documentation
 
-The README will gain Codex in the project overview and layout narrative, plus a
-dedicated Codex section containing:
+The README will gain Codex in the project overview and layout narrative,
+describe `~/.agents/skills/` as the common discovery layer for Codex, OpenCode,
+and Pi, and retain Claude Code's marketplace as its separate discovery path.
+The dedicated Codex section will contain:
 
 - doctrine and skill symlink commands,
 - the required `~/.codex/hooks.json` fragment,
@@ -118,6 +137,15 @@ dedicated Codex section containing:
 - a note that a new Codex session is required after discovery/config changes,
   and
 - a simple verification procedure.
+
+The OpenCode section will replace its per-harness skill-link instructions with
+the shared discovery path, document the bare-name migration, and tell users to
+remove the obsolete `~/.config/opencode/skills/weft-*` links to avoid duplicate
+or stale registrations. Its AI-memory plugin installation remains unchanged.
+
+The Pi README and settings example will remove the explicit ai-stack `skills`
+path and explain that skills now arrive through `~/.agents/skills/`. Pi's
+doctrine and extension setup remain unchanged.
 
 The instructions will not silently overwrite unrelated existing Codex
 configuration. Users with an existing `hooks.json` must merge the shown
@@ -141,12 +169,26 @@ adapter and assert:
 The test will be added to `tests/run.sh`. Existing memory, OpenCode, statusline,
 and model-ladder tests must continue to pass.
 
+Documentation and configuration tests will also assert that:
+
+- `pi/settings.example.json` no longer registers the repository's `skills/`
+  directory explicitly,
+- documented OpenCode skill names are canonical rather than `weft-*`, and
+- the shared discovery path is documented for Codex, OpenCode, and Pi without
+  claiming Claude Code scans it.
+
 ## Success Criteria
 
-From a fresh Codex CLI session after following the documentation:
+After following the updated installation documentation and starting fresh
+harness sessions:
 
 - Codex loads the same global doctrine as the other harnesses.
-- All canonical skills are discoverable without copied files.
+- Codex, OpenCode, and Pi discover all canonical skills from
+  `~/.agents/skills/` without copied files or per-harness skill registrations.
+- OpenCode exposes the canonical bare skill names and no obsolete `weft-*`
+  aliases.
+- Claude Code continues to expose the skills through its local marketplace
+  namespaces.
 - Session startup injects only global memory and the current project's memory.
 - Resuming, clearing, or compacting a session restores that scoped baseline.
 - Missing optional memory prerequisites do not disrupt Codex.
