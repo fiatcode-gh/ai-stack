@@ -74,8 +74,11 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
   > pi-subagents registers custom agents as whole-object replacements — no
   > field-level merge — so this file carries a full copy of the built-in's
-  > description, tools and prompt. Diff it against upstream whenever
-  > `@tintinweb/pi-subagents` is bumped.
+  > description, tools and prompt. `tests/explore-upstream-drift.test.mjs`
+  > diffs it against the installed package's `dist/default-agents.js` on every
+  > run and fails on any difference, including upstream dropping or repointing
+  > the `haiku` pin this override exists to strip. It skips with a printed note
+  > when the package is not on disk, so a fresh clone stays green.
 
 ## Install
 

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import modelLadder, { CATALOGS, buildLadder } from "../pi/extensions/model-ladder.ts";
+import { readAgentMd } from "./helpers/agent-md.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -89,17 +90,9 @@ check("composed missing model leaves the prompt untouched", !noModelRun.result);
 // parameter outright whenever the config carries one (invocation-config.ts),
 // so a reinstated pin would silently disable provider-correct search dispatch.
 // Nothing else in the suite would catch it.
-const exploreSrc = readFileSync(path.join(here, "../pi/agents/Explore.md"), "utf8");
-const exploreLines = exploreSrc.split("\n");
-const fmEnd = exploreLines.indexOf("---", 1);
-check("Explore.md opens with frontmatter", exploreLines[0] === "---");
-check("Explore.md frontmatter is terminated", fmEnd > 0);
-// Comment lines are real YAML comments (pi parses frontmatter with the `yaml`
-// package), so they are not keys and are filtered out here.
-const exploreKeys = exploreLines
-	.slice(1, fmEnd)
-	.map((l) => l.trim())
-	.filter((l) => l !== "" && !l.startsWith("#"));
+const explorePath = path.join(here, "../pi/agents/Explore.md");
+const { keys: exploreKeys } = readAgentMd(explorePath);
+const exploreSrc = readFileSync(explorePath, "utf8");
 
 check("Explore.md declares no model", !exploreKeys.some((l) => l.startsWith("model:")));
 check("Explore.md keeps its description", exploreKeys.some((l) => l.startsWith("description:")));
