@@ -1019,6 +1019,18 @@ Read each rendering top to bottom and confirm all four:
 4. Both renderings end with the correct provider's cheap ref in the `Explore`
    paragraph (`zai/glm-4.7` and `minimax/MiniMax-M2.7`).
 
+> **Superseded after execution.** The reference output below is what this task
+> shipped. Two later commits changed the rendered text and the references were
+> deliberately not rewritten, so do not diff current output against them:
+> `38e9a4e` narrowed the dispatch paragraph's `review/reasoning` trigger to
+> `judgment-heavy work`, and `eb362e4` changed both top rungs from
+> `Use for review, planning, …` to `Use for planning, design synthesis,
+> high-risk review, …`. Both followed from a final-review finding that the
+> paragraph and the rung still told the model to escalate every review while the
+> new floor clause told it not to. The four properties above still hold and are
+> still the check that matters; render the ladder and read it rather than
+> comparing bytes.
+
 Expected reference output for `zai`:
 
 ```
