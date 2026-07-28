@@ -17,10 +17,13 @@ else
 fi
 
 for file in "$ROOT/README.md" "$ROOT/pi/README.md"; do
-	if grep -Fq '~/.agents/skills/' "$file"; then
-		pass "$(basename "$file") documents shared skill discovery"
+	label=${file#"$ROOT/"}
+	if grep -Fqx 'mkdir -p ~/.agents/skills' "$file" &&
+		grep -Fqx 'for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do' "$file" &&
+		grep -Fqx '  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"' "$file"; then
+		pass "$label documents canonical shared skill links"
 	else
-		fail "$(basename "$file") omits shared skill discovery"
+		fail "$label omits canonical shared skill links"
 	fi
 done
 
