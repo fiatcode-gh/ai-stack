@@ -99,15 +99,37 @@ const mmxBadKey = {
 	killed: false,
 };
 const mmxMissing = { stdout: "", code: 1, killed: false };
+// Envelope says code:3 (logged out) but the exit code disagrees — pins the
+// discriminator to the parsed envelope, not `res.code`. Without this fixture,
+// swapping `err.code === 3` for `res.code === 3` in readMinimaxFetch would
+// still pass every other check.
+const mmxLoggedOutMismatchedExit = {
+	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
+	code: 1,
+	killed: false,
+};
 
 check("mmx ok -> ok with quota", (() => { const f = readMinimaxFetch(mmxOk); return f.kind === "ok" && f.quota.intervalRemainingPct === 66; })());
 check("mmx empty stdout + nonzero -> fatal not installed", (() => { const f = readMinimaxFetch(mmxMissing); return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx"; })());
 check("mmx error.code 3 -> fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOut); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
+check("mmx error.code 3 in envelope with mismatched exit code -> still fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOutMismatchedExit); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
 check("mmx other error envelope -> fatal auth failed", (() => { const f = readMinimaxFetch(mmxBadKey); return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth"; })());
 check("mmx exit 0 unparseable -> transient", readMinimaxFetch({ stdout: "{not json", code: 0, killed: false }).kind === "transient");
 check("mmx exit 0 no general row -> transient", readMinimaxFetch({ stdout: JSON.stringify({ model_remains: [{ model_name: "video" }] }), code: 0, killed: false }).kind === "transient");
 check("mmx killed (timeout) -> transient", readMinimaxFetch({ stdout: QUOTA_JSON, code: 0, killed: true }).kind === "transient");
 check("mmx nonzero with non-error stdout -> transient", readMinimaxFetch({ stdout: "some warning text", code: 1, killed: false }).kind === "transient");
+
+// readMinimaxFetch must be total: a malformed ExecResult (non-string stdout)
+// must classify, not throw — this is an exported pure function in a file whose
+// stated invariant is "nothing in the quota path throws".
+check("mmx stdout undefined (malformed ExecResult) -> fatal not installed, no throw", (() => {
+	const f = readMinimaxFetch({ stdout: undefined, code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
+check("mmx stdout non-string (malformed ExecResult) -> fatal not installed, no throw", (() => {
+	const f = readMinimaxFetch({ stdout: 42, code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
 
 // buildGroups / layout
 const plain = (toks) => toks.map((t) => t.text).join("");
@@ -167,6 +189,23 @@ check("layout empty right group: no trailing pad", empty.length === 1 && empty[0
 
 let gap1 = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 12, meas, trunc);
 check("layout gap==1 boundary stays full one line", gap1.length === 1 && gap1[0] === "BRANCH USAGE");
+
+// layout: an `unavailable` quota state's label goes through the actual full ->
+// compact ladder, not just the raw rightFull/rightCompact token arrays — the
+// design doc's testing list promises this explicitly.
+const unavailLeft = [{ text: "left", color: null }];
+const unavailFull = [{ text: "mmx logged out", color: null }];
+const unavailCompact = [{ text: "mmx auth", color: null }];
+const unavailGroups = { leftFull: unavailLeft, leftCompact: unavailLeft, rightFull: unavailFull, rightCompact: unavailCompact };
+
+let unavailWide = layout(unavailGroups, 25, meas, trunc);
+check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("mmx logged out")));
+
+let unavailNarrow = layout(unavailGroups, 14, meas, trunc);
+check(
+	"layout unavailable: compact label rendered on a narrow line",
+	unavailNarrow.some((l) => l.includes("mmx auth")) && !unavailNarrow.some((l) => l.includes("mmx logged out")),
+);
 
 // sumTokenStats / buildStatsLine
 const usages = [
