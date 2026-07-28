@@ -381,11 +381,16 @@ export function layout(
 const POLL_MS = 60_000; // mmx quota refresh
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
 const MMX_TIMEOUT_MS = 8_000;
+const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
+const FETCH_TIMEOUT_MS = 8_000;
 
 export default async function (pi: ExtensionAPI) {
 	const { truncateToWidth, visibleWidth } = await import("@earendil-works/pi-tui");
+	const { readFileSync } = await import("node:fs");
 	let thinkingLevel = "";
-	let quota: Quota | null = null;
+	let quotaState: QuotaState = { kind: "none" };
+	let provider: string | undefined;
+	let requestRender: (() => void) | null = null;
 	let changes: { added: number; removed: number } | null = null;
 	let tokenStats: TokenStats = sumTokenStats([]);
 
@@ -393,15 +398,44 @@ export default async function (pi: ExtensionAPI) {
 		thinkingLevel = event.level;
 	});
 
+	pi.on("model_select", async (event) => {
+		const next = event.model?.provider;
+		if (next === provider) return; // same provider, keep the cached gauges
+		provider = next;
+		// Drop the previous provider's numbers immediately rather than letting
+		// them ride until the next poll — and stop a first-fetch failure on the
+		// new provider from falling back to the old provider's cache.
+		quotaState = { kind: "none" };
+		await refreshQuota();
+		requestRender?.();
+	});
+
 	// exec lives on the ExtensionAPI (pi.exec), NOT on ctx. ExecResult fields
 	// are { stdout, stderr, code, killed } — success is `code === 0`.
-	const refreshQuota = async () => {
+	const fetchMinimax = async (): Promise<QuotaFetch> =>
+		readMinimaxFetch(
+			await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS }),
+		);
+
+	const fetchZai = async (): Promise<QuotaFetch> => {
+		const key = readZaiKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return ZAI_NO_KEY;
 		try {
-			const res = await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS });
-			if (res.code === 0) quota = parseMinimaxQuota(res.stdout);
+			const res = await fetch(QUOTA_URL, {
+				headers: { Authorization: key, "Accept-Language": "en-US,en", "Content-Type": "application/json" },
+				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			});
+			return readZaiFetch(res.status, await res.text());
 		} catch {
-			/* missing tool / timeout: leave last known quota, never throw */
+			return readZaiFetch(null, "");
 		}
+	};
+
+	// Never throws: every fault resolves into a QuotaFetch variant.
+	const refreshQuota = async () => {
+		if (provider === "minimax") quotaState = applyFetch(quotaState, await fetchMinimax());
+		else if (provider === "zai") quotaState = applyFetch(quotaState, await fetchZai());
+		else quotaState = { kind: "none" };
 	};
 
 	const refreshChanges = async () => {
@@ -426,10 +460,12 @@ export default async function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		thinkingLevel = pi.getThinkingLevel();
+		provider = ctx.model?.provider;
 		await Promise.all([refreshQuota(), refreshChanges()]);
 		refreshTokenStats(ctx);
 
 		ctx.ui.setFooter((tui, _theme, footerData) => {
+			requestRender = () => tui.requestRender();
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
 				tui.requestRender();
@@ -441,6 +477,7 @@ export default async function (pi: ExtensionAPI) {
 					unsubBranch();
 					clearInterval(poll);
 					clearInterval(tick);
+					requestRender = null;
 				},
 				invalidate() {},
 				render(width: number): string[] {
@@ -452,7 +489,7 @@ export default async function (pi: ExtensionAPI) {
 						effort: thinkingLevel,
 						contextTokens: usage?.tokens ?? null,
 						contextWindow: usage?.contextWindow ?? null,
-						quota: quota ? { kind: "ok", quota } : { kind: "none" },
+						quota: quotaState,
 						now: Date.now(),
 					};
 					const inner = Math.max(0, width - 2);
