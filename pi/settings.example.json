@@ -1,6 +1,6 @@
 {
-  "defaultProvider": "minimax",
-  "defaultModel": "MiniMax-M3",
+  "defaultProvider": "zai",
+  "defaultModel": "glm-5.2",
   "skills": [
     "~/Development/Projects/fiatcode/ai-stack/skills"
   ],
@@ -16,6 +16,7 @@
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:pi-web-access",
     "npm:pi-lens",
-    "npm:@hypabolic/pi-hypa"
+    "npm:@hypabolic/pi-hypa",
+    "npm:@ayulab/pi-rewind"
   ]
 }
