@@ -55,8 +55,25 @@ check("projectKey: empty override falls through", projectKey("/", { WEFT_PROJECT
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ai-memory-"));
 try {
 	const project = path.join(tempRoot, "sample-project");
+	const gitDir = path.join(project, ".git");
 	fs.mkdirSync(project);
-	fs.mkdirSync(path.join(project, ".git"));
+	fs.mkdirSync(gitDir);
+	fs.mkdirSync(path.join(gitDir, "objects", "info"), { recursive: true });
+	fs.mkdirSync(path.join(gitDir, "objects", "pack"), { recursive: true });
+	fs.mkdirSync(path.join(gitDir, "refs", "heads"), { recursive: true });
+	fs.mkdirSync(path.join(gitDir, "refs", "tags"), { recursive: true });
+	fs.writeFileSync(path.join(gitDir, "HEAD"), "ref: refs/heads/main\n");
+	fs.writeFileSync(
+		path.join(gitDir, "config"),
+		"[core]\n\trepositoryformatversion = 0\n\tbare = false\n",
+	);
+	check(
+		"projectKey: fixture has git metadata",
+		fs.existsSync(path.join(gitDir, "HEAD")) &&
+			fs.existsSync(path.join(gitDir, "config")) &&
+			fs.existsSync(path.join(gitDir, "objects")) &&
+			fs.existsSync(path.join(gitDir, "refs", "heads")),
+	);
 	check("projectKey: git repo basename", projectKey(project, {}) === "sample-project");
 } finally {
 	fs.rmSync(tempRoot, { recursive: true, force: true });
