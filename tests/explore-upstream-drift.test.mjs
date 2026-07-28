@@ -76,6 +76,34 @@ check(
 	`  ours:     ${JSON.stringify(ourTools)}\n  upstream: ${JSON.stringify(up.builtinToolNames)}`,
 );
 
+// Our override declares neither `extensions:` nor `skills:`, so both resolve
+// through inheritField(undefined) -> true (custom-agents.ts:67,69) and only
+// coincide with upstream's explicit `true` by luck. If upstream ever narrows
+// either to a scoped list (or `false`), our override keeps the permissive
+// `true` silently — the same failure shape as the model pin, but for tool and
+// skill scoping instead of the model tier.
+check(
+	"upstream still grants extensions: true (unscoped)",
+	up.extensions === true,
+	`  upstream extensions is now ${JSON.stringify(up.extensions)}.\n` +
+		"  Our override declares no `extensions:` key, so it inherits `true`\n" +
+		"  (inheritField(undefined), custom-agents.ts:67) regardless of what upstream\n" +
+		"  says. If upstream has narrowed this, our override is now silently\n" +
+		"  over-permissive. Re-read inheritField in custom-agents.ts before changing\n" +
+		"  this assertion.",
+);
+
+check(
+	"upstream still grants skills: true (unscoped)",
+	up.skills === true,
+	`  upstream skills is now ${JSON.stringify(up.skills)}.\n` +
+		"  Our override declares no `skills:` key, so it inherits `true`\n" +
+		"  (inheritField(undefined), custom-agents.ts:69) regardless of what upstream\n" +
+		"  says. If upstream has narrowed this, our override is now silently\n" +
+		"  over-permissive. Re-read inheritField in custom-agents.ts before changing\n" +
+		"  this assertion.",
+);
+
 check(
 	"display_name matches upstream",
 	fm.display_name === up.displayName,
