@@ -191,10 +191,15 @@ as "comparable to Claude Sonnet" and "recommended for daily development tasks"
 
 So the correct reconciliation is not "this harness has two tiers, treat cheap
 as mid" — which concedes that our cheap rung carries the hazard the floor
-exists to avoid. It is that **our cheap rung already *is* a mid-tier model**,
-and there is no rung beneath it to be floored away from. That also repairs a
-framing defect in our own rung text: "cheap and fast" invites precisely the
-bottom-tier reading SKILL.md warns about.
+exists to avoid. The floor is satisfied **structurally**: nothing on the list
+sits below the cheap rung, so a mid-tier floor cannot push a dispatch up to the
+top rung. That framing is true by construction of `CATALOGS`, holds identically
+for both providers, and — unlike asserting a capability class — requires no
+positioning claim for `MiniMax-M2.7`, for which none is sourced.
+
+The Z.ai evidence still matters, but as *supporting* material rather than the
+mechanism: it is why resolving downward is right rather than a cost dodge, and
+it belongs on the `zai` rung where it is sourced.
 
 ## Architecture
 
@@ -321,14 +326,32 @@ diff, and a warning in a 200-check suite is a warning nobody reads.
 rationale are untouched. Two text edits:
 
 `doctrine()` gains a third paragraph, provider-independent so it renders
-identically for both catalogs:
+identically for both catalogs, inserted before the existing `Explore`
+paragraph:
 
 ```
-This harness has two rungs, not three. The cheap rung is a **mid-tier** model,
-not a bottom-tier one — where a skill sets a mid-tier floor (superpowers'
-subagent-driven-development floors reviewers and implementers working from
-prose there), the cheap rung satisfies it. There is no rung below it to avoid.
+This harness exposes two rungs, not three. When a skill sets a *mid-tier floor*
+— superpowers' subagent-driven-development floors reviewers and prose-driven
+implementers there — the cheap rung satisfies it: nothing on this list sits
+below it, so the floor cannot push you up to the top rung. Treat it as a floor
+and not a ceiling — step up when the diff or the decision carries real risk,
+not for every review.
 ```
+
+This wording is the third draft, and the two it replaces were discarded by the
+mandated read-it-as-the-model step rather than by review:
+
+- Draft 1 asserted "the cheap rung is a **mid-tier** model, not a bottom-tier
+  one". Rendered in place, it **contradicted the paragraph above it**, which
+  says "step up a tier for review/reasoning" — one paragraph told the reader to
+  escalate reviews, the next told them the cheap rung was fine for reviewers.
+- Draft 2 fixed the contradiction with an explicit floor-not-ceiling sentence
+  but kept the capability assertion, which on the `minimax` render became an
+  unsourced claim about `MiniMax-M2.7`.
+
+The third draft resolves both: it is structural, so it neither contradicts the
+escalation advice nor claims a capability class. Recorded because substring
+assertions would have passed on all three.
 
 The `zai` cheap rung gains the sourced positioning claim:
 
@@ -342,9 +365,10 @@ The `minimax` rungs are **unchanged**. There is no sourced positioning claim
 for `MiniMax-M2.7` — the preceding spec records only that the registry lists M3
 and M2.7 at identical token cost and that the user verified M2.7 as cheaper on
 their plan. Asserting a capability class for it would be model recall, which is
-what the module header forbids. The asymmetry is deliberate: the generic clause
-in the doctrine carries the reconciliation for both providers, and only `zai`
-carries evidence for *why*.
+what the module header forbids. The asymmetry is deliberate and only works
+because the doctrine clause is structural: it carries the reconciliation for
+both providers without claiming anything about either model, and only `zai`
+carries sourced evidence for why resolving downward is sound.
 
 ### 6. Docs
 
@@ -495,8 +519,13 @@ cheap enough to be worth an interrupt.
 **Reconcile item 3 as "two tiers only, treat the cheap rung as both cheap and
 mid".** The brief's proposed clause. Rejected on reasoning rather than outcome:
 it resolves to the same rung, but concedes that our cheap rung carries the
-turn-count hazard SKILL.md's floor exists to avoid. Saying the cheap rung *is*
-mid-tier is both accurate and self-explaining to the receiving model.
+turn-count hazard SKILL.md's floor exists to avoid.
+
+**Assert in the doctrine that the cheap rung is a mid-tier model.** The first
+two drafts of the replacement clause. Rejected for the two defects recorded in
+the architecture section above — a contradiction with the escalation advice one
+paragraph up, and an unsourced capability claim on the `minimax` render. The
+structural framing gets the same dispatch outcome with neither.
 
 **Add a `mid` rung to both catalogs.** Rejected for `zai` by the preceding
 spec's own analysis: `glm-5-turbo` deducts the same 2-3× as `glm-5.2`, so it is
