@@ -96,7 +96,7 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 - **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
   the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
-  `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`).
+  `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
 
 Plus the shared skill links and two Pi-specific symlinks — a per-file one for
 the global doctrine, and a whole-directory one for the agent definitions:
