@@ -3,10 +3,12 @@
  *
  * A ccstatusline-faithful, responsive footer for the pi harness. Reproduces the
  * user's ccstatusline segments (git branch/changes, model, thinking effort,
- * context length) and their exact Tango truecolor palette, plus MiniMax usage
- * quotas from the `mmx` CLI (block + weekly gauges). Single line, left/right
- * justified; degrades full -> compact -> two lines as the terminal narrows,
- * never dropping a segment.
+ * context length) and their exact Tango truecolor palette, plus provider-aware
+ * usage quotas that follow the active model: MiniMax block + weekly gauges via
+ * the `mmx` CLI on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
+ * `zai` model, and no right-hand group on any other provider. Single line,
+ * left/right justified; degrades full -> compact -> two lines as the terminal
+ * narrows, never dropping a segment.
  *
  * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
  * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
@@ -143,7 +145,11 @@ export function readMinimaxFetch(res: { stdout: string; code: number; killed: bo
 			: { kind: "fatal", full: "mmx auth failed", compact: "mmx auth" };
 	}
 	if (res.code !== 0) {
-		return res.stdout.trim() === ""
+		// A malformed ExecResult (non-string stdout) is treated as absent stdout
+		// rather than crashing — this function must stay total, per the module's
+		// "nothing in the quota path throws" invariant.
+		const stdout = typeof res.stdout === "string" ? res.stdout : "";
+		return stdout.trim() === ""
 			? { kind: "fatal", full: "mmx not installed", compact: "no mmx" }
 			: { kind: "transient" };
 	}
@@ -449,7 +455,16 @@ export default async function (pi: ExtensionAPI) {
 		}
 	};
 
-	// Never throws: every fault resolves into a QuotaFetch variant.
+	// Never throws: every fault resolves into a QuotaFetch variant. `fetchMinimax`
+	// and `fetchZai` are already guarded internally, but a rejection from either
+	// (e.g. `pi.exec` failing to spawn — EMFILE/EACCES, not just a missing
+	// binary) is caught right here at the single fold site, rather than
+	// duplicated into both fetchers, and folded in as `transient` exactly like a
+	// timeout. This matters because `session_start` awaits this via
+	// `Promise.all`: an uncaught rejection here would throw out of that handler
+	// and `ctx.ui.setFooter` would never run, losing the whole footer for the
+	// session — a strict downgrade from `main`, which merely left the gauges
+	// blank on the same fault.
 	//
 	// Guarded by `quotaGuard` so a slow response from a provider that has since
 	// been switched away from (or polled again) cannot land and clobber newer
@@ -463,7 +478,9 @@ export default async function (pi: ExtensionAPI) {
 			quotaState = { kind: "none" };
 			return;
 		}
-		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai());
+		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai()).catch(
+			(): QuotaFetch => ({ kind: "transient" }),
+		);
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
 		quotaState = applyFetch(quotaState, fetched);
 	};
