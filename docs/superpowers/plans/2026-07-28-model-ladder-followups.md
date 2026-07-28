@@ -692,26 +692,49 @@ printf '\n'
 node "$HERE/explore-upstream-drift.test.mjs"
 ```
 
-- [ ] **Step 4: Run it and confirm it passes on a clean tree**
+- [ ] **Step 4: Red phase — break the file first, then watch the guard fail**
 
-Run: `node tests/explore-upstream-drift.test.mjs`
-Expected: PASS, `8/8 passed` (the seven checks plus the Explore-exists check).
+A drift guard compares our copy against upstream, and they match today, so it
+would pass the moment it is written. Writing it and running it green proves
+nothing. Drive a real red phase by breaking the input **before** the first green
+run:
 
-Green-on-arrival is expected here — the override was byte-identical at 0.14.3.
-Step 5 is what proves the guard is not vacuous.
+```sh
+cp pi/agents/Explore.md /tmp/Explore.md.bak
+sed -i 's/Fast read-only search agent/Fast read-only SEARCH agent/' pi/agents/Explore.md
+node tests/explore-upstream-drift.test.mjs; echo "exit=$? (want 1)"
+```
 
-- [ ] **Step 5: Prove each assertion actually fires (the red phase)**
+Expected: FAIL on `description matches upstream`, printing both strings, exit 1.
+If it passes here, the guard is vacuous — fix the guard, not the fixture.
+
+Then restore and confirm green:
+
+```sh
+cp /tmp/Explore.md.bak pi/agents/Explore.md
+git diff --stat pi/agents/Explore.md   # MUST be empty
+node tests/explore-upstream-drift.test.mjs; echo "exit=$? (want 0)"
+```
+
+Expected: PASS, `8/8 passed` (the seven field checks plus the Explore-exists
+check), exit 0. Green-on-arrival after restoring is correct — the override was
+byte-identical to upstream at 0.14.3.
+
+- [ ] **Step 5: Prove every *other* assertion also fires**
+
+One red proves the harness works; it does not prove the remaining assertions are
+wired to anything. Mutate each remaining field in turn, confirm red, restore.
+Never leave a mutation behind.
 
 A guard that has never gone red is not a guard. Mutate one side at a time in a
 **scratch copy**, confirm red, then restore. Never leave a mutation behind.
 
+`/tmp/Explore.md.bak` from Step 4 is the restore source; re-create it if gone.
+
 ```sh
 cp pi/agents/Explore.md /tmp/Explore.md.bak
 
-# 1. description drift
-sed -i 's/Fast read-only search agent/Fast read-only SEARCH agent/' pi/agents/Explore.md
-node tests/explore-upstream-drift.test.mjs; echo "exit=$? (want 1)"
-cp /tmp/Explore.md.bak pi/agents/Explore.md
+# 1. description drift — already proven in Step 4, not repeated here.
 
 # 2. tool list drift
 sed -i 's/^tools: read, bash, grep, find, ls$/tools: read, bash, grep, find/' pi/agents/Explore.md
@@ -731,7 +754,7 @@ cp /tmp/Explore.md.bak pi/agents/Explore.md
 git diff --stat pi/agents/Explore.md   # MUST be empty
 ```
 
-Expected: `exit=1` on all four, each naming the specific failed check, and an
+Expected: `exit=1` on all three, each naming the specific failed check, and an
 empty `git diff` at the end.
 
 The upstream pin assertion cannot be mutated by editing our file. Prove it
