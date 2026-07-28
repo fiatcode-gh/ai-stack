@@ -13,6 +13,8 @@ import {
 	readMinimaxFetch,
 	parseZaiQuota,
 	readZaiKey,
+	readZaiFetch,
+	ZAI_NO_KEY,
 	buildGroups,
 	layout,
 	BRANCH_SYMBOL,
@@ -259,6 +261,15 @@ check("zai key bad json -> null", readZaiKey({ HOME: "/h" }, () => "{not json") 
 check("zai key no zai entry -> null", readZaiKey({ HOME: "/h" }, authJson({ minimax: { key: "mm-1" } })) === null);
 check("zai key non-string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: 42 } })) === null);
 check("zai key empty string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: "" } })) === null);
+
+// readZaiFetch
+check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.intervalRemainingPct === 97; })());
+check("zai 401 -> fatal auth failed", (() => { const f = readZaiFetch(401, ""); return f.kind === "fatal" && f.full === "zai auth failed" && f.compact === "zai auth"; })());
+check("zai 403 -> fatal auth failed", readZaiFetch(403, "").kind === "fatal");
+check("zai null status (threw/timeout) -> transient", readZaiFetch(null, "").kind === "transient");
+check("zai 500 -> transient", readZaiFetch(500, "").kind === "transient");
+check("zai 200 unparseable -> transient", readZaiFetch(200, "{not json").kind === "transient");
+check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

@@ -151,6 +151,21 @@ export function readMinimaxFetch(res: { stdout: string; code: number; killed: bo
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 
+/** No zai credential in auth.json — raised by the dispatcher before any HTTP call. */
+export const ZAI_NO_KEY: QuotaFetch = { kind: "fatal", full: "zai key missing", compact: "no key" };
+
+/**
+ * Classify a Z.ai quota HTTP attempt. `status === null` means the request threw
+ * or timed out. Only 401/403 are permanent; every other non-200 may recover on
+ * the next poll.
+ */
+export function readZaiFetch(status: number | null, body: string): QuotaFetch {
+	if (status === 401 || status === 403) return { kind: "fatal", full: "zai auth failed", compact: "zai auth" };
+	if (status !== 200) return { kind: "transient" };
+	const quota = parseZaiQuota(body);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
 /** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
 const ZAI_INTERVAL_UNIT = 3;
 const ZAI_WEEKLY_UNIT = 6;
