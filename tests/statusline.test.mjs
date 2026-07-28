@@ -10,6 +10,7 @@ import {
 	prettyModel,
 	parseNumstat,
 	parseQuota,
+	parseZaiQuota,
 	buildGroups,
 	layout,
 	BRANCH_SYMBOL,
@@ -154,6 +155,62 @@ check("statsline compact hitrate no decimal", buildStatsLine(st, true) === "↑3
 check("statsline omits zero parts", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 0, hitRate: null }) === "↑100");
 check("statsline suppresses CH when hitRate null despite cache", buildStatsLine({ input: 100, output: 0, cacheRead: 50, cacheWrite: 0, hitRate: null }) === "↑100 R50");
 check("statsline compact scales tokens", buildStatsLine({ input: 48200, output: 6100, cacheRead: 112700, cacheWrite: 0, hitRate: 89 }, true) === "↑48k ↓6k R113k CH89%");
+
+// parseZaiQuota — note Z.ai reports percent CONSUMED; we store REMAINING.
+const ZAI_JSON = JSON.stringify({
+	code: 200,
+	success: true,
+	data: {
+		level: "lite",
+		limits: [
+			{ type: "TIME_LIMIT", unit: 5, number: 1, usage: 100, remaining: 100, percentage: 0, nextResetTime: 1787592784986 },
+			{ type: "TOKENS_LIMIT", unit: 3, number: 5, percentage: 3, nextResetTime: 1785218214275 },
+			{ type: "TOKENS_LIMIT", unit: 6, number: 1, percentage: 30, nextResetTime: 1785519184998 },
+		],
+	},
+});
+
+let z = parseZaiQuota(ZAI_JSON);
+check("zai interval consumed 3 -> 97 remaining", z && z.intervalRemainingPct === 97);
+check("zai weekly consumed 30 -> 70 remaining", z && z.weeklyRemainingPct === 70);
+check("zai reset epochs", z && z.intervalEndMs === 1785218214275 && z.weeklyEndMs === 1785519184998);
+
+const zaiWith = (limits) => JSON.stringify({ data: { limits } });
+check(
+	"zai missing interval bucket -> null",
+	parseZaiQuota(zaiWith([{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 1 }])) === null,
+);
+check(
+	"zai missing weekly bucket -> null",
+	parseZaiQuota(zaiWith([{ type: "TOKENS_LIMIT", unit: 3, percentage: 3, nextResetTime: 1 }])) === null,
+);
+check(
+	"zai TIME_LIMIT only -> null",
+	parseZaiQuota(zaiWith([{ type: "TIME_LIMIT", unit: 5, percentage: 0, nextResetTime: 1 }])) === null,
+);
+check("zai malformed json -> null", parseZaiQuota("{not json") === null);
+check("zai no limits array -> null", parseZaiQuota(JSON.stringify({ data: {} })) === null);
+check(
+	"zai non-numeric percentage -> null",
+	parseZaiQuota(
+		zaiWith([
+			{ type: "TOKENS_LIMIT", unit: 3, percentage: "3", nextResetTime: 1 },
+			{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 2 },
+		]),
+	) === null,
+);
+check(
+	"zai boundary 0 consumed -> 100 remaining, 100 consumed -> 0 remaining",
+	(() => {
+		const b = parseZaiQuota(
+			zaiWith([
+				{ type: "TOKENS_LIMIT", unit: 3, percentage: 0, nextResetTime: 1 },
+				{ type: "TOKENS_LIMIT", unit: 6, percentage: 100, nextResetTime: 2 },
+			]),
+		);
+		return b && b.intervalRemainingPct === 100 && b.weeklyRemainingPct === 0;
+	})(),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

@@ -114,6 +114,43 @@ export function parseQuota(json: string): Quota | null {
 	}
 }
 
+/** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
+const ZAI_INTERVAL_UNIT = 3;
+const ZAI_WEEKLY_UNIT = 6;
+
+/** Finite number or null — string digits must NOT slip through arithmetic. */
+function finiteNumber(v: unknown): number | null {
+	return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+/**
+ * Parse `GET /api/monitor/usage/quota/limit`; null on any fault.
+ *
+ * Z.ai reports percent CONSUMED where mmx reports percent REMAINING, so each
+ * bucket is converted with `100 - percentage`. Storing it raw would render
+ * "30%" weekly as "30% left" when it means "70% left" — a silently inverted
+ * gauge, worse than no gauge at all.
+ */
+export function parseZaiQuota(json: string): Quota | null {
+	try {
+		const limits = JSON.parse(json)?.data?.limits;
+		if (!Array.isArray(limits)) return null;
+		const bucket = (unit: number) =>
+			limits.find((l: { type?: string; unit?: number }) => l?.type === "TOKENS_LIMIT" && l?.unit === unit);
+		const interval = bucket(ZAI_INTERVAL_UNIT);
+		const weekly = bucket(ZAI_WEEKLY_UNIT);
+		if (!interval || !weekly) return null;
+		const ip = finiteNumber(interval.percentage);
+		const ie = finiteNumber(interval.nextResetTime);
+		const wp = finiteNumber(weekly.percentage);
+		const we = finiteNumber(weekly.nextResetTime);
+		if (ip === null || ie === null || wp === null || we === null) return null;
+		return { intervalRemainingPct: 100 - ip, intervalEndMs: ie, weeklyRemainingPct: 100 - wp, weeklyEndMs: we };
+	} catch {
+		return null;
+	}
+}
+
 export interface TokenStats {
 	input: number;
 	output: number;
