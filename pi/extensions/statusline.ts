@@ -285,7 +285,7 @@ export interface Snapshot {
 	effort: string;
 	contextTokens: number | null;
 	contextWindow: number | null;
-	quota: Quota | null;
+	quota: QuotaState;
 	now: number;
 }
 
@@ -325,16 +325,24 @@ export function buildGroups(s: Snapshot): {
 		return out;
 	};
 	const right = (compact: boolean): Token[] => {
-		if (!s.quota) return [];
-		return [
-			{ text: formatUsage(s.quota.intervalRemainingPct, compact), color: COLORS.cyanBright },
+		const st = s.quota;
+		if (st.kind === "none") return [];
+		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.cyanBright }];
+		// An "ok" whose interval reset has already passed is provably out of
+		// date — mark it stale even though no fetch failed. Expiry happens
+		// between polls, so it can only be detected here, at render.
+		const stale = st.kind === "stale" || s.now > st.quota.intervalEndMs;
+		const q = st.quota;
+		const gauges: Token[] = [
+			{ text: formatUsage(q.intervalRemainingPct, compact), color: COLORS.cyanBright },
 			sep(" "),
-			{ text: compactDuration(s.quota.intervalEndMs - s.now), color: COLORS.cyan },
+			{ text: compactDuration(q.intervalEndMs - s.now), color: COLORS.cyan },
 			sep(compact ? "|" : " | "),
-			{ text: formatUsage(s.quota.weeklyRemainingPct, compact), color: COLORS.cyanBright },
+			{ text: formatUsage(q.weeklyRemainingPct, compact), color: COLORS.cyanBright },
 			sep(" "),
-			{ text: compactDuration(s.quota.weeklyEndMs - s.now), color: COLORS.cyan },
+			{ text: compactDuration(q.weeklyEndMs - s.now), color: COLORS.cyan },
 		];
+		return stale ? [{ text: "~", color: COLORS.gray }, ...gauges] : gauges;
 	};
 	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
 }
@@ -444,7 +452,7 @@ export default async function (pi: ExtensionAPI) {
 						effort: thinkingLevel,
 						contextTokens: usage?.tokens ?? null,
 						contextWindow: usage?.contextWindow ?? null,
-						quota,
+						quota: quota ? { kind: "ok", quota } : { kind: "none" },
 						now: Date.now(),
 					};
 					const inner = Math.max(0, width - 2);

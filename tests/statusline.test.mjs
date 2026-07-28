@@ -118,7 +118,7 @@ const snap = {
 	effort: "high",
 	contextTokens: 241_400,
 	contextWindow: 1_000_000,
-	quota: { intervalRemainingPct: 66, intervalEndMs: 1_000_000, weeklyRemainingPct: 23, weeklyEndMs: 100_000_000 },
+	quota: { kind: "ok", quota: { intervalRemainingPct: 66, intervalEndMs: 1_000_000, weeklyRemainingPct: 23, weeklyEndMs: 100_000_000 } },
 	now: 0,
 };
 let g = buildGroups(snap);
@@ -130,11 +130,11 @@ check("left compact keeps separators tight", plain(g.leftCompact).includes("Opus
 check("right compact tightens percent", plain(g.rightCompact).includes("66%"));
 
 // hidden segments omitted
-let g2 = buildGroups({ ...snap, changes: null, contextTokens: null, quota: null });
+let g2 = buildGroups({ ...snap, changes: null, contextTokens: null, quota: { kind: "none" } });
 check("no changes segment when null", !plain(g2.leftFull).includes("(+"));
 check("no tokens segment when null", !plain(g2.leftFull).includes("241"));
 check("no context separator when tokens null", !plain(g2.leftFull).includes("high-"));
-check("empty right group when quota null", g2.rightFull.length === 0);
+check("empty right group when quota none", g2.rightFull.length === 0);
 
 let g3 = buildGroups({ ...snap, branch: null, changes: null });
 check("no leading separator when git group empty", plain(g3.leftFull).startsWith("Opus 4.8"));
@@ -286,6 +286,20 @@ check("applyFetch transient over ok -> stale keeps quota", (() => { const s = ap
 check("applyFetch transient over stale -> stays stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
 check("applyFetch transient over none -> unavailable", (() => { const s = applyFetch({ kind: "none" }, TRANSIENT); return s.kind === "unavailable" && s.full === "quota unavailable" && s.compact === "quota ?"; })());
 check("applyFetch transient over unavailable -> unavailable", applyFetch({ kind: "unavailable", full: "x", compact: "y" }, TRANSIENT).full === "quota unavailable");
+
+// right group renders QuotaState
+const withQuota = (state, now = 0) => plain(buildGroups({ ...snap, quota: state, now }).rightFull);
+const withQuotaCompact = (state, now = 0) => plain(buildGroups({ ...snap, quota: state, now }).rightCompact);
+const OKQ = { kind: "ok", quota: Q1 };
+
+check("ok renders gauges unprefixed", withQuota(OKQ) === "66.0% 16m | 23.0% 1d3h46m");
+check("stale prefixes a tilde", withQuota({ kind: "stale", quota: Q1 }).startsWith("~66.0%"));
+check("stale compact also prefixed", withQuotaCompact({ kind: "stale", quota: Q1 }).startsWith("~66%"));
+check("unavailable renders full label", withQuota({ kind: "unavailable", full: "mmx logged out", compact: "mmx auth" }) === "mmx logged out");
+check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable", full: "mmx logged out", compact: "mmx auth" }) === "mmx auth");
+check("none renders empty right group", buildGroups({ ...snap, quota: { kind: "none" } }).rightFull.length === 0);
+check("ok past interval reset downgrades to stale", withQuota(OKQ, Q1.intervalEndMs + 1).startsWith("~"));
+check("ok exactly at interval reset is not yet stale", withQuota(OKQ, Q1.intervalEndMs).startsWith("66.0%"));
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
