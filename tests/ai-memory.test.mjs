@@ -106,6 +106,17 @@ try {
 	check("projectKey: submodule -> own basename", projectKey(path.join(superp, "vendor", "mylib"), {}) === "mylib");
 	check("projectKey: superproject -> own basename", projectKey(superp, {}) === "superproj");
 
+	// Worktree of a BARE repo — the only shape that reaches the `.git`-suffix
+	// strip in mainRepoFromGitfile, because commondir resolves to "<repo>.git"
+	// rather than "<repo>/.git". Both implementations carry that branch and
+	// neither suite exercised it.
+	const bareRepo = path.join(sandbox, "mybare.git");
+	git(sandbox, "clone", "--bare", "-q", solo, bareRepo);
+	const bareWt = path.join(sandbox, "bare-checkout");
+	git(bareRepo, "worktree", "add", "--detach", "-q", bareWt, "HEAD");
+
+	check("projectKey: bare-repo worktree -> main repo name minus .git", projectKey(bareWt, {}) === "mybare");
+
 	// a malformed gitfile must degrade to the containing directory's name,
 	// never throw. git will not produce this, so it is hand-written.
 	const broken = path.join(sandbox, "broken-repo");
@@ -113,8 +124,28 @@ try {
 	fs.writeFileSync(path.join(broken, ".git"), "this is not a gitfile\n");
 	check("projectKey: malformed gitfile -> own basename", projectKey(broken, {}) === "broken-repo");
 
-	// no repository anywhere above -> ""
-	check("projectKey: outside any repo -> empty", projectKey(os.tmpdir(), {}) === "");
+	// no repository anywhere above -> "". Rooted at a directory this test creates
+	// rather than at os.tmpdir() itself: asserting on an ambient path silently
+	// depends on $TMPDIR never sitting inside a repo, which is the same
+	// environment coupling as the hardcoded "ai-stack" assertion this suite
+	// removed. The premise is asserted rather than assumed, so a sandbox that
+	// does have a repo above it fails on the premise with a readable name
+	// instead of making this check look like a behavior regression.
+	const orphan = path.join(sandbox, "not-a-repo", "deep");
+	fs.mkdirSync(orphan, { recursive: true });
+	let ancestor = sandbox;
+	let repoAbove = false;
+	for (;;) {
+		if (fs.existsSync(path.join(ancestor, ".git"))) {
+			repoAbove = true;
+			break;
+		}
+		const parent = path.dirname(ancestor);
+		if (parent === ancestor) break;
+		ancestor = parent;
+	}
+	check("projectKey fixture premise: the sandbox has no repo above it", !repoAbove);
+	check("projectKey: outside any repo -> empty", projectKey(orphan, {}) === "");
 } finally {
 	fs.rmSync(sandbox, { recursive: true, force: true });
 }
