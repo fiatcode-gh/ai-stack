@@ -44,12 +44,12 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
   MiniMax block + weekly quota from `mmx quota`; on a `zai` model, GLM Coding
   Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`
-  (credential read from `~/.pi/agent/auth.json` — i.e. whatever `pi /login`
-  stored, never an environment variable, honoring `$PI_AUTH_DIR` when set); on
-  any other provider, no usage
-  segments at all. Percentages are always **remaining**, normalized across
-  both providers — Z.ai reports *consumed*, so its numbers are inverted at the
-  reader boundary. Faults name their own fix instead of rendering an empty gap
+  (the key is read from `auth.json` under `$PI_AUTH_DIR`, else
+  `~/.pi/agent/` — i.e. whatever `pi /login` stored; the key itself never comes
+  from an environment variable); on any other provider, no usage segments at
+  all. Percentages are always **remaining**, normalized across both providers —
+  Z.ai reports *consumed*, so its numbers are inverted at the reader boundary.
+  Faults name their own fix instead of rendering an empty gap
   (`mmx not installed`, `mmx logged out`, `zai key missing`), and a transient
   failure keeps the last known values behind a `~`. Degrades full → compact →
   two lines as the terminal narrows, never dropping a segment. pi-specific
