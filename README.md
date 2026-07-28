@@ -7,7 +7,7 @@ Personal AI tooling stack — parallel to `server-stack` for self-hosted service
 ```
 ai-stack/
 ├── agents/                  canonical global doctrine (harness-agnostic)
-│   └── GLOBAL.md            symlinked to ~/.claude/CLAUDE.md + ~/.config/opencode/AGENTS.md
+│   └── GLOBAL.md            symlinked to Claude, Codex, OpenCode, and Pi native instruction files
 ├── skills/                  canonical SKILL.md sources (harness-agnostic)
 │   ├── journal-update/
 │   ├── find-todo/
@@ -17,8 +17,8 @@ ai-stack/
 │   ├── frontend-design/
 │   └── blog-post/
 ├── lib/                     shared harness-neutral logic
-│   └── ai-memory.ts         AI-memory scope slicing (pi + OpenCode adapters)
-├── hooks/                   harness-neutral hook scripts
+│   └── ai-memory.ts         AI-memory scope slicing for Pi and OpenCode (shell loader serves Claude and Codex)
+├── hooks/                   shared loader plus Claude and Codex session-start adapters
 ├── opencode/plugin/         OpenCode plugins (symlinked to ~/.config/opencode/plugin/)
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
@@ -29,17 +29,23 @@ ai-stack/
         └── skills/          symlinks back into ../../../../../skills/
 ```
 
-`skills/` is the single source of truth. Each harness's expected skill-discovery path symlinks back into `skills/` — `claude/marketplace/plugins/<plugin>/skills/<name>` inside this repo for Claude Code, `~/.config/opencode/skills/<name>` outside this repo for OpenCode. Edits happen in `skills/`; both harnesses pick up the change.
+`skills/` is the single source of truth. Claude Code's marketplace paths inside
+this repo (`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to
+them, while Codex, OpenCode, and Pi discover one `~/.agents/skills/<name>` link
+per canonical skill. Edits happen in `skills/`; all four harnesses pick up the
+change.
 
 Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint names both Claude Code's `Skill` tool and OpenCode's `skill` tool, sibling-skill references use bare names (`journal-update`, not `weft:journal-update`).
 
 ### Global doctrine — `agents/GLOBAL.md`
 
-`agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so both are symlinks back to this one:
+`agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so all four paths symlink back to this one:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.claude/CLAUDE.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.codex/AGENTS.md
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.config/opencode/AGENTS.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ```
 
 This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`~/Documents/fiat-codex/pages/AI Memory.md`, written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
@@ -91,31 +97,50 @@ Install:
 /plugin install blog-post@fiatcode
 ```
 
-### OpenCode
+### Shared skills — Codex, OpenCode, and Pi
 
-Skills registered at the user-config layer. The weft family uses a `weft-` directory prefix (OpenCode lacks Claude Code's `plugin:skill` namespacing); standalone skills like `frontend-design` keep their bare name:
-
-- `weft-journal-update`
-- `weft-find-todo`
-- `weft-retrofit`
-- `weft-memory-update`
-- `weft-recall-memory`
-- `frontend-design`
-- `blog-post`
-
-Symlinks live outside this repo, at `~/.config/opencode/skills/`:
+All three harnesses natively discover user skills from `~/.agents/skills/`.
+Link each canonical skill there so unrelated cross-agent skills can coexist:
 
 ```sh
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/journal-update   ~/.config/opencode/skills/weft-journal-update
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/find-todo        ~/.config/opencode/skills/weft-find-todo
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/retrofit         ~/.config/opencode/skills/weft-retrofit
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/memory-update  ~/.config/opencode/skills/weft-memory-update
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/recall-memory  ~/.config/opencode/skills/weft-recall-memory
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/frontend-design  ~/.config/opencode/skills/frontend-design
-ln -s ~/Development/Projects/fiatcode/ai-stack/skills/blog-post        ~/.config/opencode/skills/blog-post
+mkdir -p ~/.agents/skills
+for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do
+  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
+done
 ```
 
-OpenCode registers skills by directory name; the SKILL.md frontmatter `name:` field stays harness-neutral (`journal-update`, etc.) so it doesn't conflict with Claude Code's `weft:journal-update` resolution. Verified working on OpenCode 1.15.5.
+Claude Code remains on the local marketplace below; it does not currently
+document `~/.agents/skills/` as a discovery source.
+
+### OpenCode
+
+OpenCode discovers the shared skills using their canonical bare names:
+
+- `journal-update`
+- `find-todo`
+- `retrofit`
+- `memory-update`
+- `recall-memory`
+- `memory-gc`
+- `frontend-design`
+- `blog-post`
+- `forgejo`
+
+Earlier installations used `~/.config/opencode/skills/weft-*` aliases. Remove
+those obsolete links after installing the shared links; OpenCode now exposes
+the canonical bare names listed above. The AI-memory plugin remains
+OpenCode-specific.
+
+```sh
+rm ~/.config/opencode/skills/weft-journal-update
+rm ~/.config/opencode/skills/weft-find-todo
+rm ~/.config/opencode/skills/weft-retrofit
+rm ~/.config/opencode/skills/weft-memory-update
+rm ~/.config/opencode/skills/weft-recall-memory
+```
+
+OpenCode exposes the canonical directory names; the SKILL.md frontmatter
+`name:` fields stay harness-neutral. Verified working on OpenCode 1.15.5.
 
 For memory recall, OpenCode runs a plugin — `opencode/plugin/ai-memory.ts`, symlinked into its plugin directory:
 
@@ -124,7 +149,7 @@ mkdir -p ~/.config/opencode/plugin
 ln -sfn ~/Development/Projects/fiatcode/ai-stack/opencode/plugin/ai-memory.ts ~/.config/opencode/plugin/ai-memory.ts
 ```
 
-It hooks `experimental.chat.system.transform` — the only hook that reaches the system prompt, since OpenCode has no session-start hook — and appends the project-scoped slice, giving parity with `load-ai-memory.sh` (Claude Code) and the pi extension. All three share the slicing contract in `lib/ai-memory.ts`; the plugin resolves the project key from `PluginInput.directory`. Being `experimental.`, the hook may churn upstream; `chat.message` is the stable fallback. The `weft-recall-memory` skill still provides on-demand depth for other projects.
+It hooks `experimental.chat.system.transform` — the only hook that reaches the system prompt, since OpenCode has no session-start hook — and appends the project-scoped slice, giving parity with the shared shell loader (Claude Code and Codex) and the Pi extension. Pi and OpenCode share the slicing contract in `lib/ai-memory.ts`; the plugin resolves the project key from `PluginInput.directory`. Being `experimental.`, the hook may churn upstream; `chat.message` is the stable fallback. The `recall-memory` skill still provides on-demand depth for other projects.
 
 This replaces the earlier `instructions` config entry, which included the hub file statically and so loaded the **full** hub unscoped — remove it from `~/.config/opencode/opencode.json` when installing the plugin, or the hub loads twice. As with the other adapters, a missing `$WEFT_GRAPH` or absent hub is a silent no-op. Verified on OpenCode 1.18.5.
 
@@ -132,20 +157,20 @@ This replaces the earlier `instructions` config entry, which included the hub fi
 
 Minimal adapter — a thin port of the `weft` hook layer onto the
 [@earendil-works/pi-coding-agent](https://pi.dev) terminal harness, plus
-the same single-source-of-truth wiring Claude Code and OpenCode use.
+the same single-source-of-truth wiring all four harnesses use.
 
-Install: two lines in `~/.pi/agent/settings.json` (merge with whatever's
-there) plus one AGENTS.md symlink. See [`pi/README.md`](./pi/README.md)
+Install: the extension/package settings in `~/.pi/agent/settings.json` (merge
+with whatever's there), shared skill links, plus one AGENTS.md symlink. See [`pi/README.md`](./pi/README.md)
 for the full instructions.
 
 What it does:
 
-- **Skills** — discovered from `skills/` via a single `skills:` array
-entry. pi implements the [Agent Skills standard](https://agentskills.io/specification),
-so the same SKILL.md files work across all three harnesses with no
-per-harness edits. Two SKILL.md files lost their Claude-Code-specific
-tool names in favor of harness-agnostic phrasing when this adapter
-landed — keep them out going forward.
+- **Skills** — discovered natively from `~/.agents/skills/`, shared with Codex
+and OpenCode. Pi implements the [Agent Skills standard](https://agentskills.io/specification),
+so the same SKILL.md files work across all four harnesses with no per-harness
+edits. Two SKILL.md files lost their Claude-Code-specific tool names in favor
+of harness-agnostic phrasing when this adapter landed — keep them out going
+forward.
 - **Doctrine** — `agents/GLOBAL.md` is symlinked to
 `~/.pi/agent/AGENTS.md` (pi reads it natively).
 - **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
@@ -154,8 +179,8 @@ appends `~/Documents/fiat-codex/pages/AI Memory.md` to the system
 prompt on every turn. Silent no-op when the hub is missing or empty —
 same failure-mode contract as the shell hook. `recall-memory` is the
 on-demand depth layer, same as on the other harnesses.
-- **Not** a `pi install`-able package. ai-stack stays a directory repo
-so all three harnesses share one artifact.
+- **Not** a `pi install`-able package. ai-stack stays a directory repo so all
+four harnesses share one artifact.
 
 ## Identity
 

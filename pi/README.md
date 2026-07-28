@@ -37,8 +37,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
   restart. Provider-specific knowledge, so it lives here — **not** in the shared
-  `agents/GLOBAL.md`, which Claude Code and OpenCode also read on different
-  models.
+  `agents/GLOBAL.md`, which Claude Code, Codex, and OpenCode also read on
+  different models.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
@@ -79,18 +79,24 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **`skills`** — `~/…/ai-stack/skills` (the harness-agnostic skill layer:
-  `journal-update`, `recall-memory`, `find-todo`, etc.).
+- **Skills** — discovered natively from `~/.agents/skills/`, shared with Codex
+  and OpenCode. The links in that directory point back to ai-stack's canonical
+  `skills/` directories.
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts`.
 - **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
   the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`).
 
-Plus two symlinks — a per-file one for the global doctrine, and a whole-directory
-one for the agent definitions:
+Plus the shared skill links and two Pi-specific symlinks — a per-file one for
+the global doctrine, and a whole-directory one for the agent definitions:
 
 ```sh
+mkdir -p ~/.agents/skills
+for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do
+  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
+done
+
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
@@ -111,9 +117,9 @@ did nothing (Report I, §5).
 
 ## Not a pi package
 
-ai-stack stays a directory repo — the same one Claude Code and OpenCode symlink
-into. pi consumes it via the `skills`/`extensions` settings + the superpowers
-package, not a `pi install` manifest. See the top-level [README](../README.md).
+ai-stack stays a directory repo. Pi consumes skills through native
+`~/.agents/skills/` discovery and consumes extensions through settings, not a
+`pi install` manifest. See the top-level [README](../README.md).
 
 ## History
 

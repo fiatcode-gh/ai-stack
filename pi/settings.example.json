@@ -2,9 +2,6 @@
   "defaultProvider": "zai",
   "defaultModel": "glm-5.2",
   "defaultThinkingLevel": "high",
-  "skills": [
-    "~/Development/Projects/fiatcode/ai-stack/skills"
-  ],
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",
