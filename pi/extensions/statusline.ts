@@ -389,6 +389,7 @@ export default async function (pi: ExtensionAPI) {
 	const { readFileSync } = await import("node:fs");
 	let thinkingLevel = "";
 	let quotaState: QuotaState = { kind: "none" };
+	let quotaGeneration = 0;
 	let provider: string | undefined;
 	let requestRender: (() => void) | null = null;
 	let changes: { added: number; removed: number } | null = null;
@@ -432,10 +433,23 @@ export default async function (pi: ExtensionAPI) {
 	};
 
 	// Never throws: every fault resolves into a QuotaFetch variant.
+	//
+	// Guarded by a monotonic generation counter captured at entry: every call
+	// bumps it and supersedes any earlier in-flight call, so a slow response
+	// from a provider that has since been switched away from (or polled again)
+	// cannot land and clobber newer state. A plain `provider` comparison would
+	// miss a rapid A -> B -> A switch, where `provider` returns to its
+	// original value but the in-flight A result is still stale.
 	const refreshQuota = async () => {
-		if (provider === "minimax") quotaState = applyFetch(quotaState, await fetchMinimax());
-		else if (provider === "zai") quotaState = applyFetch(quotaState, await fetchZai());
-		else quotaState = { kind: "none" };
+		const gen = ++quotaGeneration;
+		const p = provider;
+		if (p !== "minimax" && p !== "zai") {
+			quotaState = { kind: "none" };
+			return;
+		}
+		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai());
+		if (gen !== quotaGeneration) return; // superseded while in flight
+		quotaState = applyFetch(quotaState, fetched);
 	};
 
 	const refreshChanges = async () => {
