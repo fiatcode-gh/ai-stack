@@ -134,5 +134,14 @@ check("zai cheap rung carries the sourced Sonnet comparison", zai.includes("comp
 check("minimax claims no Sonnet-class capability", !mmx.includes("Sonnet"));
 check("minimax rungs stay unchanged", mmx.includes("2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work."));
 
+// No rung may pair review with the top rung categorically. The doctrine's floor
+// clause says not to escalate every review, so a rung description that lists
+// bare "review" among the strong rung's uses contradicts it — the last such
+// pairing in this text, and the one a model reads first.
+for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
+	check(`${provider}: top rung does not claim review categorically`, !ladder.includes("Use for review,"));
+	check(`${provider}: top rung qualifies review by risk`, ladder.includes("high-risk review"));
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

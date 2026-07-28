@@ -125,8 +125,11 @@ ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.codex/AGENTS
 
 Codex discovers the shared canonical skills from `~/.agents/skills/`; install
 the links in [Shared skills — Codex, OpenCode, and Pi](#shared-skills--codex-opencode-and-pi)
-above. Export `WEFT_GRAPH` before starting Codex so the session-start adapter
-can locate the AI Memory hub.
+above. `WEFT_GRAPH` must be visible to Codex for the session-start adapter to
+locate the AI Memory hub — set it once in `~/.config/environment.d/*.conf` (or
+your distro's user-environment equivalent) rather than exporting it per shell,
+so a Codex launched from a desktop entry inherits it too. The adapter silently
+skips injection when the variable is unset.
 
 Merge this fragment into `~/.codex/hooks.json`:
 

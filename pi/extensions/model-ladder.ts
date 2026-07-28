@@ -52,14 +52,14 @@ export interface Catalog {
 export const CATALOGS: Record<string, Catalog> = {
 	minimax: {
 		rungs: [
-			"1. `minimax/MiniMax-M3` — strongest reasoning. Use for review, planning, design synthesis, and any judgment-heavy or stuck work.",
+			"1. `minimax/MiniMax-M3` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
 			"2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work.",
 		].join("\n"),
 		cheapest: "minimax/MiniMax-M2.7",
 	},
 	zai: {
 		rungs: [
-			"1. `zai/glm-5.2` — strongest reasoning. Use for review, planning, design synthesis, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
+			"1. `zai/glm-5.2` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
 			"2. `zai/glm-4.7` — cheap and fast, 1× plan quota; comparable to Claude Sonnet and Z.ai's own recommendation for routine development. Use for bulk implementation and mechanical work.",
 		].join("\n"),
 		cheapest: "zai/glm-4.7",
