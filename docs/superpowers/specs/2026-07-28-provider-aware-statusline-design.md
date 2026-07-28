@@ -19,8 +19,14 @@ Make the gauges follow the active provider:
 - on a `zai` model → GLM Coding Plan 5-hour + weekly quota;
 - on any other provider → no right-hand group at all.
 
-Scope is the **quota data source only**. The layout engine, degradation ladder,
-colors, separators, left-hand group, and stats line are untouched.
+…and make the gauges honest about their own failures: distinguish "this provider
+has no quota source" from "the quota tool is missing", "you are logged out", and
+"I could not reach it just now" (see Error handling).
+
+Scope is the **right-hand group only** — its data sources and the state it can be
+in. The layout engine, degradation ladder, colors, separators, left-hand group
+and stats line are untouched; `buildGroups` changes only in how it derives the
+right-hand group's tokens.
 
 Non-goals: the GLM plan level (`"lite"`/`"pro"`/`"max"`) and the MCP tool quota
 (`TIME_LIMIT`, covering `search-prime`/`web-reader`/`zread`) — both omitted as
@@ -74,7 +80,7 @@ Piping Z.ai's number straight into the existing `formatUsage` (documented as
 "70% left" — a silently inverted gauge, a worse failure than the wrong-provider
 gauge being fixed.
 
-**Resolution:** normalize to *remaining* at the adapter boundary. MiniMax passes
+**Resolution:** normalize to *remaining* at the reader boundary. MiniMax passes
 through; Z.ai converts `100 − percentage`. This keeps the MiniMax display
 byte-identical, and pairs coherently with the adjacent countdown ("97% left,
 resets in 2h14m").
@@ -95,19 +101,44 @@ rather than replace two.
 
 ## Architecture
 
-One new seam in front of otherwise-unchanged code:
+One new seam in front of otherwise-unchanged layout code:
 
 ```
-ctx.model.provider ──> adapter ──> Quota | null ──> buildGroups (unchanged)
+ctx.model.provider ──> reader ──> QuotaFetch ──> applyFetch ──> QuotaState ──> buildGroups
 ```
 
-The `Quota` interface, `buildGroups`, `layout`, `formatUsage`, `compactDuration`
-and the whole degradation ladder are unmodified. Adapters are the only new unit.
+`layout`, `formatUsage`, `compactDuration`, the left-hand group, the stats line
+and the whole degradation ladder are unmodified. `buildGroups` changes only in
+how it derives the right-hand group.
 
-### 1. Pure parsers (`export`ed, unit-tested)
+### 0. State model
+
+The footer's right-hand group is driven by a discriminated state rather than
+`Quota | null`, so it can distinguish "no quota source", "cannot reach the quota
+source", and "the quota source says you are logged out":
+
+```ts
+type QuotaState =
+  | { kind: "ok";          quota: Quota }
+  | { kind: "stale";       quota: Quota }                    // transient fault, last-known values
+  | { kind: "unavailable"; full: string; compact: string }   // permanent, actionable
+  | { kind: "none" };                                        // provider has no quota source
+```
+
+Provider readers return a narrower per-attempt result, leaving the "do we have a
+cached value to fall back on" decision to a single reducer:
+
+```ts
+type QuotaFetch =
+  | { kind: "ok";        quota: Quota }
+  | { kind: "fatal";     full: string; compact: string }  // will not fix itself
+  | { kind: "transient" };                                // the next poll may succeed
+```
+
+### 1. Pure readers and parsers (`export`ed, unit-tested)
 
 `parseQuota` is renamed `parseMinimaxQuota` (behavior unchanged) and gains a
-sibling:
+sibling, plus a fault-classifying reader per provider:
 
 - `parseZaiQuota(json: string): Quota | null` — parses the envelope, locates
   `data.limits[]` entries by `unit === 3` (interval) and `unit === 6` (weekly),
@@ -117,10 +148,22 @@ sibling:
   any resulting field is not a number — matching `parseMinimaxQuota`'s contract
   exactly.
 
-Both stay pure and free of runtime pi imports, so Node's TS type-stripping can
+- `readMinimaxFetch(res: { stdout: string; code: number; killed: boolean }):
+  QuotaFetch` — classifies an `mmx` invocation (table below).
+
+- `readZaiFetch(status: number | null, body: string): QuotaFetch` — classifies
+  an HTTP attempt; `status === null` means the request threw or timed out.
+
+- `applyFetch(prev: QuotaState, next: QuotaFetch): QuotaState` — the reducer.
+  `ok` → `{kind:"ok"}`. `fatal` → `{kind:"unavailable"}`, **discarding any cached
+  quota** (a logged-out CLI must not keep rendering the numbers it returned ten
+  minutes ago). `transient` → `{kind:"stale", quota}` when `prev` carries a
+  quota, else `{kind:"unavailable", full:"quota unavailable", compact:"quota ?"}`.
+
+All stay pure and free of runtime pi imports, so Node's TS type-stripping can
 load the module in tests with no network and no `mmx` on PATH.
 
-A third pure helper keeps credential lookup testable:
+A further pure helper keeps credential lookup testable:
 
 - `readZaiKey(env: NodeJS.ProcessEnv, readFile: (p: string) => string): string |
   null` — resolves the auth dir as `env.PI_AUTH_DIR ?? \`${env.HOME}/.pi/agent\``
@@ -133,37 +176,94 @@ A third pure helper keeps credential lookup testable:
 
 A single async `refreshQuota()` switches on the tracked provider:
 
-| provider | fetch | parser | convention |
+| provider | attempt | reader | convention |
 | --- | --- | --- | --- |
-| `minimax` | `pi.exec("mmx", …)`, 8s timeout | `parseMinimaxQuota` | remaining — pass through |
-| `zai` | `fetch(QUOTA_URL, { headers, signal })`, 8s timeout | `parseZaiQuota` | consumed — `100 − percentage` |
-| anything else / `undefined` | — | — | sets `quota = null` |
+| `minimax` | `pi.exec("mmx", ["quota","show","--output","json","--non-interactive"])`, 8s timeout | `readMinimaxFetch` | remaining — pass through |
+| `zai` | `fetch(QUOTA_URL, { headers, signal })`, 8s timeout | `readZaiFetch` | consumed — `100 − percentage` |
+| anything else / `undefined` | — | — | sets `state = {kind:"none"}` |
 
-The zai branch no-ops (leaving quota untouched) when `readZaiKey` returns `null`
-or the response status is not 200.
+The result is folded in via `state = applyFetch(state, fetch)`.
 
 ### 3. Provider tracking
 
 - `session_start` seeds `provider = ctx.model?.provider` before the initial
   `refreshQuota()`.
 - A new `pi.on("model_select", …)` handler sets `provider = event.model.provider`
-  and, **when the provider actually changed**, clears `quota = null` before
-  awaiting a fresh `refreshQuota()`.
+  and, **when the provider actually changed**, resets `state = {kind:"none"}`
+  before awaiting a fresh `refreshQuota()`.
 
-Clearing on switch matters: without it, a MiniMax→GLM switch would keep showing
+Resetting on switch matters: without it, a MiniMax→GLM switch would keep showing
 the previous provider's gauges for up to the 60s poll interval — reintroducing
-the exact wrong-numbers bug in miniature. A model switch *within* the same
-provider leaves the cached quota in place (no flicker).
+the exact wrong-numbers bug in miniature. It also prevents the new provider's
+first transient failure from falling back to the *old* provider's cached numbers
+via the `stale` branch. A model switch *within* the same provider leaves the
+state intact (no flicker).
 
 ### 4. Error handling
 
-Unchanged contract, extended to the new failure modes: any fault — `mmx` absent,
-non-zero exit, HTTP error or non-200, malformed JSON, timeout/abort, missing or
-unreadable `auth.json`, no zai key — leaves the last known quota in place and
-never throws. Only an unrecognized provider deliberately sets `quota = null`.
+`pi.exec` **never rejects** — `execCommand` resolves a missing binary to
+`{stdout:"", stderr:"", code:1, killed:false}`. The existing `try/catch` around
+the mmx call is therefore dead code for the ENOENT case, and exit code alone
+cannot separate "not installed" from "ran and failed". The discriminator is
+**stdout**: a parseable `{"error":{…}}` envelope means mmx ran and reported a
+problem; empty stdout with a non-zero exit means mmx never ran.
 
-`buildGroups` already returns `[]` for a null quota, and `layout` already renders
-a left-group-only line with no padding, so "displays nothing" needs no new
+Observed `mmx quota show --output json --non-interactive` behavior (verified
+live, including with a scratch `HOME` to simulate a fresh machine):
+
+| state | exit | stdout |
+| --- | --- | --- |
+| logged in | `0` | `{"model_remains":[…]}` |
+| not logged in | `3` | `{"error":{"code":3,"message":"No credentials found.","hint":"Log in: mmx auth login"}}` |
+| bad/expired key | `1` | `{"error":{"code":1,"message":"API error: cookie is missing, log in again"}}` |
+| not installed | `1` | *(empty)* |
+
+Full classification:
+
+| condition | `QuotaFetch` | renders full / compact |
+| --- | --- | --- |
+| parsed OK | `ok` | `97.0% 2h14m \| 70.0% 3d11h` |
+| mmx: empty stdout, exit ≠ 0 | `fatal` | `mmx not installed` / `no mmx` |
+| mmx: `error.code === 3` | `fatal` | `mmx logged out` / `mmx auth` |
+| mmx: any other `error` envelope | `fatal` | `mmx auth failed` / `mmx auth` |
+| mmx: exit 0 but unparseable / no `general` row | `transient` | `~`-marked cache, else `quota unavailable` / `quota ?` |
+| mmx: `killed` (timeout) | `transient` | as above |
+| zai: `readZaiKey` → `null` | `fatal` | `zai key missing` / `no key` |
+| zai: HTTP 401 / 403 | `fatal` | `zai auth failed` / `zai auth` |
+| zai: `status === null` (threw/timed out), 5xx, other non-200 | `transient` | as above |
+| zai: 200 but `parseZaiQuota` → `null` | `transient` | as above |
+| provider not `minimax`/`zai` | — | `{kind:"none"}` → nothing |
+
+The `fatal` labels are permanent until the user acts, and each names its own
+fix. Rendering nothing for a logged-out CLI would be the same class of silent
+failure this change exists to remove — worse than the wrong-provider gauges,
+which were at least visible. Every marker is plain words: no state is encoded by
+hue, so the line stays legible in greyscale (consistent with the original
+statusline's deuteranomaly note).
+
+Nothing in this path throws. Network, exec, filesystem and JSON faults all
+resolve into one of the three `QuotaFetch` variants.
+
+### 5. Staleness
+
+`stale` renders the cached gauges prefixed with a single `~`
+(`~97.0% 2h14m | 70.0% 3d11h`) in both full and compact forms.
+
+`buildGroups` additionally downgrades `ok` → `stale` when
+`s.now > quota.intervalEndMs`. This is computed at render rather than in
+`applyFetch`, because expiry happens *between* polls and `now` only advances at
+render time.
+
+This closes a latent bug in the current extension: a failed refresh keeps
+rendering cached values as if fresh, and `compactDuration` clamps at `0m`, so
+once the cached reset time passes the footer shows `0m` indefinitely — reading
+as "quota exhausted right now" when it means "I have not been able to check".
+
+Recovery is the existing 60s poll; a transient fault self-heals and the `~`
+disappears. No backoff and no retry counter — YAGNI.
+
+`buildGroups` already returns `[]` for an empty right group and `layout` already
+renders a left-group-only line with no padding, so the `none` case needs no new
 layout code — that path exists and is covered by the current tests.
 
 ## Testing
@@ -182,6 +282,24 @@ TDD, red first:
 - `readZaiKey`: key present; `PI_AUTH_DIR` override honored; missing file
   (reader throws) → `null`; bad JSON → `null`; no `zai` entry → `null`;
   non-string key → `null`.
+- `readMinimaxFetch`: one case per row of the classification table, using the
+  literal stdout captured above — valid payload → `ok`; empty stdout + `code:1`
+  → `fatal` "mmx not installed"; the real `error.code:3` envelope → `fatal`
+  "mmx logged out"; the real `error.code:1` envelope → `fatal` "mmx auth
+  failed"; `code:0` with unparseable stdout → `transient`; `code:0` with a
+  payload lacking the `general` row → `transient`; `killed:true` → `transient`.
+- `readZaiFetch`: 200 + valid body → `ok`; 401 and 403 → `fatal` "zai auth
+  failed"; `status:null` → `transient`; 500 → `transient`; 200 + unparseable
+  body → `transient`.
+- `applyFetch`: `ok` replaces any prior state; `fatal` overwrites a cached
+  quota rather than preserving it (asserts the discard explicitly); `transient`
+  over an `ok`/`stale` prior → `stale` carrying the same quota; `transient` over
+  `none`/`unavailable` → `unavailable` "quota unavailable".
+- `buildGroups` right-group rendering: `ok` → unprefixed gauges; `stale` → the
+  same gauges with a leading `~`; `unavailable` → the label, full form on a wide
+  line and compact form on a narrow one; `none` → `[]`; and the expiry
+  downgrade — an `ok` state with `now > intervalEndMs` renders `~`-prefixed
+  without any fetch having failed.
 
 The pi wiring (the `model_select` handler, `fetch`, poller, `setFooter`) stays
 thin glue verified live, consistent with how the existing handlers are treated.
@@ -189,8 +307,10 @@ thin glue verified live, consistent with how the existing handlers are treated.
 Live verification checklist: on `zai/glm-5.2` the gauges show GLM 5h + weekly
 remaining and tick down; `/model` to a `minimax/*` model swaps to MiniMax gauges
 without a stale frame; `/model` to an OpenRouter model drops the right-hand group
-and leaves the left group correctly unpadded; a deliberately corrupted `auth.json`
-leaves the last-known gauges rather than crashing the footer.
+and leaves the left group correctly unpadded; renaming `mmx` off `PATH` shows
+`mmx not installed`; running pi with a scratch `HOME` shows `mmx logged out`; a
+`zai` entry removed from `auth.json` shows `zai key missing`; and a corrupted
+`auth.json` leaves the footer rendering rather than crashing it.
 
 ## Wiring (settings + README)
 
