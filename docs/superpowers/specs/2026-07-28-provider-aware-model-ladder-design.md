@@ -400,15 +400,29 @@ Not unit-testable; the user runs these.
 
 ## Wiring (agents dir, settings, README)
 
-**Symlink drift.** `~/.pi/agent/agents/Explore.md` is currently a *regular file
-copy*, not the symlink `pi/README.md` documents. Repository edits do not
-currently reach the live harness, which would make this change inert. Re-link it
-as part of the work:
+`~/.pi/agent/agents` is a directory symlink to `<repo>/pi/agents/`, so
+`~/.pi/agent/agents/Explore.md` and `<repo>/pi/agents/Explore.md` are the same
+file on disk — confirmed with `stat -c '%d %i'` on both paths, which report the
+same device and inode. Repo edits already reach the live harness immediately;
+there is nothing to re-link.
 
-```sh
-ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md \
-       ~/.pi/agent/agents/Explore.md
-```
+> **Correction (2026-07-28, post-implementation):** the first pass of this
+> section asserted `~/.pi/agent/agents/Explore.md` was a regular-file copy that
+> had drifted from the repo, on the strength of a probe that ran `stat`/`diff`
+> directly against that path and found a plain file whose content happened to
+> match the Task 2 changes rather than the pre-Task-2 baseline. That probe
+> answered the wrong question — it checked the *file's* type and contents, when
+> the question that mattered was one directory level up. `~/.pi/agent/agents`
+> is itself a symlink to `<repo>/pi/agents/`, making the two paths the same
+> inode; there was never any drift to fix. Because of that, Step 9 of the
+> Task 3 plan — `ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md
+> ~/.pi/agent/agents/Explore.md` — was invalid: run as written, it would have
+> resolved its target *through* the directory symlink back to the repo's own
+> file and replaced the git-tracked `pi/agents/Explore.md` with a symlink
+> pointing at itself. The command was never run. Step 9 was skipped as invalid
+> on this premise, and `pi/README.md` was corrected in Task 3 to document the
+> directory symlink (`ln -sfn .../pi/agents ~/.pi/agent/agents`) instead of a
+> per-file one.
 
 **`pi/settings.example.json`** — add `"defaultThinkingLevel": "high"` to match
 the live `~/.pi/agent/settings.json`. The `packages` set was diffed against live

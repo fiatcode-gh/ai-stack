@@ -67,7 +67,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   grep work. A config-level `model:` additionally makes pi-subagents discard the
   dispatch-time `model:` parameter outright, so stripping it is what lets the
   caller pick the provider-correct cheap tier named by the model ladder above.
-  Symlinked into `~/.pi/agent/agents/`.
+  The whole `agents/` directory is symlinked as `~/.pi/agent/agents`, so this
+  file (and any other agent definition here) is live without a per-file step.
 
   > pi-subagents registers custom agents as whole-object replacements — no
   > field-level merge — so this file carries a full copy of the built-in's
@@ -86,12 +87,18 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`).
 
-Plus the global-doctrine symlink:
+Plus two symlinks — a per-file one for the global doctrine, and a whole-directory
+one for the agent definitions:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
-ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md ~/.pi/agent/agents/Explore.md
+ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
+
+The second command links the whole `agents/` directory, not a single file — the
+`-n` matters on re-runs: without it, `ln -sf` would dereference the existing
+`~/.pi/agent/agents` symlink and nest a new link *inside* the target directory
+instead of replacing it.
 
 **Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
 per-call `model:`; the `model-ladder` extension is what makes it pick the cheap
