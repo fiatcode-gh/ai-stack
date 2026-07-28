@@ -35,7 +35,9 @@ them, while Codex, OpenCode, and Pi discover one `~/.agents/skills/<name>` link
 per canonical skill. Edits happen in `skills/`; all four harnesses pick up the
 change.
 
-Each `SKILL.md` is written harness-neutral — the top-of-file invocation hint names both Claude Code's `Skill` tool and OpenCode's `skill` tool, sibling-skill references use bare names (`journal-update`, not `weft:journal-update`).
+Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
+refers to the harness's native skill mechanism, and sibling-skill references
+use bare names (`journal-update`, not `weft:journal-update`).
 
 ### Global doctrine — `agents/GLOBAL.md`
 
@@ -111,6 +113,59 @@ done
 
 Claude Code remains on the local marketplace below; it does not currently
 document `~/.agents/skills/` as a discovery source.
+
+### Codex CLI
+
+Install the global doctrine in Codex's native instruction location:
+
+```sh
+mkdir -p ~/.codex
+ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.codex/AGENTS.md
+```
+
+Codex discovers the shared canonical skills from `~/.agents/skills/`; install
+the links in [Shared skills — Codex, OpenCode, and Pi](#shared-skills--codex-opencode-and-pi)
+above. Export `WEFT_GRAPH` before starting Codex so the session-start adapter
+can locate the AI Memory hub.
+
+Merge this fragment into `~/.codex/hooks.json`:
+
+```json
+{
+  "description": "Personal ai-stack lifecycle hooks.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ~/Development/Projects/fiatcode/ai-stack/hooks/codex-session-start.sh",
+            "statusMessage": "Loading scoped AI memory"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+If `~/.codex/hooks.json` already exists, merge the fragment; do not overwrite
+unrelated hooks. Start a new Codex session after changing discovery or
+configuration. Open `/hooks` and trust the exact new or changed hook definition.
+The hook runs on startup, resume, clear, and compact. Missing memory
+prerequisites silently skip injection, and `recall-memory` remains available
+for on-demand access.
+
+Verify the doctrine and shared skills:
+
+```sh
+codex --ask-for-approval never "Summarize the active global instructions and list the available ai-stack skills."
+```
+
+Then open `/hooks`, confirm the `SessionStart` handler is trusted, start Codex
+inside a repository whose basename has a matching AI Memory section, and ask it
+to summarize the stored project memory without invoking `recall-memory`.
 
 ### OpenCode
 

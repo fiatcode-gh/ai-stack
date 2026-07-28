@@ -5,7 +5,7 @@ description: Write an Astro-format blog post for the user's site at ~/Developmen
 
 # Blog Post — fiatcode.dev
 
-> **If you're reading this file because you Read it directly, stop.** This skill is meant to be invoked through your agent harness's skill mechanism (Claude Code's `Skill` tool, OpenCode's `skill` tool) so the harness knows it's active. Reading SKILL.md inline routes around the skill machinery and tends to silently drop guardrails.
+> **If you're reading this file because you Read it directly, stop.** This skill is meant to be invoked through your agent harness's native skill mechanism so the harness knows it's active. Reading SKILL.md inline routes around the skill machinery and tends to silently drop guardrails.
 
 > **Sibling skill** — `journal-update` is for the user's weft graph (terse, lowercase bullets). This skill is for *publishable* writing on `fiatcode.dev`. If the user says "log this" or "update weft", that's the other skill. If they say "write a post" or "blog this", you're in the right place.
 

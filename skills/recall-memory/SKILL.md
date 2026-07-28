@@ -34,7 +34,8 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start hook (Claude Code) and the pi extension inject a
+The session-start adapters (Claude Code and Codex), OpenCode plugin, and Pi
+extension inject a
 **scope-sliced** baseline each session — the `## Global` section plus the one
 `## [[Project]]` section matching the current working directory. So you normally
 have global memory and *this* project's memory without this skill, but **not**
