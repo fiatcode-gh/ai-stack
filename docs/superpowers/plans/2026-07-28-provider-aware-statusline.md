@@ -254,6 +254,13 @@ git commit -m "feat(pi): readZaiKey — resolve zai credential from pi auth.json
   - `export function parseMinimaxQuota(json: string): Quota | null` (renamed from `parseQuota`, body unchanged)
   - `export function readMinimaxFetch(res: { stdout: string; code: number; killed: boolean }): QuotaFetch`
 
+> ⚠️ **The paragraph below is WRONG and was corrected after implementation.**
+> `mmx` writes its error envelope to **stderr**, not stdout — the probe behind
+> this claim used `2>&1`, which merged the streams. Shipped behavior, the
+> corrected table, and the reasoning are in the design doc's §4 (Error
+> handling). `readMinimaxFetch`'s real signature also takes `stderr`. Left here
+> unedited as the record of what the plan actually said when it was executed.
+
 Observed `mmx quota show --output json --non-interactive` behavior, verified live: logged in → exit `0` + `{"model_remains":[…]}`; not logged in → exit `3` + `{"error":{"code":3,"message":"No credentials found."}}`; bad key → exit `1` + `{"error":{"code":1,…}}`; not installed → exit `1` + empty stdout. Exit code alone cannot separate "not installed" from "ran and failed" — **stdout is the discriminator**.
 
 - [ ] **Step 1: Write the failing test**
