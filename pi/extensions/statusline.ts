@@ -3,10 +3,12 @@
  *
  * A ccstatusline-faithful, responsive footer for the pi harness. Reproduces the
  * user's ccstatusline segments (git branch/changes, model, thinking effort,
- * context length) and their exact Tango truecolor palette, plus MiniMax usage
- * quotas from the `mmx` CLI (block + weekly gauges). Single line, left/right
- * justified; degrades full -> compact -> two lines as the terminal narrows,
- * never dropping a segment.
+ * context length) and their exact Tango truecolor palette, plus provider-aware
+ * usage quotas that follow the active model: MiniMax block + weekly gauges via
+ * the `mmx` CLI on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
+ * `zai` model, and no right-hand group on any other provider. Single line,
+ * left/right justified; degrades full -> compact -> two lines as the terminal
+ * narrows, never dropping a segment.
  *
  * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
  * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
@@ -96,7 +98,7 @@ export interface Quota {
 }
 
 /** Parse `mmx quota show --output json`; null on any fault. */
-export function parseQuota(json: string): Quota | null {
+export function parseMinimaxQuota(json: string): Quota | null {
 	try {
 		const data = JSON.parse(json);
 		const row = data?.model_remains?.find((m: { model_name?: string }) => m.model_name === "general");
@@ -109,6 +111,159 @@ export function parseQuota(json: string): Quota | null {
 		};
 		if (Object.values(q).some((v) => typeof v !== "number")) return null;
 		return q;
+	} catch {
+		return null;
+	}
+}
+
+/** One quota-refresh attempt, classified. `fatal` will not fix itself. */
+export type QuotaFetch =
+	| { kind: "ok"; quota: Quota }
+	| { kind: "fatal"; full: string; compact: string }
+	| { kind: "transient" };
+
+/**
+ * Find mmx's `{"error":{…}}` envelope in a stream, tolerating leading prose.
+ *
+ * The bad-key case prints human-readable warning lines before the JSON
+ * object, so a bare `JSON.parse(stream)` throws. Slicing from the first `{`
+ * to the end of the stream is sufficient for every captured payload — mmx
+ * never emits anything after the envelope. Not a general JSON scanner: it
+ * assumes (correctly, for this CLI) that the last brace-delimited value is
+ * the whole remaining tail.
+ */
+function findErrorEnvelope(stream: unknown): { code?: unknown } | null {
+	if (typeof stream !== "string") return null;
+	const start = stream.indexOf("{");
+	if (start === -1) return null;
+	try {
+		const err = (JSON.parse(stream.slice(start)) as { error?: unknown })?.error;
+		return err && typeof err === "object" ? (err as { code?: unknown }) : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Classify an `mmx quota show` invocation.
+ *
+ * pi.exec never rejects — a missing binary resolves to
+ * {stdout:"", stderr:"", code:1}, so the exit code alone cannot tell "not
+ * installed" from "ran and failed". mmx writes its `{"error":{…}}` envelope
+ * to STDERR (confirmed by capturing the streams separately), not stdout —
+ * stdout is empty on every non-zero-exit path. A parsed envelope in either
+ * stream means mmx ran and reported a problem; both streams truly blank on a
+ * non-zero exit means it never ran at all.
+ */
+export function readMinimaxFetch(res: { stdout: string; stderr: string; code: number; killed: boolean }): QuotaFetch {
+	if (res.killed) return { kind: "transient" };
+	// A malformed ExecResult (non-string stdout/stderr) is treated as absent
+	// rather than crashing — this function must stay total, per the module's
+	// "nothing in the quota path throws" invariant.
+	const stdout = typeof res.stdout === "string" ? res.stdout : "";
+	const stderr = typeof res.stderr === "string" ? res.stderr : "";
+	const err = findErrorEnvelope(stdout) ?? findErrorEnvelope(stderr);
+	if (err) {
+		// The envelope's own error.code is the discriminator, not the process
+		// exit code — mmx has been observed to disagree between the two.
+		return err.code === 3
+			? { kind: "fatal", full: "mmx logged out", compact: "mmx auth" }
+			: { kind: "fatal", full: "mmx auth failed", compact: "mmx auth" };
+	}
+	if (res.code !== 0) {
+		return stdout.trim() === "" && stderr.trim() === ""
+			? { kind: "fatal", full: "mmx not installed", compact: "no mmx" }
+			: { kind: "transient" };
+	}
+	const quota = parseMinimaxQuota(stdout);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
+/** No zai credential in auth.json — raised by the dispatcher before any HTTP call. */
+export const ZAI_NO_KEY: QuotaFetch = { kind: "fatal", full: "zai key missing", compact: "no key" };
+
+/**
+ * Classify a Z.ai quota HTTP attempt. `status === null` means the request threw
+ * or timed out. Only 401/403 are permanent; every other non-200 may recover on
+ * the next poll.
+ */
+export function readZaiFetch(status: number | null, body: string): QuotaFetch {
+	if (status === 401 || status === 403) return { kind: "fatal", full: "zai auth failed", compact: "zai auth" };
+	if (status !== 200) return { kind: "transient" };
+	const quota = parseZaiQuota(body);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
+/** What the right-hand group currently knows. `none` = provider has no quota source. */
+export type QuotaState =
+	| { kind: "ok"; quota: Quota }
+	| { kind: "stale"; quota: Quota }
+	| { kind: "unavailable"; full: string; compact: string }
+	| { kind: "none" };
+
+/**
+ * Fold one attempt into the running state.
+ *
+ * A `fatal` DISCARDS any cached quota: a logged-out CLI must say so, not keep
+ * rendering the numbers it returned ten minutes ago. A `transient` falls back
+ * to the last known values, which the renderer marks with a leading "~".
+ */
+export function applyFetch(prev: QuotaState, next: QuotaFetch): QuotaState {
+	if (next.kind === "ok") return { kind: "ok", quota: next.quota };
+	if (next.kind === "fatal") return { kind: "unavailable", full: next.full, compact: next.compact };
+	if (prev.kind === "ok" || prev.kind === "stale") return { kind: "stale", quota: prev.quota };
+	return { kind: "unavailable", full: "quota unavailable", compact: "quota ?" };
+}
+
+/** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
+const ZAI_INTERVAL_UNIT = 3;
+const ZAI_WEEKLY_UNIT = 6;
+
+/** Finite number or null — string digits must NOT slip through arithmetic. */
+function finiteNumber(v: unknown): number | null {
+	return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+/**
+ * Parse `GET /api/monitor/usage/quota/limit`; null on any fault.
+ *
+ * Z.ai reports percent CONSUMED where mmx reports percent REMAINING, so each
+ * bucket is converted with `100 - percentage`. Storing it raw would render
+ * "30%" weekly as "30% left" when it means "70% left" — a silently inverted
+ * gauge, worse than no gauge at all.
+ */
+export function parseZaiQuota(json: string): Quota | null {
+	try {
+		const limits = JSON.parse(json)?.data?.limits;
+		if (!Array.isArray(limits)) return null;
+		const bucket = (unit: number) =>
+			limits.find((l: { type?: string; unit?: number }) => l?.type === "TOKENS_LIMIT" && l?.unit === unit);
+		const interval = bucket(ZAI_INTERVAL_UNIT);
+		const weekly = bucket(ZAI_WEEKLY_UNIT);
+		if (!interval || !weekly) return null;
+		const ip = finiteNumber(interval.percentage);
+		const ie = finiteNumber(interval.nextResetTime);
+		const wp = finiteNumber(weekly.percentage);
+		const we = finiteNumber(weekly.nextResetTime);
+		if (ip === null || ie === null || wp === null || we === null) return null;
+		return { intervalRemainingPct: 100 - ip, intervalEndMs: ie, weeklyRemainingPct: 100 - wp, weeklyEndMs: we };
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The zai API key from pi's own credential store — `$PI_AUTH_DIR/auth.json`,
+ * else `~/.pi/agent/auth.json`. Composes with `pi /login` and keeps the secret
+ * out of the process environment. `readFile` is injected so this stays pure.
+ * Null on any fault: unset HOME, unreadable file, bad JSON, no zai entry.
+ */
+export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	if (!dir) return null;
+	try {
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.zai?.key;
+		return typeof key === "string" && key.length > 0 ? key : null;
 	} catch {
 		return null;
 	}
@@ -158,7 +313,7 @@ export interface Snapshot {
 	effort: string;
 	contextTokens: number | null;
 	contextWindow: number | null;
-	quota: Quota | null;
+	quota: QuotaState;
 	now: number;
 }
 
@@ -198,16 +353,24 @@ export function buildGroups(s: Snapshot): {
 		return out;
 	};
 	const right = (compact: boolean): Token[] => {
-		if (!s.quota) return [];
-		return [
-			{ text: formatUsage(s.quota.intervalRemainingPct, compact), color: COLORS.cyanBright },
+		const st = s.quota;
+		if (st.kind === "none") return [];
+		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.cyanBright }];
+		// An "ok" whose interval reset has already passed is provably out of
+		// date — mark it stale even though no fetch failed. Expiry happens
+		// between polls, so it can only be detected here, at render.
+		const stale = st.kind === "stale" || s.now > st.quota.intervalEndMs;
+		const q = st.quota;
+		const gauges: Token[] = [
+			{ text: formatUsage(q.intervalRemainingPct, compact), color: COLORS.cyanBright },
 			sep(" "),
-			{ text: compactDuration(s.quota.intervalEndMs - s.now), color: COLORS.cyan },
+			{ text: compactDuration(q.intervalEndMs - s.now), color: COLORS.cyan },
 			sep(compact ? "|" : " | "),
-			{ text: formatUsage(s.quota.weeklyRemainingPct, compact), color: COLORS.cyanBright },
+			{ text: formatUsage(q.weeklyRemainingPct, compact), color: COLORS.cyanBright },
 			sep(" "),
-			{ text: compactDuration(s.quota.weeklyEndMs - s.now), color: COLORS.cyan },
+			{ text: compactDuration(q.weeklyEndMs - s.now), color: COLORS.cyan },
 		];
+		return stale ? [{ text: "~", color: COLORS.gray }, ...gauges] : gauges;
 	};
 	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
 }
@@ -243,14 +406,37 @@ export function layout(
 	return [line(g.leftFull, g.leftCompact), line(g.rightFull, g.rightCompact)].filter((s) => s !== "");
 }
 
+/**
+ * Monotonic generation guard for superseding in-flight async work.
+ *
+ * `begin()` starts a new generation and returns its token; `isCurrent(token)`
+ * reports whether that generation is still the latest. A result whose token is
+ * no longer current must be discarded — it belongs to a request that a newer
+ * one has superseded. Used so a slow quota fetch from a provider the session
+ * has since switched away from cannot overwrite the current provider's state.
+ */
+export function makeGenerationGuard(): { begin: () => number; isCurrent: (token: number) => boolean } {
+	let generation = 0;
+	return {
+		begin: () => ++generation,
+		isCurrent: (token: number) => token === generation,
+	};
+}
+
 const POLL_MS = 60_000; // mmx quota refresh
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
 const MMX_TIMEOUT_MS = 8_000;
+const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
+const FETCH_TIMEOUT_MS = 8_000;
 
 export default async function (pi: ExtensionAPI) {
 	const { truncateToWidth, visibleWidth } = await import("@earendil-works/pi-tui");
+	const { readFileSync } = await import("node:fs");
 	let thinkingLevel = "";
-	let quota: Quota | null = null;
+	let quotaState: QuotaState = { kind: "none" };
+	const quotaGuard = makeGenerationGuard();
+	let provider: string | undefined;
+	let requestRender: (() => void) | null = null;
 	let changes: { added: number; removed: number } | null = null;
 	let tokenStats: TokenStats = sumTokenStats([]);
 
@@ -258,15 +444,67 @@ export default async function (pi: ExtensionAPI) {
 		thinkingLevel = event.level;
 	});
 
+	pi.on("model_select", async (event) => {
+		const next = event.model?.provider;
+		if (next === provider) return; // same provider, keep the cached gauges
+		provider = next;
+		// Drop the previous provider's numbers immediately rather than letting
+		// them ride until the next poll — and stop a first-fetch failure on the
+		// new provider from falling back to the old provider's cache.
+		quotaState = { kind: "none" };
+		await refreshQuota();
+		requestRender?.();
+	});
+
 	// exec lives on the ExtensionAPI (pi.exec), NOT on ctx. ExecResult fields
 	// are { stdout, stderr, code, killed } — success is `code === 0`.
-	const refreshQuota = async () => {
+	const fetchMinimax = async (): Promise<QuotaFetch> =>
+		readMinimaxFetch(
+			await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS }),
+		);
+
+	const fetchZai = async (): Promise<QuotaFetch> => {
+		const key = readZaiKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return ZAI_NO_KEY;
 		try {
-			const res = await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS });
-			if (res.code === 0) quota = parseQuota(res.stdout);
+			const res = await fetch(QUOTA_URL, {
+				headers: { Authorization: key, "Accept-Language": "en-US,en", "Content-Type": "application/json" },
+				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			});
+			return readZaiFetch(res.status, await res.text());
 		} catch {
-			/* missing tool / timeout: leave last known quota, never throw */
+			return readZaiFetch(null, "");
 		}
+	};
+
+	// Never throws: every fault resolves into a QuotaFetch variant. `fetchMinimax`
+	// and `fetchZai` are already guarded internally, but a rejection from either
+	// (e.g. `pi.exec` failing to spawn — EMFILE/EACCES, not just a missing
+	// binary) is caught right here at the single fold site, rather than
+	// duplicated into both fetchers, and folded in as `transient` exactly like a
+	// timeout. This matters because `session_start` awaits this via
+	// `Promise.all`: an uncaught rejection here would throw out of that handler
+	// and `ctx.ui.setFooter` would never run, losing the whole footer for the
+	// session — a strict downgrade from `main`, which merely left the gauges
+	// blank on the same fault.
+	//
+	// Guarded by `quotaGuard` so a slow response from a provider that has since
+	// been switched away from (or polled again) cannot land and clobber newer
+	// state. A plain `provider` comparison would miss a rapid A -> B -> A
+	// switch, where `provider` returns to its original value but the in-flight
+	// A result is still stale — see `makeGenerationGuard`.
+	const refreshQuota = async () => {
+		const token = quotaGuard.begin();
+		const p = provider;
+		if (p !== "minimax" && p !== "zai") {
+			quotaState = { kind: "none" };
+			return;
+		}
+		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai()).catch(
+			(): QuotaFetch => ({ kind: "transient" }),
+		);
+		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
+		quotaState = applyFetch(quotaState, fetched);
 	};
 
 	const refreshChanges = async () => {
@@ -291,10 +529,12 @@ export default async function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		thinkingLevel = pi.getThinkingLevel();
+		provider = ctx.model?.provider;
 		await Promise.all([refreshQuota(), refreshChanges()]);
 		refreshTokenStats(ctx);
 
 		ctx.ui.setFooter((tui, _theme, footerData) => {
+			requestRender = () => tui.requestRender();
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
 				tui.requestRender();
@@ -306,6 +546,7 @@ export default async function (pi: ExtensionAPI) {
 					unsubBranch();
 					clearInterval(poll);
 					clearInterval(tick);
+					requestRender = null;
 				},
 				invalidate() {},
 				render(width: number): string[] {
@@ -317,7 +558,7 @@ export default async function (pi: ExtensionAPI) {
 						effort: thinkingLevel,
 						contextTokens: usage?.tokens ?? null,
 						contextWindow: usage?.contextWindow ?? null,
-						quota,
+						quota: quotaState,
 						now: Date.now(),
 					};
 					const inner = Math.max(0, width - 2);

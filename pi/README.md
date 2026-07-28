@@ -32,12 +32,29 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   without a per-session nudge. This is pi/MiniMax-specific knowledge, so it
   lives here — **not** in the shared `agents/GLOBAL.md`, which Claude Code and
   OpenCode also read on different models.
+
+  > **Known mismatch.** `settings.example.json` now defaults to `zai`/`glm-5.2`
+  > while this ladder still lists only MiniMax models, so subagents dispatch to
+  > MiniMax while the main loop runs GLM. `agents/Explore.md` pins
+  > `minimax/MiniMax-M2.7` for the same reason. That is deliberate for now —
+  > the GLM switch is still an experiment; the ladder gets rewritten (or made
+  > provider-aware, like the statusline) once it settles.
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
-  length, and MiniMax block + weekly usage gauges from `mmx quota`. Degrades
-  full → compact → two lines as the terminal narrows, never dropping a
-  segment. pi/MiniMax-specific because of the `mmx` dependency, so it lives
-  here — not in the shared doctrine.
+  length, and **provider-aware** usage gauges. On a `minimax` model it shows
+  MiniMax block + weekly quota from `mmx quota`; on a `zai` model, GLM Coding
+  Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`
+  (the key is read from `auth.json` under `$PI_AUTH_DIR`, else
+  `~/.pi/agent/` — i.e. whatever `pi /login` stored; the key itself never comes
+  from an environment variable); on any other provider, no usage segments at
+  all. Percentages are always **remaining**, normalized across both providers —
+  Z.ai reports *consumed*, so its numbers are inverted at the reader boundary.
+  Faults name their own fix instead of rendering an empty gap
+  (`mmx not installed`, `mmx logged out`, `zai key missing`), and a transient
+  failure keeps the last known values behind a `~`. Degrades full → compact →
+  two lines as the terminal narrows, never dropping a segment. pi-specific
+  because both quota sources are, so it lives here — not in the shared
+  doctrine.
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent, whose default `model: haiku` is invalid on MiniMax (it would fall back
   to inherit → the expensive M3). Pins the read-only search agent to cheap
