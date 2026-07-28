@@ -147,6 +147,36 @@ out=$(cd "$tmp/bare-checkout" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$
 expect_has  "bare-repo worktree: strips .git from the main repo name" WEFT_MARK  "$out"
 expect_omit "bare-repo worktree: ft absent"                           FRUIT_MARK "$out"
 
+# A repo git itself cannot resolve must degrade SILENTLY. This hook writes
+# session context, so anything on stderr surfaces at every session start.
+#
+# Making commondir unreadable breaks git before it breaks us: `git rev-parse
+# --absolute-git-dir` cannot resolve the worktree, so $gitdir comes back empty,
+# the -f test short-circuits, and the --show-toplevel fallback answers instead.
+# That is why the inline `$(cat commondir)` cannot leak in practice even though
+# the construct leaks in isolation — reaching it requires a readable commondir.
+# What this pins is the silence of the fallback: the guard fails if any
+# `git rev-parse` in the key derivation loses its 2>/dev/null.
+#
+# Skipped as root, which bypasses the permission bits the fixture relies on.
+if [ "$(id -u)" != 0 ]; then
+	git -C "$tmp/weft" worktree add --detach -q "$tmp/weft-unreadable" HEAD
+	unreadable_gitdir=$(cd "$tmp/weft-unreadable" && git rev-parse --absolute-git-dir)
+	chmod 000 "$unreadable_gitdir/commondir"
+
+	err=$(cd "$tmp/weft-unreadable" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK" 2>&1 >/dev/null)
+	out=$(cd "$tmp/weft-unreadable" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK" 2>/dev/null)
+	chmod 644 "$unreadable_gitdir/commondir"
+
+	if [ -z "$err" ]; then
+		pass "unresolvable repo: nothing on stderr"
+	else
+		fail "unresolvable repo: nothing on stderr" "  stderr was: $err"
+	fi
+	expect_has  "unresolvable repo: still emits Global" GLOBAL_MARK "$out"
+	expect_omit "unresolvable repo: no project section" WEFT_MARK   "$out"
+fi
+
 # --- backward compat: legacy bulleted "- ## " headings ----------------------
 
 out=$(WEFT_GRAPH="$HERE/fixtures/graph-bulleted" WEFT_PROJECT="weft" sh "$HOOK")
