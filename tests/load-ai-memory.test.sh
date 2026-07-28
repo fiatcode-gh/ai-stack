@@ -61,6 +61,28 @@ out=$(cd "$tmp" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
 expect_has  "no repo: global present" GLOBAL_MARK "$out"
 expect_omit "no repo: weft absent"    WEFT_MARK   "$out"
 
+# worktree: a linked worktree must resolve to its MAIN repo, so a worktree
+# whose directory is NOT named after the project still gets that project's
+# section. This is the regression that made the suite unusable in a worktree.
+git -C "$tmp/weft" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+git -C "$tmp/weft" worktree add --detach -q "$tmp/weft-feature-x" HEAD
+
+out=$(cd "$tmp/weft-feature-x" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "worktree: parent project section present" WEFT_MARK "$out"
+expect_omit "worktree: ft absent"                      FRUIT_MARK "$out"
+
+# submodule: a submodule is a different project and keeps its OWN name. Pins
+# the rule against a naive --git-common-dir fix, which yields the parent of the
+# modules path ("vendor") instead of the submodule name ("weft").
+mkdir -p "$tmp/superproj"
+git -C "$tmp/superproj" init -q
+git -C "$tmp/superproj" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+git -C "$tmp/superproj" -c protocol.file.allow=always -c user.email=t@t -c user.name=t \
+	submodule add -q "$tmp/weft" vendor/weft
+
+out=$(cd "$tmp/superproj/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "submodule: own project section present" WEFT_MARK "$out"
+
 # --- backward compat: legacy bulleted "- ## " headings ----------------------
 
 out=$(WEFT_GRAPH="$HERE/fixtures/graph-bulleted" WEFT_PROJECT="weft" sh "$HOOK")

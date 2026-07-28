@@ -5,6 +5,8 @@
 // Run: node tests/ai-memory.test.mjs
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../lib/ai-memory.ts";
 
@@ -51,7 +53,71 @@ check("bulleted headings: fruit absent", !s.includes("FRUIT_MARK"));
 
 check("projectKey: override wins", projectKey("/nowhere", { WEFT_PROJECT: "weft" }) === "weft");
 check("projectKey: empty override falls through", projectKey("/", { WEFT_PROJECT: "" }) === "");
-check("projectKey: git repo basename", projectKey(here, {}) === "ai-stack");
+
+// projectKey's git-repo-name path, against real git fixtures. Asserting the
+// checkout's own basename would fail in any worktree and would only ever
+// restate the directory the suite happens to live in, so the shapes are built
+// here instead. A linked worktree must resolve to its MAIN repo (the whole
+// point: a worktree keeps the parent project's memory); a submodule must keep
+// its own name, because it is a different project.
+const git = (cwd, ...args) =>
+	execFileSync("git", args, {
+		cwd,
+		stdio: ["ignore", "pipe", "pipe"],
+		env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" },
+	});
+
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "ai-stack-gitfix-"));
+try {
+	// plain repo named "solo"
+	const solo = path.join(sandbox, "solo");
+	fs.mkdirSync(path.join(solo, "nested", "deep"), { recursive: true });
+	git(solo, "init", "-q", "-b", "main");
+	git(solo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+
+	check("projectKey: plain repo -> own basename", projectKey(solo, {}) === "solo");
+	check(
+		"projectKey: nested subdir -> repo basename",
+		projectKey(path.join(solo, "nested", "deep"), {}) === "solo",
+	);
+
+	// linked worktree, deliberately NOT named after the repo
+	const wt = path.join(sandbox, "solo-feature-x");
+	git(solo, "worktree", "add", "--detach", "-q", wt, "HEAD");
+	fs.mkdirSync(path.join(wt, "nested"), { recursive: true });
+
+	check("projectKey: linked worktree -> main repo basename", projectKey(wt, {}) === "solo");
+	check(
+		"projectKey: worktree subdir -> main repo basename",
+		projectKey(path.join(wt, "nested"), {}) === "solo",
+	);
+	check("projectKey: WEFT_PROJECT still wins inside a worktree", projectKey(wt, { WEFT_PROJECT: "weft" }) === "weft");
+
+	// submodule keeps its own name — a submodule is a different project
+	const superp = path.join(sandbox, "superproj");
+	fs.mkdirSync(superp, { recursive: true });
+	git(superp, "init", "-q", "-b", "main");
+	git(superp, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+	git(
+		superp, "-c", "protocol.file.allow=always", "-c", "user.email=t@t", "-c", "user.name=t",
+		"submodule", "add", "-q", solo, "vendor/mylib",
+	);
+
+	check("projectKey: submodule -> own basename", projectKey(path.join(superp, "vendor", "mylib"), {}) === "mylib");
+	check("projectKey: superproject -> own basename", projectKey(superp, {}) === "superproj");
+
+	// a malformed gitfile must degrade to the containing directory's name,
+	// never throw. git will not produce this, so it is hand-written.
+	const broken = path.join(sandbox, "broken-repo");
+	fs.mkdirSync(broken, { recursive: true });
+	fs.writeFileSync(path.join(broken, ".git"), "this is not a gitfile\n");
+	check("projectKey: malformed gitfile -> own basename", projectKey(broken, {}) === "broken-repo");
+
+	// no repository anywhere above -> ""
+	check("projectKey: outside any repo -> empty", projectKey(os.tmpdir(), {}) === "");
+} finally {
+	fs.rmSync(sandbox, { recursive: true, force: true });
+}
 
 // memoryBlock — the harness-neutral "read hub, slice, format or bail" step
 const env = { WEFT_GRAPH: graph, WEFT_PROJECT: "weft" };
