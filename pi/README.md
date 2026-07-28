@@ -24,8 +24,10 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 - **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
   prompt each turn, sliced to the current project (the `## Global` section plus
   the `## [[Project]]` section matching `$WEFT_PROJECT`/the git repo name — a pi
-  port of the Claude Code SessionStart hook). Silent no-op when `$WEFT_GRAPH` is
-  unset, missing, or empty.
+  port of the Claude Code SessionStart hook). A linked worktree resolves to its
+  main repository, so working in a worktree keeps the parent project's memory;
+  a submodule keeps its own. Silent no-op when `$WEFT_GRAPH` is unset, missing,
+  or empty.
 - **`extensions/model-ladder.ts`** — injects a capability-ranked catalog of the
   harness's models so the controller and superpowers' subagent dispatch map role
   intent ("cheap implementer / capable reviewer") onto concrete models
@@ -36,9 +38,14 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   (cheapest); on any other provider it injects nothing at all, rather than
   naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. Provider-specific knowledge, so it lives here — **not** in the shared
-  `agents/GLOBAL.md`, which Claude Code, Codex, and OpenCode also read on
-  different models.
+  restart. The dispatch doctrine also reconciles superpowers' three-tier
+  vocabulary with these two rungs: it states that nothing sits below the cheap
+  rung, so a skill's mid-tier floor for reviewers is satisfied there rather
+  than escalating to the top rung. The resolution is structural on purpose — it
+  makes no capability claim, because only `glm-4.7` has published positioning
+  to support one. Provider-specific knowledge, so it lives here — **not** in
+  the shared `agents/GLOBAL.md`, which Claude Code, Codex, and OpenCode also
+  read on different models.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
@@ -72,8 +79,11 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
   > pi-subagents registers custom agents as whole-object replacements — no
   > field-level merge — so this file carries a full copy of the built-in's
-  > description, tools and prompt. Diff it against upstream whenever
-  > `@tintinweb/pi-subagents` is bumped.
+  > description, tools and prompt. `tests/explore-upstream-drift.test.mjs`
+  > diffs it against the installed package's `dist/default-agents.js` on every
+  > run and fails on any difference, including upstream dropping or repointing
+  > the `haiku` pin this override exists to strip. It skips with a printed note
+  > when the package is not on disk, so a fresh clone stays green.
 
 ## Install
 

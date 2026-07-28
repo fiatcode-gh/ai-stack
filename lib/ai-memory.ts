@@ -25,18 +25,66 @@ function norm(s: string): string {
 	return s.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 }
 
-/** Directory name of the nearest ancestor containing `.git`, or "". */
+/**
+ * Main-repository name for a `.git` *file*, or null when that file does not
+ * describe a linked worktree.
+ *
+ * `git worktree add` writes an absolute `gitdir:` whose target holds a
+ * `commondir` file pointing back at the main repo's .git; a submodule writes a
+ * *relative* `gitdir:` and no `commondir`. Hence both `path.resolve` (to accept
+ * either form) and the `commondir` test (to tell the two apart): a worktree
+ * must report the parent project so it keeps that project's memory, while a
+ * submodule is a different project and keeps its own name.
+ *
+ * Every failure path returns null so the caller degrades to the directory
+ * basename. A malformed gitfile must never break session start.
+ */
+function mainRepoFromGitfile(dir: string, marker: string): string | null {
+	try {
+		const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(marker, "utf8"));
+		if (!m) return null;
+		const gitdir = path.resolve(dir, m[1]);
+		const commondir = path.join(gitdir, "commondir");
+		if (!fs.existsSync(commondir)) return null; // submodule, not a worktree
+		const common = path.resolve(gitdir, fs.readFileSync(commondir, "utf8").trim());
+		// ".../<repo>/.git" -> "<repo>"; a bare "<repo>.git" -> "<repo>".
+		return path.basename(common) === ".git"
+			? path.basename(path.dirname(common))
+			: path.basename(common).replace(/\.git$/, "");
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Directory name of the nearest ancestor repo, or "". A linked worktree
+ * resolves to its main repository (see mainRepoFromGitfile); everything else,
+ * submodules included, reports its own directory name.
+ */
 function gitRepoName(startDir: string): string {
 	let dir = startDir;
 	for (;;) {
-		if (fs.existsSync(path.join(dir, ".git"))) return path.basename(dir);
+		const marker = path.join(dir, ".git");
+		let stat: fs.Stats | null;
+		try {
+			stat = fs.statSync(marker);
+		} catch {
+			stat = null;
+		}
+		if (stat) {
+			if (stat.isDirectory()) return path.basename(dir);
+			return mainRepoFromGitfile(dir, marker) ?? path.basename(dir);
+		}
 		const parent = path.dirname(dir);
 		if (parent === dir) return "";
 		dir = parent;
 	}
 }
 
-/** Project key: $WEFT_PROJECT wins, else the git repo dir name, else "". */
+/**
+ * Project key: $WEFT_PROJECT wins, else the git repo dir name (a linked
+ * worktree resolves to its main repo), else "".
+ */
 export function projectKey(cwd: string, env: NodeJS.ProcessEnv): string {
 	return env.WEFT_PROJECT?.trim() || gitRepoName(cwd);
 }

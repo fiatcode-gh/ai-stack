@@ -7,8 +7,12 @@
 # baseline scoped to what the current session is actually about.
 #
 # Project key: $WEFT_PROJECT wins (per-repo escape hatch), else the git repo
-# directory name, else empty (⇒ Global-only). Matching is normalised (lowercase,
-# alphanumerics only) on both sides, so "fruit-tracker" ⇔ "## [[Fruit Tracker]]".
+# directory name — a linked worktree resolves back to its main repository, so it
+# keeps the parent project's memory; a submodule keeps its own name, because it
+# is a different project; any other shape falls back to the working-tree root —
+# else empty (⇒ Global-only) outside a repo entirely. Matching is normalised
+# (lowercase, alphanumerics only) on both sides, so "fruit-tracker" ⇔
+# "## [[Fruit Tracker]]".
 #
 # Pure file read + git rev-parse — no graph engine, no network. Degrades
 # silently (exit 0, no output) if the hub is absent or empty (a missing
@@ -20,7 +24,31 @@ HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 
 key="${WEFT_PROJECT:-}"
 if [ -z "$key" ]; then
-	top=$(git rev-parse --show-toplevel 2>/dev/null) && key=$(basename "$top")
+	# Mirror lib/ai-memory.ts's mechanism, not just its results: a linked
+	# worktree's gitdir contains a `commondir` file pointing at the main repo's
+	# .git; a submodule's does not. Testing for that file is what keeps the two
+	# implementations in step.
+	#
+	# Do NOT use --git-common-dir here. It names the *gitdir*, and gitdir names
+	# do not track working-tree paths: .git/modules/<name> is keyed by submodule
+	# NAME, so `git mv`-ing a submodule, adding one with --name, or using
+	# --separate-git-dir all make it disagree with the TypeScript.
+	#
+	# The -f test is also what makes the fallback reachable on old git:
+	# `git rev-parse` ECHOES an unrecognized option and exits 0, so a pre-2.13
+	# git returns garbage here, fails the file test, and falls through.
+	gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null)
+	if [ -n "$gitdir" ] && [ -f "$gitdir/commondir" ]; then
+		common=$(CDPATH= cd -- "$gitdir" 2>/dev/null && CDPATH= cd -- "$(cat commondir)" 2>/dev/null && pwd)
+		# ".../<repo>/.git" -> "<repo>"; a bare "<repo>.git" -> "<repo>".
+		if [ "$(basename "$common")" = ".git" ]; then
+			key=$(basename "$(dirname "$common")")
+		else
+			key=$(basename "$common" .git)
+		fi
+	else
+		top=$(git rev-parse --show-toplevel 2>/dev/null) && key=$(basename "$top")
+	fi
 fi
 
 printf '# Stored AI memory (from the weft AI memory hub — recall-memory skill for depth)\n\n'
