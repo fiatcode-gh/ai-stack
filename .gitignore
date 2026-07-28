@@ -9,3 +9,8 @@
 # superpowers SDD workspaces + handoff prompts — local scratch, never committed.
 # Durable design records live in docs/superpowers/{specs,plans}/ instead.
 .superpowers/
+
+# git worktrees for in-flight branches. Deliberately project-local: this repo is
+# symlinked into ~/.pi, ~/.claude and ~/.config/opencode, so a sibling checkout
+# outside the project is easy to lose track of.
+.worktrees/
