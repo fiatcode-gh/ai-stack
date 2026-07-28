@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 3,
+    "message": "No credentials found.",
+    "hint": "Log in:        mmx auth login\nPass directly:  --api-key sk-xxxxx"
+  }
+}

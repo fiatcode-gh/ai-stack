@@ -28,7 +28,10 @@ import {
 } from "../pi/extensions/statusline.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const sddDir = path.join(here, "../.superpowers/sdd/2026-07-28-provider-aware-statusline");
+// Real `mmx quota show` stderr, captured with the streams separated. mmx writes
+// its error envelope to stderr, not stdout — an earlier probe merged them with
+// 2>&1 and the mistake reached the implementation, so these stay verbatim.
+const mmxFixtures = path.join(here, "fixtures/mmx");
 
 let n = 0;
 let fails = 0;
@@ -155,8 +158,8 @@ check("mmx stderr non-string (malformed ExecResult) -> returns a QuotaFetch, no 
 // mmx writes its {"error":{…}} envelope to STDERR, not stdout — the original
 // probe merged the streams with 2>&1 and mistook stderr content for stdout.
 // These are the two real payloads, read verbatim rather than retyped.
-const realLoggedOutStderr = readFileSync(path.join(sddDir, "fixture-mmx-loggedout-stderr.txt"), "utf8");
-const realBadKeyStderr = readFileSync(path.join(sddDir, "fixture-mmx-badkey-stderr.txt"), "utf8");
+const realLoggedOutStderr = readFileSync(path.join(mmxFixtures, "quota-logged-out.stderr.txt"), "utf8");
+const realBadKeyStderr = readFileSync(path.join(mmxFixtures, "quota-bad-key.stderr.txt"), "utf8");
 
 check("real logged-out stderr, empty stdout, exit 3 -> fatal mmx logged out", (() => {
 	const f = readMinimaxFetch({ stdout: "", stderr: realLoggedOutStderr, code: 3, killed: false });

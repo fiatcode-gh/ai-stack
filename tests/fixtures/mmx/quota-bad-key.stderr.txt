@@ -1,0 +1,11 @@
+Detecting region... failed
+Warning: API key failed validation against all regions (global, cn).
+  This usually means the API key is invalid or the network is blocking requests.
+  Falling back to 'global'. Subsequent requests may fail.
+  Run 'mmx auth status' to verify your credentials.
+{
+  "error": {
+    "code": 1,
+    "message": "API error: cookie is missing, log in again (HTTP 200)"
+  }
+}
