@@ -151,6 +151,23 @@ export function parseZaiQuota(json: string): Quota | null {
 	}
 }
 
+/**
+ * The zai API key from pi's own credential store — `$PI_AUTH_DIR/auth.json`,
+ * else `~/.pi/agent/auth.json`. Composes with `pi /login` and keeps the secret
+ * out of the process environment. `readFile` is injected so this stays pure.
+ * Null on any fault: unset HOME, unreadable file, bad JSON, no zai entry.
+ */
+export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	if (!dir) return null;
+	try {
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.zai?.key;
+		return typeof key === "string" && key.length > 0 ? key : null;
+	} catch {
+		return null;
+	}
+}
+
 export interface TokenStats {
 	input: number;
 	output: number;

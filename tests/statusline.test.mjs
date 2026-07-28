@@ -11,6 +11,7 @@ import {
 	parseNumstat,
 	parseQuota,
 	parseZaiQuota,
+	readZaiKey,
 	buildGroups,
 	layout,
 	BRANCH_SYMBOL,
@@ -211,6 +212,29 @@ check(
 		return b && b.intervalRemainingPct === 100 && b.weeklyRemainingPct === 0;
 	})(),
 );
+
+// readZaiKey
+const authJson = (obj) => () => JSON.stringify(obj);
+const GOOD_AUTH = authJson({ minimax: { type: "api_key", key: "mm-1" }, zai: { type: "api_key", key: "zk-abc" } });
+const throws = () => {
+	throw new Error("ENOENT");
+};
+
+check("zai key from HOME default path", readZaiKey({ HOME: "/h" }, GOOD_AUTH) === "zk-abc");
+check(
+	"zai key reads auth.json under HOME/.pi/agent",
+	readZaiKey({ HOME: "/h" }, (p) => (p === "/h/.pi/agent/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
+);
+check(
+	"zai key honors PI_AUTH_DIR override",
+	readZaiKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) => (p === "/custom/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
+);
+check("zai key unset HOME and no PI_AUTH_DIR -> null", readZaiKey({}, GOOD_AUTH) === null);
+check("zai key unreadable file -> null", readZaiKey({ HOME: "/h" }, throws) === null);
+check("zai key bad json -> null", readZaiKey({ HOME: "/h" }, () => "{not json") === null);
+check("zai key no zai entry -> null", readZaiKey({ HOME: "/h" }, authJson({ minimax: { key: "mm-1" } })) === null);
+check("zai key non-string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: 42 } })) === null);
+check("zai key empty string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: "" } })) === null);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
