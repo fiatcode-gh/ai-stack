@@ -1,6 +1,7 @@
 {
   "defaultProvider": "zai",
   "defaultModel": "glm-5.2",
+  "defaultThinkingLevel": "high",
   "skills": [
     "~/Development/Projects/fiatcode/ai-stack/skills"
   ],

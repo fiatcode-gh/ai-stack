@@ -12,3 +12,6 @@ node "$HERE/opencode-plugin.test.mjs"
 
 printf '\n'
 node "$HERE/statusline.test.mjs"
+
+printf '\n'
+node "$HERE/model-ladder.test.mjs"

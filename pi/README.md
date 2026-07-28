@@ -1,8 +1,9 @@
 # ai-stack pi adapter
 
 Thin adapter for [ai-stack](../README.md) on the [pi](https://pi.dev) terminal
-harness. pi is ai-stack's **cheap/local fallback** (MiniMax models); the daily
-driver is superpowers on Claude Code.
+harness. pi is ai-stack's **cheap/local fallback** — Z.ai GLM or MiniMax,
+whichever provider the session is on; the daily driver is superpowers on
+Claude Code.
 
 ## What runs the workflow
 
@@ -26,19 +27,23 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   port of the Claude Code SessionStart hook). Silent no-op when `$WEFT_GRAPH` is
   unset, missing, or empty.
 - **`extensions/model-ladder.ts`** — injects a capability-ranked catalog of the
-  harness's models (MiniMax **M3** strongest → **M2.7** cheapest) so the
-  controller and superpowers' subagent dispatch map role intent ("cheap
-  implementer / capable reviewer") onto the concrete models automatically,
-  without a per-session nudge. This is pi/MiniMax-specific knowledge, so it
-  lives here — **not** in the shared `agents/GLOBAL.md`, which Claude Code and
-  OpenCode also read on different models.
+  harness's models so the controller and superpowers' subagent dispatch map role
+  intent ("cheap implementer / capable reviewer") onto concrete models
+  automatically, without a per-session nudge. The catalog is **provider-aware**,
+  keyed off `ctx.model.provider`: on a `zai` model it lists GLM **5.2**
+  (strongest; 2–3× plan quota) → **4.7** (1×, Z.ai's own recommendation for
+  routine development); on a `minimax` model, **M3** (strongest) → **M2.7**
+  (cheapest); on any other provider it injects nothing at all, rather than
+  naming models the session cannot spend on. Because `before_agent_start` fires
+  once per turn, a mid-session `/model` switch changes the catalog with no
+  restart. Provider-specific knowledge, so it lives here — **not** in the shared
+  `agents/GLOBAL.md`, which Claude Code and OpenCode also read on different
+  models.
 
-  > **Known mismatch.** `settings.example.json` now defaults to `zai`/`glm-5.2`
-  > while this ladder still lists only MiniMax models, so subagents dispatch to
-  > MiniMax while the main loop runs GLM. `agents/Explore.md` pins
-  > `minimax/MiniMax-M2.7` for the same reason. That is deliberate for now —
-  > the GLM switch is still an experiment; the ladder gets rewritten (or made
-  > provider-aware, like the statusline) once it settles.
+  > The ordering is hand-curated and has to stay that way: pi's model registry
+  > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
+  > subscription), and MiniMax lists M3 and M2.7 at *identical* token cost. The
+  > real currency is plan quota, which the registry does not carry.
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
@@ -56,9 +61,19 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   because both quota sources are, so it lives here — not in the shared
   doctrine.
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
-  agent, whose default `model: haiku` is invalid on MiniMax (it would fall back
-  to inherit → the expensive M3). Pins the read-only search agent to cheap
-  `minimax/MiniMax-M2.7`. Symlinked into `~/.pi/agent/agents/`.
+  agent in order to **remove** its `model:`, not to set one. The built-in pins
+  `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
+  and so falls back *silently* to the parent model — spending the top tier on
+  grep work. A config-level `model:` additionally makes pi-subagents discard the
+  dispatch-time `model:` parameter outright, so stripping it is what lets the
+  caller pick the provider-correct cheap tier named by the model ladder above.
+  The whole `agents/` directory is symlinked as `~/.pi/agent/agents`, so this
+  file (and any other agent definition here) is live without a per-file step.
+
+  > pi-subagents registers custom agents as whole-object replacements — no
+  > field-level merge — so this file carries a full copy of the built-in's
+  > description, tools and prompt. Diff it against upstream whenever
+  > `@tintinweb/pi-subagents` is bumped.
 
 ## Install
 
@@ -70,22 +85,29 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 - **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
   the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
-  `pi-lens`, `@hypabolic/pi-hypa`).
+  `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`).
 
-Plus the global-doctrine symlink:
+Plus two symlinks — a per-file one for the global doctrine, and a whole-directory
+one for the agent definitions:
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
-ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md ~/.pi/agent/agents/Explore.md
+ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
 
+The second command links the whole `agents/` directory, not a single file — the
+`-n` matters on re-runs: without it, `ln -sf` would dereference the existing
+`~/.pi/agent/agents` symlink and nest a new link *inside* the target directory
+instead of replacing it.
+
 **Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
-per-call `model:`; the `model-ladder` extension is what makes it choose M2.7 for
-implementation and M3 for review. The only custom agent def kept is
-`agents/Explore.md` — an override of the built-in `Explore` search agent whose
-default `haiku` model is invalid on MiniMax (above). Named `worker`/`reviewer`
-agent files were *not* kept: superpowers never dispatches those names, so pinning
-models there did nothing (Report I, §5).
+per-call `model:`; the `model-ladder` extension is what tells it which model is
+the cheap tier and which is the strong one, for implementation vs. review, on
+whichever provider the session is running. The only custom agent def kept is
+`agents/Explore.md`, which strips the built-in's unresolvable `haiku` pin so that same per-call
+`model:` works for search (above). Named `worker`/`reviewer` agent files were
+*not* kept: superpowers never dispatches those names, so pinning models there
+did nothing (Report I, §5).
 
 ## Not a pi package
 
