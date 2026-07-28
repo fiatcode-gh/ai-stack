@@ -378,6 +378,23 @@ export function layout(
 	return [line(g.leftFull, g.leftCompact), line(g.rightFull, g.rightCompact)].filter((s) => s !== "");
 }
 
+/**
+ * Monotonic generation guard for superseding in-flight async work.
+ *
+ * `begin()` starts a new generation and returns its token; `isCurrent(token)`
+ * reports whether that generation is still the latest. A result whose token is
+ * no longer current must be discarded — it belongs to a request that a newer
+ * one has superseded. Used so a slow quota fetch from a provider the session
+ * has since switched away from cannot overwrite the current provider's state.
+ */
+export function makeGenerationGuard(): { begin: () => number; isCurrent: (token: number) => boolean } {
+	let generation = 0;
+	return {
+		begin: () => ++generation,
+		isCurrent: (token: number) => token === generation,
+	};
+}
+
 const POLL_MS = 60_000; // mmx quota refresh
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
 const MMX_TIMEOUT_MS = 8_000;
@@ -389,7 +406,7 @@ export default async function (pi: ExtensionAPI) {
 	const { readFileSync } = await import("node:fs");
 	let thinkingLevel = "";
 	let quotaState: QuotaState = { kind: "none" };
-	let quotaGeneration = 0;
+	const quotaGuard = makeGenerationGuard();
 	let provider: string | undefined;
 	let requestRender: (() => void) | null = null;
 	let changes: { added: number; removed: number } | null = null;
@@ -434,21 +451,20 @@ export default async function (pi: ExtensionAPI) {
 
 	// Never throws: every fault resolves into a QuotaFetch variant.
 	//
-	// Guarded by a monotonic generation counter captured at entry: every call
-	// bumps it and supersedes any earlier in-flight call, so a slow response
-	// from a provider that has since been switched away from (or polled again)
-	// cannot land and clobber newer state. A plain `provider` comparison would
-	// miss a rapid A -> B -> A switch, where `provider` returns to its
-	// original value but the in-flight A result is still stale.
+	// Guarded by `quotaGuard` so a slow response from a provider that has since
+	// been switched away from (or polled again) cannot land and clobber newer
+	// state. A plain `provider` comparison would miss a rapid A -> B -> A
+	// switch, where `provider` returns to its original value but the in-flight
+	// A result is still stale — see `makeGenerationGuard`.
 	const refreshQuota = async () => {
-		const gen = ++quotaGeneration;
+		const token = quotaGuard.begin();
 		const p = provider;
 		if (p !== "minimax" && p !== "zai") {
 			quotaState = { kind: "none" };
 			return;
 		}
 		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai());
-		if (gen !== quotaGeneration) return; // superseded while in flight
+		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
 		quotaState = applyFetch(quotaState, fetched);
 	};
 

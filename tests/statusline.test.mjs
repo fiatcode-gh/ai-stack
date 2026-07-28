@@ -16,6 +16,7 @@ import {
 	readZaiFetch,
 	ZAI_NO_KEY,
 	applyFetch,
+	makeGenerationGuard,
 	buildGroups,
 	layout,
 	BRANCH_SYMBOL,
@@ -300,6 +301,67 @@ check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable
 check("none renders empty right group", buildGroups({ ...snap, quota: { kind: "none" } }).rightFull.length === 0);
 check("ok past interval reset downgrades to stale", withQuota(OKQ, Q1.intervalEndMs + 1).startsWith("~"));
 check("ok exactly at interval reset is not yet stale", withQuota(OKQ, Q1.intervalEndMs).startsWith("66.0%"));
+
+// makeGenerationGuard
+check("guard: a single generation is current immediately after begin()", (() => {
+	const g = makeGenerationGuard();
+	const t = g.begin();
+	return g.isCurrent(t);
+})());
+
+check("guard: an older token is not current after a newer begin() (basic supersede)", (() => {
+	const g = makeGenerationGuard();
+	const t1 = g.begin();
+	const t2 = g.begin();
+	return !g.isCurrent(t1) && g.isCurrent(t2);
+})());
+
+check("guard: A->B->A — only the latest of three successive begin() calls is current", (() => {
+	const g = makeGenerationGuard();
+	const t1 = g.begin();
+	const t2 = g.begin();
+	const t3 = g.begin();
+	return !g.isCurrent(t1) && !g.isCurrent(t2) && g.isCurrent(t3);
+})());
+
+check("guard: tokens are distinct across calls", (() => {
+	const g = makeGenerationGuard();
+	const t1 = g.begin();
+	const t2 = g.begin();
+	const t3 = g.begin();
+	return t1 !== t2 && t2 !== t3 && t1 !== t3;
+})());
+
+check("guard: interleaved async — only the later-started operation's token is current when it lands", await (async () => {
+	const g = makeGenerationGuard();
+	// Hand-controlled deferreds: no timers, no sleeping. Op A starts first but
+	// resolves second; op B starts second but resolves first — the classic
+	// "slow old request lands after a newer one" shape this guard exists for.
+	let resolveA, resolveB;
+	const pendingA = new Promise((res) => { resolveA = res; });
+	const pendingB = new Promise((res) => { resolveB = res; });
+
+	const results = [];
+	const opA = (async () => {
+		const token = g.begin();
+		await pendingA;
+		results.push({ name: "A", current: g.isCurrent(token) });
+	})();
+	const opB = (async () => {
+		const token = g.begin();
+		await pendingB;
+		results.push({ name: "B", current: g.isCurrent(token) });
+	})();
+
+	resolveB(); // B (started second) resolves first
+	await opB;
+	resolveA(); // A (started first) resolves last, after being superseded
+	await opA;
+
+	const a = results.find((r) => r.name === "A");
+	const b = results.find((r) => r.name === "B");
+	return a.current === false && b.current === true;
+})());
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
