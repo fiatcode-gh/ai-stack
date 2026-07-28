@@ -1,7 +1,7 @@
 # provider-aware statusline — quota gauges that follow the active provider
 
 **Date:** 2026-07-28
-**Status:** Design approved, pending spec review
+**Status:** Implemented on feat/provider-aware-statusline
 **Location:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`,
 `pi/settings.example.json`, `pi/README.md`
 
@@ -199,6 +199,29 @@ first transient failure from falling back to the *old* provider's cached numbers
 via the `stale` branch. A model switch *within* the same provider leaves the
 state intact (no flicker).
 
+### Generation guard — closing the cross-provider race
+
+The scheme above still races as first implemented: `refreshQuota` reads
+`provider` at the top of the function, then awaits the fetch, then writes
+`quotaState` only after the await resolves. If the provider changes *while a
+fetch is in flight* — a `model_select` firing mid-poll, or a rapid A → B → A
+model cycle — a slow response belonging to the *old* provider can land after
+the new provider's own fetch and overwrite its state, for up to the 60s poll
+interval. A plain "has `provider` changed" check at write-time can't catch
+this: on an A → B → A cycle, `provider` is back to `A` by the time the stale
+`A` result lands, so it looks current even though a newer `A` fetch already
+superseded it.
+
+The fix is `makeGenerationGuard()`. `begin()` issues a monotonically
+increasing token at the *start* of every `refreshQuota()` call — the one from
+`session_start`, every 60s poll, and every `model_select` — and `isCurrent(token)`
+reports whether that token is still the latest one issued. `refreshQuota` calls
+`isCurrent(token)` immediately after its `await`, before writing `quotaState`; a
+superseded result is discarded instead of folded in. Because every call to
+`begin()` bumps the generation regardless of provider, this also correctly
+supersedes a same-provider poll that a newer poll or switch outraced — not only
+the cross-provider case that motivated it.
+
 ### 4. Error handling
 
 `pi.exec` **never rejects** — `execCommand` resolves a missing binary to
@@ -243,6 +266,33 @@ statusline's deuteranomaly note).
 
 Nothing in this path throws. Network, exec, filesystem and JSON faults all
 resolve into one of the three `QuotaFetch` variants.
+
+### Throw-safety at the fold site
+
+Two real throw sources sit underneath "nothing in this path throws" and were
+missed in the first pass. First, `pi.exec` rejecting: it resolves a missing
+binary to `{code:1}` rather than rejecting, but that is one observed case, not
+a contract — `EMFILE`/`EACCES` on spawn in a long session would reject.
+Second, `readMinimaxFetch` itself: it read `res.stdout.trim()` on the
+non-zero-exit branch without checking that `res.stdout` is actually a string,
+so a malformed `ExecResult` (e.g. `stdout: undefined`) threw a `TypeError`
+straight out of an exported pure function.
+
+Both are now guarded. `readMinimaxFetch` treats a non-string `stdout` as
+absent, routing it through the same "not installed" logic as truly-empty
+stdout instead of throwing. `refreshQuota` wraps the fetch-and-fold —
+`await (fetchMinimax() | fetchZai()).catch(() => ({kind:"transient"}))` — so a
+rejection from either provider's fetcher folds through `applyFetch` exactly
+like a timeout, at the single fold site rather than duplicated into each
+fetcher.
+
+This matters because `session_start` awaits `refreshQuota()` via
+`Promise.all`. An uncaught rejection there throws out of the handler before
+`ctx.ui.setFooter` ever runs, losing the footer for the entire session — a
+regression against `main`, whose `refreshQuota` wrapped the same `pi.exec` call
+in a `try/catch` that left the gauges blank on the same fault. Guarding at the
+fold site restores that behavior without reintroducing a duplicate
+`try/catch` per provider.
 
 ### 5. Staleness
 

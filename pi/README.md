@@ -45,7 +45,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   MiniMax block + weekly quota from `mmx quota`; on a `zai` model, GLM Coding
   Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`
   (credential read from `~/.pi/agent/auth.json` — i.e. whatever `pi /login`
-  stored, never an environment variable); on any other provider, no usage
+  stored, never an environment variable, honoring `$PI_AUTH_DIR` when set); on
+  any other provider, no usage
   segments at all. Percentages are always **remaining**, normalized across
   both providers — Z.ai reports *consumed*, so its numbers are inverted at the
   reader boundary. Faults name their own fix instead of rendering an empty gap
