@@ -5,3 +5,7 @@
 
 # agent runtime state (pi-sdd ledger, briefs, reports, diff packages)
 .sdd/
+
+# superpowers SDD workspaces + handoff prompts — local scratch, never committed.
+# Durable design records live in docs/superpowers/{specs,plans}/ instead.
+.superpowers/
