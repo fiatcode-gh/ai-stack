@@ -123,37 +123,59 @@ export type QuotaFetch =
 	| { kind: "transient" };
 
 /**
+ * Find mmx's `{"error":{…}}` envelope in a stream, tolerating leading prose.
+ *
+ * The bad-key case prints human-readable warning lines before the JSON
+ * object, so a bare `JSON.parse(stream)` throws. Slicing from the first `{`
+ * to the end of the stream is sufficient for every captured payload — mmx
+ * never emits anything after the envelope. Not a general JSON scanner: it
+ * assumes (correctly, for this CLI) that the last brace-delimited value is
+ * the whole remaining tail.
+ */
+function findErrorEnvelope(stream: unknown): { code?: unknown } | null {
+	if (typeof stream !== "string") return null;
+	const start = stream.indexOf("{");
+	if (start === -1) return null;
+	try {
+		const err = (JSON.parse(stream.slice(start)) as { error?: unknown })?.error;
+		return err && typeof err === "object" ? (err as { code?: unknown }) : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Classify an `mmx quota show` invocation.
  *
- * pi.exec never rejects — a missing binary resolves to {stdout:"", code:1}, so
- * the exit code alone cannot tell "not installed" from "ran and failed". A
- * parseable {"error":{…}} envelope means mmx ran and reported a problem; empty
- * stdout with a non-zero exit means it never ran at all.
+ * pi.exec never rejects — a missing binary resolves to
+ * {stdout:"", stderr:"", code:1}, so the exit code alone cannot tell "not
+ * installed" from "ran and failed". mmx writes its `{"error":{…}}` envelope
+ * to STDERR (confirmed by capturing the streams separately), not stdout —
+ * stdout is empty on every non-zero-exit path. A parsed envelope in either
+ * stream means mmx ran and reported a problem; both streams truly blank on a
+ * non-zero exit means it never ran at all.
  */
-export function readMinimaxFetch(res: { stdout: string; code: number; killed: boolean }): QuotaFetch {
+export function readMinimaxFetch(res: { stdout: string; stderr: string; code: number; killed: boolean }): QuotaFetch {
 	if (res.killed) return { kind: "transient" };
-	let parsed: { error?: { code?: unknown } } | null = null;
-	try {
-		parsed = JSON.parse(res.stdout);
-	} catch {
-		parsed = null;
-	}
-	const err = parsed?.error;
-	if (err && typeof err === "object") {
+	// A malformed ExecResult (non-string stdout/stderr) is treated as absent
+	// rather than crashing — this function must stay total, per the module's
+	// "nothing in the quota path throws" invariant.
+	const stdout = typeof res.stdout === "string" ? res.stdout : "";
+	const stderr = typeof res.stderr === "string" ? res.stderr : "";
+	const err = findErrorEnvelope(stdout) ?? findErrorEnvelope(stderr);
+	if (err) {
+		// The envelope's own error.code is the discriminator, not the process
+		// exit code — mmx has been observed to disagree between the two.
 		return err.code === 3
 			? { kind: "fatal", full: "mmx logged out", compact: "mmx auth" }
 			: { kind: "fatal", full: "mmx auth failed", compact: "mmx auth" };
 	}
 	if (res.code !== 0) {
-		// A malformed ExecResult (non-string stdout) is treated as absent stdout
-		// rather than crashing — this function must stay total, per the module's
-		// "nothing in the quota path throws" invariant.
-		const stdout = typeof res.stdout === "string" ? res.stdout : "";
-		return stdout.trim() === ""
+		return stdout.trim() === "" && stderr.trim() === ""
 			? { kind: "fatal", full: "mmx not installed", compact: "no mmx" }
 			: { kind: "transient" };
 	}
-	const quota = parseMinimaxQuota(res.stdout);
+	const quota = parseMinimaxQuota(stdout);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 

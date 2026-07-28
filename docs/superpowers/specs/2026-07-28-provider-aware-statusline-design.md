@@ -148,8 +148,9 @@ sibling, plus a fault-classifying reader per provider:
   any resulting field is not a number — matching `parseMinimaxQuota`'s contract
   exactly.
 
-- `readMinimaxFetch(res: { stdout: string; code: number; killed: boolean }):
-  QuotaFetch` — classifies an `mmx` invocation (table below).
+- `readMinimaxFetch(res: { stdout: string; stderr: string; code: number;
+  killed: boolean }): QuotaFetch` — classifies an `mmx` invocation (table
+  below). Looks for the error envelope on stdout first, then stderr.
 
 - `readZaiFetch(status: number | null, body: string): QuotaFetch` — classifies
   an HTTP attempt; `status === null` means the request threw or timed out.
@@ -227,35 +228,62 @@ the cross-provider case that motivated it.
 `pi.exec` **never rejects** — `execCommand` resolves a missing binary to
 `{stdout:"", stderr:"", code:1, killed:false}`. The existing `try/catch` around
 the mmx call is therefore dead code for the ENOENT case, and exit code alone
-cannot separate "not installed" from "ran and failed". The discriminator is
-**stdout**: a parseable `{"error":{…}}` envelope means mmx ran and reported a
-problem; empty stdout with a non-zero exit means mmx never ran.
+cannot separate "not installed" from "ran and failed". The discriminator is a
+**parsed error envelope, in either stream**: a parseable `{"error":{…}}`
+object found on stdout or stderr means mmx ran and reported a problem; both
+streams truly blank on a non-zero exit means mmx never ran.
+
+> **Correction (2026-07-28, post-implementation):** the first pass of this
+> section asserted stdout was the discriminator, on the strength of a probe
+> that ran `mmx quota show ... 2>&1` — merging stdout and stderr before
+> capture. That merge hid where the envelope actually lands. With the streams
+> captured separately, mmx writes its error envelope to **stderr**, not
+> stdout; stdout is empty on every non-zero-exit path. The merged probe's
+> fixtures all put the envelope on stdout, so all 115 tests of the day-one
+> implementation passed while the real CLI's logged-out and bad-key cases
+> both fell through to the "not installed" branch in production — a wrong,
+> permanent label. The table and classification below are the corrected,
+> stream-separated observations; `readMinimaxFetch` now checks stdout first,
+> then stderr.
 
 Observed `mmx quota show --output json --non-interactive` behavior (verified
-live, including with a scratch `HOME` to simulate a fresh machine):
+live with the streams captured separately, including a scratch `HOME` to
+simulate a fresh machine):
 
-| state | exit | stdout |
-| --- | --- | --- |
-| logged in | `0` | `{"model_remains":[…]}` |
-| not logged in | `3` | `{"error":{"code":3,"message":"No credentials found.","hint":"Log in: mmx auth login"}}` |
-| bad/expired key | `1` | `{"error":{"code":1,"message":"API error: cookie is missing, log in again"}}` |
-| not installed | `1` | *(empty)* |
+| state | exit | stdout | stderr |
+| --- | --- | --- | --- |
+| logged in | `0` | payload JSON (`{"model_remains":[…]}`) | *(empty)* |
+| not logged in | `3` | *(empty)* | `{"error":{"code":3,"message":"No credentials found.","hint":"..."}}` |
+| bad/expired key | `1` | *(empty)* | warning prose, then `{"error":{"code":1,"message":"API error: cookie is missing, log in again (HTTP 200)"}}` |
+| not installed | `1` | *(empty)* | *(empty)* |
+
+The bad-key case is the one wrinkle: stderr there is not pure JSON. mmx prints
+several lines of human-readable region/validation warnings before the `{`.
+The envelope is still the last thing in the stream, so slicing from the first
+`{` to the end and parsing that tail is sufficient — no general JSON scanner
+needed.
 
 Full classification:
 
 | condition | `QuotaFetch` | renders full / compact |
 | --- | --- | --- |
 | parsed OK | `ok` | `97.0% 2h14m \| 70.0% 3d11h` |
-| mmx: empty stdout, exit ≠ 0 | `fatal` | `mmx not installed` / `no mmx` |
-| mmx: `error.code === 3` | `fatal` | `mmx logged out` / `mmx auth` |
-| mmx: any other `error` envelope | `fatal` | `mmx auth failed` / `mmx auth` |
-| mmx: exit 0 but unparseable / no `general` row | `transient` | `~`-marked cache, else `quota unavailable` / `quota ?` |
 | mmx: `killed` (timeout) | `transient` | as above |
+| mmx: error envelope found (stdout checked first, then stderr), envelope's `error.code === 3` | `fatal` | `mmx logged out` / `mmx auth` |
+| mmx: error envelope found, any other `error.code` | `fatal` | `mmx auth failed` / `mmx auth` |
+| mmx: no envelope, exit ≠ 0, both streams blank | `fatal` | `mmx not installed` / `no mmx` |
+| mmx: no envelope, exit ≠ 0, some output present | `transient` | `~`-marked cache, else `quota unavailable` / `quota ?` |
+| mmx: exit 0 but unparseable / no `general` row | `transient` | as above |
 | zai: `readZaiKey` → `null` | `fatal` | `zai key missing` / `no key` |
 | zai: HTTP 401 / 403 | `fatal` | `zai auth failed` / `zai auth` |
 | zai: `status === null` (threw/timed out), 5xx, other non-200 | `transient` | as above |
 | zai: 200 but `parseZaiQuota` → `null` | `transient` | as above |
 | provider not `minimax`/`zai` | — | `{kind:"none"}` → nothing |
+
+The discriminator is always the envelope's own `error.code`, never the
+process exit code — mmx has been observed to disagree between the two (a
+`code:3` envelope can still arrive under a non-`3` process exit), so the
+classifier must not conflate them.
 
 The `fatal` labels are permanent until the user acts, and each names its own
 fix. Rendering nothing for a logged-out CLI would be the same class of silent
@@ -278,9 +306,9 @@ non-zero-exit branch without checking that `res.stdout` is actually a string,
 so a malformed `ExecResult` (e.g. `stdout: undefined`) threw a `TypeError`
 straight out of an exported pure function.
 
-Both are now guarded. `readMinimaxFetch` treats a non-string `stdout` as
-absent, routing it through the same "not installed" logic as truly-empty
-stdout instead of throwing. `refreshQuota` wraps the fetch-and-fold —
+Both are now guarded. `readMinimaxFetch` treats a non-string `stdout` **or
+`stderr`** as absent, routing it through the same "not installed" logic as
+truly-empty output instead of throwing. `refreshQuota` wraps the fetch-and-fold —
 `await (fetchMinimax() | fetchZai()).catch(() => ({kind:"transient"}))` — so a
 rejection from either provider's fetcher folds through `applyFetch` exactly
 like a timeout, at the single fold site rather than duplicated into each
@@ -333,11 +361,16 @@ TDD, red first:
   (reader throws) → `null`; bad JSON → `null`; no `zai` entry → `null`;
   non-string key → `null`.
 - `readMinimaxFetch`: one case per row of the classification table, using the
-  literal stdout captured above — valid payload → `ok`; empty stdout + `code:1`
-  → `fatal` "mmx not installed"; the real `error.code:3` envelope → `fatal`
-  "mmx logged out"; the real `error.code:1` envelope → `fatal` "mmx auth
-  failed"; `code:0` with unparseable stdout → `transient`; `code:0` with a
-  payload lacking the `general` row → `transient`; `killed:true` → `transient`.
+  literal streams captured above — valid stdout payload → `ok`; both streams
+  empty + `code:1` → `fatal` "mmx not installed"; the real logged-out stderr
+  fixture (`error.code:3`, `code:3`) → `fatal` "mmx logged out"; the real
+  bad-key stderr fixture (prose + `error.code:1`, `code:1`) → `fatal` "mmx auth
+  failed"; an envelope with `error.code:3` under a *mismatched* process
+  `code:1` still → `fatal` "mmx logged out" (pins the envelope, not the exit
+  code, as the discriminator); `code:0` with unparseable stdout → `transient`;
+  `code:0` with a payload lacking the `general` row → `transient`;
+  `killed:true` → `transient`; non-string `stdout` or `stderr` (malformed
+  `ExecResult`) → classifies without throwing.
 - `readZaiFetch`: 200 + valid body → `ok`; 401 and 403 → `fatal` "zai auth
   failed"; `status:null` → `transient`; 500 → `transient`; 200 + unparseable
   body → `transient`.

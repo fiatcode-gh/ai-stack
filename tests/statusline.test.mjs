@@ -1,6 +1,9 @@
 // Tests for pi/extensions/statusline.ts pure logic. Dependency-free: Node's
 // native TS type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/statusline.test.mjs
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	paint,
 	COLORS,
@@ -23,6 +26,9 @@ import {
 	sumTokenStats,
 	buildStatsLine,
 } from "../pi/extensions/statusline.ts";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const sddDir = path.join(here, "../.superpowers/sdd/2026-07-28-provider-aware-statusline");
 
 let n = 0;
 let fails = 0;
@@ -86,25 +92,31 @@ check("quota end epochs", q && q.intervalEndMs === 1784091600000 && q.weeklyEndM
 check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
 check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
 
-// readMinimaxFetch — stdout is the discriminator, not the exit code.
-const mmxOk = { stdout: QUOTA_JSON, code: 0, killed: false };
+// readMinimaxFetch — the envelope's own error.code is the discriminator, not
+// the process exit code. In production the envelope lands on stderr (see the
+// real-fixture block below); these synthetic fixtures put it on stdout to
+// pin backward compatibility with that shape.
+const mmxOk = { stdout: QUOTA_JSON, stderr: "", code: 0, killed: false };
 const mmxLoggedOut = {
 	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
+	stderr: "",
 	code: 3,
 	killed: false,
 };
 const mmxBadKey = {
 	stdout: JSON.stringify({ error: { code: 1, message: "API error: cookie is missing, log in again (HTTP 200)" } }),
+	stderr: "",
 	code: 1,
 	killed: false,
 };
-const mmxMissing = { stdout: "", code: 1, killed: false };
+const mmxMissing = { stdout: "", stderr: "", code: 1, killed: false };
 // Envelope says code:3 (logged out) but the exit code disagrees — pins the
 // discriminator to the parsed envelope, not `res.code`. Without this fixture,
 // swapping `err.code === 3` for `res.code === 3` in readMinimaxFetch would
 // still pass every other check.
 const mmxLoggedOutMismatchedExit = {
 	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
+	stderr: "",
 	code: 1,
 	killed: false,
 };
@@ -114,21 +126,53 @@ check("mmx empty stdout + nonzero -> fatal not installed", (() => { const f = re
 check("mmx error.code 3 -> fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOut); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
 check("mmx error.code 3 in envelope with mismatched exit code -> still fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOutMismatchedExit); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
 check("mmx other error envelope -> fatal auth failed", (() => { const f = readMinimaxFetch(mmxBadKey); return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth"; })());
-check("mmx exit 0 unparseable -> transient", readMinimaxFetch({ stdout: "{not json", code: 0, killed: false }).kind === "transient");
-check("mmx exit 0 no general row -> transient", readMinimaxFetch({ stdout: JSON.stringify({ model_remains: [{ model_name: "video" }] }), code: 0, killed: false }).kind === "transient");
-check("mmx killed (timeout) -> transient", readMinimaxFetch({ stdout: QUOTA_JSON, code: 0, killed: true }).kind === "transient");
-check("mmx nonzero with non-error stdout -> transient", readMinimaxFetch({ stdout: "some warning text", code: 1, killed: false }).kind === "transient");
+check("mmx exit 0 unparseable -> transient", readMinimaxFetch({ stdout: "{not json", stderr: "", code: 0, killed: false }).kind === "transient");
+check("mmx exit 0 no general row -> transient", readMinimaxFetch({ stdout: JSON.stringify({ model_remains: [{ model_name: "video" }] }), stderr: "", code: 0, killed: false }).kind === "transient");
+check("mmx killed (timeout) -> transient", readMinimaxFetch({ stdout: QUOTA_JSON, stderr: "", code: 0, killed: true }).kind === "transient");
+check("mmx nonzero with non-error stdout -> transient", readMinimaxFetch({ stdout: "some warning text", stderr: "", code: 1, killed: false }).kind === "transient");
 
-// readMinimaxFetch must be total: a malformed ExecResult (non-string stdout)
-// must classify, not throw — this is an exported pure function in a file whose
-// stated invariant is "nothing in the quota path throws".
+// readMinimaxFetch must be total: a malformed ExecResult (non-string stdout
+// or stderr) must classify, not throw — this is an exported pure function in
+// a file whose stated invariant is "nothing in the quota path throws".
 check("mmx stdout undefined (malformed ExecResult) -> fatal not installed, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: undefined, code: 1, killed: false });
+	const f = readMinimaxFetch({ stdout: undefined, stderr: "", code: 1, killed: false });
 	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
 })());
 check("mmx stdout non-string (malformed ExecResult) -> fatal not installed, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: 42, code: 1, killed: false });
+	const f = readMinimaxFetch({ stdout: 42, stderr: "", code: 1, killed: false });
 	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
+check("mmx stderr undefined (malformed ExecResult) -> returns a QuotaFetch, no throw", (() => {
+	const f = readMinimaxFetch({ stdout: "", stderr: undefined, code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
+check("mmx stderr non-string (malformed ExecResult) -> returns a QuotaFetch, no throw", (() => {
+	const f = readMinimaxFetch({ stdout: "", stderr: 42, code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
+
+// --- Real captured stderr fixtures (2026-07-28) ---------------------------
+// mmx writes its {"error":{…}} envelope to STDERR, not stdout — the original
+// probe merged the streams with 2>&1 and mistook stderr content for stdout.
+// These are the two real payloads, read verbatim rather than retyped.
+const realLoggedOutStderr = readFileSync(path.join(sddDir, "fixture-mmx-loggedout-stderr.txt"), "utf8");
+const realBadKeyStderr = readFileSync(path.join(sddDir, "fixture-mmx-badkey-stderr.txt"), "utf8");
+
+check("real logged-out stderr, empty stdout, exit 3 -> fatal mmx logged out", (() => {
+	const f = readMinimaxFetch({ stdout: "", stderr: realLoggedOutStderr, code: 3, killed: false });
+	return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth";
+})());
+check("real bad-key stderr (prose + JSON), empty stdout, exit 1 -> fatal mmx auth failed", (() => {
+	const f = readMinimaxFetch({ stdout: "", stderr: realBadKeyStderr, code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth";
+})());
+check("both streams truly empty, exit 1 -> fatal mmx not installed (genuinely missing binary)", (() => {
+	const f = readMinimaxFetch({ stdout: "", stderr: "", code: 1, killed: false });
+	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+})());
+check("exit 0, valid payload on stdout, empty stderr -> ok", (() => {
+	const f = readMinimaxFetch({ stdout: QUOTA_JSON, stderr: "", code: 0, killed: false });
+	return f.kind === "ok" && f.quota.intervalRemainingPct === 66;
 })());
 
 // buildGroups / layout
