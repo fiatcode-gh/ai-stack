@@ -100,5 +100,27 @@ check("Explore.md keeps its read-only tool list", exploreKeys.some((l) => l.star
 check("Explore.md keeps prompt_mode: replace", exploreKeys.some((l) => l === "prompt_mode: replace"));
 check("Explore.md explains the missing model", exploreSrc.includes("No `model:` here, on purpose"));
 
+// The ladder's two rungs vs. superpowers' three tiers. SKILL.md floors
+// reviewers and prose-driven implementers at "mid", which a two-rung ladder
+// cannot name, so the doctrine resolves it explicitly. The resolution is
+// STRUCTURAL — nothing sits below the cheap rung — precisely so it needs no
+// capability claim about either provider's cheap model.
+for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
+	check(`${provider}: doctrine names the two-rung shape`, ladder.includes("two rungs, not three"));
+	check(`${provider}: doctrine resolves a mid-tier floor`, ladder.includes("mid-tier floor"));
+	check(
+		`${provider}: doctrine says the cheap rung satisfies the floor`,
+		ladder.includes("nothing on this list sits below it"),
+	);
+	check(`${provider}: doctrine reads the floor as not a ceiling`, ladder.includes("not a ceiling"));
+}
+
+// Sourced claims only. Z.ai publishes glm-4.7 as Sonnet-comparable; there is no
+// published positioning for MiniMax-M2.7, so the minimax rungs must not assert
+// a capability class. See the module header: do not "correct" this from recall.
+check("zai cheap rung carries the sourced Sonnet comparison", zai.includes("comparable to Claude Sonnet"));
+check("minimax claims no Sonnet-class capability", !mmx.includes("Sonnet"));
+check("minimax rungs stay unchanged", mmx.includes("2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work."));
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

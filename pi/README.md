@@ -38,9 +38,14 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   (cheapest); on any other provider it injects nothing at all, rather than
   naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. Provider-specific knowledge, so it lives here — **not** in the shared
-  `agents/GLOBAL.md`, which Claude Code and OpenCode also read on different
-  models.
+  restart. The dispatch doctrine also reconciles superpowers' three-tier
+  vocabulary with these two rungs: it states that nothing sits below the cheap
+  rung, so a skill's mid-tier floor for reviewers is satisfied there rather
+  than escalating to the top rung. The resolution is structural on purpose — it
+  makes no capability claim, because only `glm-4.7` has published positioning
+  to support one. Provider-specific knowledge, so it lives here — **not** in
+  the shared `agents/GLOBAL.md`, which Claude Code and OpenCode also read on
+  different models.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
