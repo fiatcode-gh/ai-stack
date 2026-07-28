@@ -7,7 +7,7 @@
 `pi/extensions/model-ladder.ts`, `tests/ai-memory.test.mjs`,
 `tests/load-ai-memory.test.sh`, `tests/model-ladder.test.mjs`,
 `tests/explore-upstream-drift.test.mjs` (new), `tests/helpers/agent-md.mjs`
-(new), `tests/run.sh`, `pi/README.md`
+(new), `tests/run.sh`, `pi/README.md`, `.gitignore`
 
 ## Goal
 
@@ -110,12 +110,14 @@ Two consequences that shape the fix:
   a submodule is a genuinely different project with a right to its own memory
   section.
 
-### The shell has no equivalent of `commondir` detection, and needs a different rule
+### The shell must detect `commondir` too — approximating the TypeScript's results is not enough
 
-`git rev-parse --git-common-dir` returns a bare `.git` in the main checkout, so
-`--path-format=absolute` is required. That flag needs git ≥ 2.31.
-
-The flag alone is not sufficient. Probed values:
+**Superseded rule, recorded because it shipped and then had to be withdrawn.**
+The first implementation read `git rev-parse --path-format=absolute
+--git-common-dir` (`--path-format` needed because the flag alone returns a bare
+`.git` in the main checkout; it requires git ≥ 2.31) and then applied a basename
+rule: when `basename(common)` is `.git`, take `basename(dirname(common))`,
+otherwise `basename(common)` with a trailing `.git` stripped. Probed values:
 
 | context | `--path-format=absolute --git-common-dir` |
 | --- | --- |
@@ -124,22 +126,48 @@ The flag alone is not sufficient. Probed values:
 | submodule | `/…/super/.git/modules/vendor/mylib` |
 | superproject | `/…/super/.git` |
 
-A first draft took `basename(dirname(common))` unconditionally and returned
-`vendor` for the submodule, where the TypeScript returns `mylib` — a silent
-divergence between two implementations whose module header instructs keeping
-them in step. The fixture set is what caught it.
+That rule agreed with the TypeScript on all seven originally probed cases, and
+the spec recorded honestly that it did so *by a different mechanism* — the
+TypeScript by finding no `commondir`, the shell by the basename rule. **Agreeing
+by a different mechanism turned out to be the defect, not a footnote.** Two bugs
+followed, both reproduced on git 2.55.0:
 
-The rule that agrees with the TypeScript on every probed case: when
-`basename(common)` is `.git`, take `basename(dirname(common))`; otherwise take
-`basename(common)` with a trailing `.git` stripped. For a submodule the modules
-path ends in the submodule's own name, so this yields `mylib` directly.
+1. **`--git-common-dir` names the gitdir, and gitdir names do not track
+   working-tree paths.** `.git/modules/<name>` is keyed by submodule *name*, not
+   path. Three shapes disagree:
 
-**Recorded honestly:** the two implementations reach the submodule answer by
-*different mechanisms* — the TypeScript by finding no `commondir`, the shell by
-the basename rule. They are behaviorally equivalent on the seven probed cases,
-not structurally identical. Both were run against the same fixtures and agreed
-on all seven: main checkout, main nested subdir, linked worktree, worktree
-nested subdir, submodule, superproject, no repository at all.
+   | shape | TypeScript | superseded shell rule |
+   | --- | --- | --- |
+   | submodule added with `--name` ≠ path | `libfoo` | `weirdname` |
+   | submodule moved with `git mv` | `newpath` | `oldpath` |
+   | `git init --separate-git-dir` | `sepwork` | `elsewhere-foo` |
+
+   `git mv` on a submodule is ordinary maintenance, and the split is permanent:
+   Claude Code would inject one project's memory while pi and OpenCode inject
+   another's. The original seven-case fixture set contained none of these three,
+   which is why it passed.
+
+2. **The git < 2.31 fallback was dead code that made things worse.**
+   `git rev-parse` **echoes an unrecognized option and exits 0** — verified:
+   `git rev-parse --nonsense-flag --git-common-dir` prints `--nonsense-flag`
+   then the path, exit 0. So on old git `$common` is non-empty garbage, the
+   `--show-toplevel` branch is unreachable, `basename` rejects a `--`-leading
+   argument and writes `basename: unrecognized option` to **stderr on every
+   session start** (the `2>/dev/null` covers only the `git` call), and `key` ends
+   up empty — dropping the project section in *every* repo, not just worktrees.
+
+The replacement mirrors the TypeScript's **mechanism**: read
+`git rev-parse --absolute-git-dir`, then test for a `commondir` file inside it,
+exactly as `mainRepoFromGitfile` does. A linked worktree has one and resolves
+through it to the main repo; a submodule has none and falls through to
+`--show-toplevel`, the working-tree root. The `-f` test is also what makes the
+fallback genuinely reachable: a pre-2.13 git echoes `--absolute-git-dir`, which
+fails the file test and falls through silently instead of poisoning `basename`.
+
+Both implementations were then run against the same **nine** shapes and agreed on
+every one: main checkout, worktree nested subdir, linked worktree, submodule with
+name == path, submodule with `--name` ≠ path, submodule after `git mv`,
+`--separate-git-dir`, worktree of a bare repo, and no repository at all.
 
 ### The upstream override is byte-identical today, and importable
 
@@ -242,8 +270,10 @@ Lines 21-24 become:
 ```sh
 key="${WEFT_PROJECT:-}"
 if [ -z "$key" ]; then
-	common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-	if [ -n "$common" ]; then
+	gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null)
+	if [ -n "$gitdir" ] && [ -f "$gitdir/commondir" ]; then
+		common=$(CDPATH= cd -- "$gitdir" 2>/dev/null && CDPATH= cd -- "$(cat commondir)" 2>/dev/null && pwd)
+		# ".../<repo>/.git" -> "<repo>"; a bare "<repo>.git" -> "<repo>".
 		if [ "$(basename "$common")" = ".git" ]; then
 			key=$(basename "$(dirname "$common")")
 		else
@@ -255,10 +285,18 @@ if [ -z "$key" ]; then
 fi
 ```
 
-The `--show-toplevel` branch is the git < 2.31 fallback: older git degrades to
-today's worktree-blind behavior instead of emitting an empty key. The header
-comment gains a sentence naming the worktree property and the fallback, since
-the current header only documents "the git repo directory name".
+The `commondir` file test — not `--git-common-dir` — is the load-bearing choice,
+for the two reasons recorded in the background section: gitdir names do not track
+working-tree paths, and the `-f` test is what keeps the old-git fallback
+reachable given that `git rev-parse` echoes unrecognized options and exits 0.
+The `else` branch therefore serves both a submodule (no `commondir`, and its own
+working-tree root is the right answer) and a pre-2.13 git, with no version
+detection.
+
+The header comment states what is true: a linked worktree resolves to its main
+repository, a submodule keeps its own name, any other shape falls back to the
+working-tree root. It claims **no** `--path-format`/2.31 requirement and no
+graceful-fallthrough-to-worktree-blind behavior — neither survived.
 
 ### 3. `tests/helpers/agent-md.mjs` — shared frontmatter reader
 
@@ -303,19 +341,44 @@ one-line note explaining what was skipped and why, and exit 0. Otherwise
 `await import()` it, take `DEFAULT_AGENTS.get("Explore")`, read our override
 through the helper, and assert:
 
-- `description` — exact match against upstream.
+- upstream still **defines** an `Explore` agent at all — `DEFAULT_AGENTS.get`
+  returned something. Checked first and hard-exits, because every assertion
+  below dereferences it, and "upstream dropped Explore" leaves our override
+  unanchored rather than merely drifted.
+- `description` — exact match against upstream, preceded by a check that our raw
+  value is still a JSON-quoted scalar, so a reformat to a YAML block scalar goes
+  red loudly instead of comparing a mangled string.
 - `tools` CSV, split and trimmed, equals upstream `builtinToolNames`
   element-wise and in order.
 - `body` equals upstream `systemPrompt` exactly.
 - `display_name` equals upstream `displayName`.
 - `prompt_mode`, mapped the way `custom-agents.ts:77` maps it, equals upstream
   `promptMode`.
+- upstream still grants `extensions: true` and `skills: true` (unscoped). Our
+  override declares neither key, so both resolve through
+  `inheritField(undefined)` → `true` (`custom-agents.ts:67,69`) and coincide with
+  upstream only by luck. If upstream narrows either to a scoped list or `false`,
+  our override silently keeps the permissive `true` — the same failure shape as
+  the model pin, for tool and skill scoping instead of the model tier.
 - upstream `model` is still exactly `"anthropic/claude-haiku-4-5"`.
+- upstream's **defined key set** is exactly the eight compared fields plus
+  `name` and `isDefault`. See below.
 
-The last assertion is the one that earns the file. Every other check catches
-cosmetic drift; this one fires when upstream drops or repoints the pin, which
-is the change that turns our override from a fix into pure liability and makes
-every comment justifying it wrong. Its failure message says so.
+The `model` assertion is the one that earns the file. Every other value check
+catches cosmetic drift; this one fires when upstream drops or repoints the pin,
+which is the change that turns our override from a fix into pure liability and
+makes every comment justifying it wrong. Its failure message says so.
+
+The key-set assertion closes a class the named comparisons structurally cannot
+cover: an **added** upstream field. `Explore` has exactly ten defined keys at
+0.14.3, so the named checks are complete *now*, with nothing keeping them
+complete. If 0.15 adds `thinking`, `maxTurns` or `disallowedTools`, whole-object
+replacement resolves it to `undefined` in our override, the field is silently
+lost, and every check above stays green. `name` and `isDefault` are the only
+ignorable keys — `name` is the Map key Explore is looked up by, `isDefault` is
+upstream bookkeeping — and the failure message names both remedies: compare the
+new key, or add it to `IGNORED` with a reason. The `extensions`/`skills` checks
+were this same bug found one instance at a time.
 
 Drift **fails** rather than warns. The remedy is a re-copy plus a look at the
 diff, and a warning in a 200-check suite is a warning nobody reads.
@@ -323,7 +386,7 @@ diff, and a warning in a 200-check suite is a warning nobody reads.
 ### 5. `pi/extensions/model-ladder.ts` — the tier clause
 
 `CATALOGS`, `buildLadder`, the handler and the module header's ordering
-rationale are untouched. Two text edits:
+rationale are untouched. Four text edits:
 
 `doctrine()` gains a third paragraph, provider-independent so it renders
 identically for both catalogs, inserted before the existing `Explore`
@@ -352,6 +415,35 @@ mandated read-it-as-the-model step rather than by review:
 The third draft resolves both: it is structural, so it neither contradicts the
 escalation advice nor claims a capability class. Recorded because substring
 assertions would have passed on all three.
+
+**Paragraph 2 is narrowed in place, and the new clause is not sufficient without
+it.** Draft 1 was rejected for contradicting paragraph 2's "step up a tier for
+review/reasoning"; the structural framing removes the *capability claim* but not
+that contradiction. On a two-rung ladder "step up a tier" from the cheap rung
+means the top rung, so read alone paragraph 2 still sends **every** review to the
+strong model, while the new paragraph says the cheap rung satisfies the floor and
+to step up "not for every review" — contradictory on the commonest dispatch there
+is, in prompt text a model reads top to bottom. Exactly one substring changes:
+
+```
+from: and step up a tier for review/reasoning or when a cheaper tier gets stuck.
+to:   and step up a tier for judgment-heavy work or when a cheaper tier gets stuck.
+```
+
+"judgment-heavy" is already the vocabulary of rung 1 in both catalogs, so this
+adds no new concept. Both renders were re-read end to end after the change: the
+categorical review trigger is gone, paragraph 4 governs review escalation alone,
+the `minimax` render still makes no capability claim about `MiniMax-M2.7`, and
+each render still ends with its own provider's cheap ref. A negative assertion in
+`tests/model-ladder.test.mjs` — neither render contains `mid-tier model` — pins
+the structural framing against a regression to the rejected drafts, which every
+existing substring check would have accepted.
+
+The module header gains a closing paragraph, since the header is what a future
+editor reads before touching `CATALOGS` and the asymmetry below is otherwise
+unexplained: the doctrine resolves the three-tier vocabulary onto two rungs
+structurally, deliberately avoiding any capability claim, and only the `zai`
+cheap rung carries one because only it has a source.
 
 The `zai` cheap rung gains the sourced positioning claim:
 
@@ -383,6 +475,13 @@ memory.
 
 `tests/run.sh` — the new file is appended after `model-ladder.test.mjs`.
 
+`.gitignore` — `.worktrees/` is ignored, so item 1's worktree verification (and
+the follow-up work it enables) runs project-locally instead of from a sibling
+checkout. Deliberately project-local rather than outside the tree: this repo is
+symlinked into `~/.pi`, `~/.claude` and `~/.config/opencode`, so a sibling
+checkout is easy to lose track of. The entry is what makes verification step 2
+below routine rather than a one-off setup.
+
 ## Testing
 
 TDD throughout, red first. Conventions unchanged: dependency-free Node, native
@@ -406,7 +505,16 @@ Fixtures and expectations, mirroring the probe set:
 - submodule (`submodule add` with `protocol.file.allow=always`) → the
   submodule's own basename
 - the superproject → superproject basename
-- a directory under no repository → `""`
+- a worktree of a **bare** repo (`clone --bare` + `worktree add`) → the repo name
+  with `.git` stripped, the only case reaching that branch of
+  `mainRepoFromGitfile`
+- a directory under no repository → `""`. Rooted at a directory the test creates
+  inside the sandbox, **not** `os.tmpdir()` itself: asserting on an ambient path
+  silently depends on `$TMPDIR` never sitting inside a repo, the same environment
+  coupling as the hardcoded `"ai-stack"` this suite removes. The premise is
+  asserted as its own check by walking up from the sandbox for a `.git`, so a
+  sandbox that *does* sit inside a repo fails on the premise by name instead of
+  looking like a behavior regression.
 - `WEFT_PROJECT` still wins over all of the above
 
 Fixtures are constructed by invoking real `git`, not by hand-writing gitfile
@@ -422,6 +530,21 @@ a directory named something *other* than the hub section it must match, run the
 hook from inside it, and assert the parent project's section is present. Plus a
 submodule case asserting the submodule keeps its own key, which is what pins
 the shell rule against the `vendor`-instead-of-`mylib` regression.
+
+Those two shapes are **not sufficient** — they are exactly what the superseded
+rule also passed. Four more cases, each with the working tree at a directory
+named `weft` and the gitdir under some other name, so a correct answer selects
+`## [[weft]]` and a wrong one selects nothing at all: submodule added with
+`--name` ≠ path, submodule relocated with `git mv`, `git init
+--separate-git-dir`, and a worktree of a bare repo (`clone --bare` +
+`worktree add`, the only shape reaching the `basename … .git` strip, uncovered in
+both suites). The first three go red against the superseded rule and green
+against the `commondir` one; the fourth passes under both and is pure coverage.
+
+The fixture block also exports `GIT_CONFIG_GLOBAL=/dev/null` and
+`GIT_CONFIG_SYSTEM=/dev/null`, matching what the TypeScript fixtures already
+pass per invocation. The key under test is derived from git's own layout, so an
+ambient `core.worktree` or init template could skew these on another machine.
 
 ### `tests/explore-upstream-drift.test.mjs`
 
