@@ -63,9 +63,9 @@ export const CATALOGS: Record<string, Catalog> = {
 const HEADING = "# Models on this harness (most capable / most expensive → cheapest)";
 
 const doctrine = (cheapest: string): string =>
-	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for review/reasoning or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`).
+	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for review/reasoning or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
-This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model and spend the top tier on grep work.`;
+This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
 
 /**
  * The catalog block for `provider`, or null when there is nothing trustworthy

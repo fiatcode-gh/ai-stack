@@ -47,7 +47,7 @@ for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(`${provider}: cheapest ref appears in its own rungs`, catalog.rungs.includes(catalog.cheapest));
 }
 check(
-	"CATALOGS covers exactly the providers authed in auth.json",
+	"CATALOGS is exactly {minimax, zai} — update deliberately when auth changes",
 	Object.keys(CATALOGS).sort().join(",") === "minimax,zai",
 );
 

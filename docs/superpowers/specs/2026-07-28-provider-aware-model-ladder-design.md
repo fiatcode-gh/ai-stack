@@ -279,9 +279,16 @@ so it never reaches the agent's system prompt:
 
 The provider-correctness of `Explore` is **advisory**: it depends on the
 controller reading the ladder and passing `model:`. If it forgets, `Explore`
-inherits the session model — expensive, but on the correct provider. There is no
-longer any path to a cross-provider dispatch, which is the property this spec
-sets out to establish.
+inherits the session model — expensive, but on the correct provider. This
+branch closes the two paths that used to cross providers silently: the
+config-level `model:` pin, and the forgot-to-pass-`model:` fallback (which now
+lands on the session's own provider instead of a dead `haiku` reference). It
+does **not** close a third path — a controller that actively names an
+off-provider model (e.g. `model: minimax/MiniMax-M2.7` from a `zai` session):
+every authenticated provider resolves, so that dispatch succeeds and
+reproduces the original bug. Nothing in this branch enforces against it; the
+ladder's instruction to dispatch only from the listed catalog is doctrine the
+controller is expected to follow, not a technical guarantee.
 
 This is the same contract the ladder has always run on for `general-purpose`
 dispatch. Two things make it tighter than the pin it replaces:
@@ -416,12 +423,16 @@ there is nothing to re-link.
 > is itself a symlink to `<repo>/pi/agents/`, making the two paths the same
 > inode; there was never any drift to fix. Because of that, Step 9 of the
 > Task 3 plan — `ln -sf ~/Development/Projects/fiatcode/ai-stack/pi/agents/Explore.md
-> ~/.pi/agent/agents/Explore.md` — was invalid: run as written, it would have
-> resolved its target *through* the directory symlink back to the repo's own
-> file and replaced the git-tracked `pi/agents/Explore.md` with a symlink
-> pointing at itself. The command was never run. Step 9 was skipped as invalid
-> on this premise, and `pi/README.md` was corrected in Task 3 to document the
-> directory symlink (`ln -sfn .../pi/agents ~/.pi/agent/agents`) instead of a
+> ~/.pi/agent/agents/Explore.md` — was invalid: run as written, its source and
+> destination resolve to the same file. Reproduced live: GNU coreutils `ln`
+> detects this case, prints `ln: '…' and '…' are the same file`, exits 1, and
+> leaves the target untouched — so on this Linux machine the command fails
+> safe rather than replacing the git-tracked `pi/agents/Explore.md` with a
+> symlink pointing at itself. That destructive outcome is real on BSD/macOS,
+> where `ln -sf` unlinks the destination before relinking. The command was
+> never run. Step 9 was skipped as invalid on this premise, and `pi/README.md`
+> was corrected in Task 3 to document the directory symlink (`ln -sfn
+> .../pi/agents ~/.pi/agent/agents`) instead of a
 > per-file one.
 
 **`pi/settings.example.json`** — add `"defaultThinkingLevel": "high"` to match

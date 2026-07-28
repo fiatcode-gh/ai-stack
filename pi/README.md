@@ -101,10 +101,10 @@ The second command links the whole `agents/` directory, not a single file — th
 instead of replacing it.
 
 **Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
-per-call `model:`; the `model-ladder` extension is what makes it pick the cheap
-tier for implementation and the strong tier for review, on whichever provider
-the session is running. The only custom agent def kept is `agents/Explore.md`,
-which strips the built-in's unresolvable `haiku` pin so that same per-call
+per-call `model:`; the `model-ladder` extension is what tells it which model is
+the cheap tier and which is the strong one, for implementation vs. review, on
+whichever provider the session is running. The only custom agent def kept is
+`agents/Explore.md`, which strips the built-in's unresolvable `haiku` pin so that same per-call
 `model:` works for search (above). Named `worker`/`reviewer` agent files were
 *not* kept: superpowers never dispatches those names, so pinning models there
 did nothing (Report I, §5).

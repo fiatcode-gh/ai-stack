@@ -32,7 +32,7 @@
 | `tests/run.sh` | Modify (append) | Wire the new test file into the suite |
 | `pi/settings.example.json` | Modify | Sync `defaultThinkingLevel` with live config |
 | `pi/README.md` | Modify | Remove the "Known mismatch" note; rewrite the ladder + Explore bullets |
-| `~/.pi/agent/agents/Explore.md` | Re-link (outside repo) | Restore the documented symlink so repo edits reach the live harness |
+| `~/.pi/agent/agents/Explore.md` | Re-link (outside repo) | Restore the documented symlink so repo edits reach the live harness — **⚠️ voided, see Step 9: this path is already the repo file via a directory symlink** |
 
 ---
 
@@ -396,7 +396,7 @@ git commit -m "feat(pi): unpin the Explore agent so dispatch picks its model"
 **Files:**
 - Modify: `pi/README.md:3-5` (intro framing), `:28-41` (ladder bullet + "Known mismatch" blockquote), `:58-61` (Explore bullet), `:70-73` (packages bullet), `:82-88` (Subagents paragraph)
 - Modify: `pi/settings.example.json:3` (insert `defaultThinkingLevel`)
-- Re-link: `~/.pi/agent/agents/Explore.md` → the repo file (outside the repo; user-approved)
+- Re-link: `~/.pi/agent/agents/Explore.md` → the repo file (outside the repo; user-approved) — **⚠️ voided, see Step 9: no re-link was needed or performed**
 
 **Interfaces:**
 - Consumes: the behavior delivered by Tasks 1 and 2. Nothing new is exported.
@@ -531,6 +531,32 @@ Run: `grep -n "MiniMax\|Known mismatch\|M2.7\|M3" pi/README.md`
 Expected: every remaining hit is either inside the provider-aware ladder bullet (where MiniMax is one of two listed providers), the statusline bullet (which legitimately describes `mmx`), or the History section. There must be **no** occurrence of "Known mismatch", and no sentence asserting that the harness runs MiniMax models unconditionally.
 
 - [ ] **Step 9: Re-link the live agent file**
+
+> **⚠️ This step's premise is WRONG and it was voided, never executed.**
+> `~/.pi/agent/agents` is a **directory** symlink to `<repo>/pi/agents/`, not a
+> stale regular-file copy sitting one level down — `ls -la ~/.pi/agent/` shows
+> the `agents` entry itself is the symlink, and `stat -c '%d %i'` on
+> `~/.pi/agent/agents/Explore.md` and `<repo>/pi/agents/Explore.md` reports the
+> same device and inode. There was never any drift to fix.
+>
+> The guard chain below does not actually gate the `ln`: `git show … && diff …
+> && echo "safe"` is one line, and `ln -sf …` is the *next* line — pasting the
+> block runs `ln` unconditionally regardless of what the `diff` finds.
+>
+> Blast radius, verified by reproduction, not assumed: because source and
+> destination are the same file, GNU coreutils `ln` (this machine) detects the
+> case, prints `ln: '…' and '…' are the same file`, exits 1, and leaves the
+> target intact — a wasted cycle and a confusing error, **not** data loss. On
+> BSD/macOS, where `ln -sf` unlinks the destination before relinking, this
+> command would have been genuinely destructive: it would have replaced the
+> git-tracked `pi/agents/Explore.md` with a symlink pointing at itself.
+>
+> The correct command, now documented in `pi/README.md`, links the whole
+> directory rather than the one file:
+> `ln -sfn <repo>/pi/agents ~/.pi/agent/agents`.
+>
+> Left below unedited as the record of what the plan actually said when it was
+> (not) executed.
 
 The live `~/.pi/agent/agents/Explore.md` is currently a regular file copy, so repo edits do not reach the harness. Confirm it is still byte-identical to the pre-Task-2 repo version before replacing it, then link:
 
