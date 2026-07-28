@@ -7,10 +7,12 @@
 # baseline scoped to what the current session is actually about.
 #
 # Project key: $WEFT_PROJECT wins (per-repo escape hatch), else the git repo
-# directory name — resolving a linked worktree back to its main repository, so a
-# worktree keeps the parent project's memory, while a submodule keeps its own —
-# else empty (⇒ Global-only). Matching is normalised (lowercase, alphanumerics
-# only) on both sides, so "fruit-tracker" ⇔ "## [[Fruit Tracker]]".
+# directory name — a linked worktree resolves back to its main repository, so it
+# keeps the parent project's memory; a submodule keeps its own name, because it
+# is a different project; any other shape falls back to the working-tree root —
+# else empty (⇒ Global-only) outside a repo entirely. Matching is normalised
+# (lowercase, alphanumerics only) on both sides, so "fruit-tracker" ⇔
+# "## [[Fruit Tracker]]".
 #
 # Pure file read + git rev-parse — no graph engine, no network. Degrades
 # silently (exit 0, no output) if the hub is absent or empty (a missing
@@ -22,15 +24,23 @@ HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 
 key="${WEFT_PROJECT:-}"
 if [ -z "$key" ]; then
-	# --git-common-dir resolves a linked worktree back to its main repo, so a
-	# worktree keeps the parent project's memory. --path-format=absolute is
-	# required because the flag alone returns a bare ".git" in the main
-	# checkout; it needs git >= 2.31, and older git falls through to the
-	# worktree-blind toplevel rather than emitting an empty key.
-	common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-	if [ -n "$common" ]; then
-		# ".../<repo>/.git" -> "<repo>". Anything else is a submodule's
-		# .git/modules/<path>, whose basename is already the submodule name.
+	# Mirror lib/ai-memory.ts's mechanism, not just its results: a linked
+	# worktree's gitdir contains a `commondir` file pointing at the main repo's
+	# .git; a submodule's does not. Testing for that file is what keeps the two
+	# implementations in step.
+	#
+	# Do NOT use --git-common-dir here. It names the *gitdir*, and gitdir names
+	# do not track working-tree paths: .git/modules/<name> is keyed by submodule
+	# NAME, so `git mv`-ing a submodule, adding one with --name, or using
+	# --separate-git-dir all make it disagree with the TypeScript.
+	#
+	# The -f test is also what makes the fallback reachable on old git:
+	# `git rev-parse` ECHOES an unrecognized option and exits 0, so a pre-2.13
+	# git returns garbage here, fails the file test, and falls through.
+	gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null)
+	if [ -n "$gitdir" ] && [ -f "$gitdir/commondir" ]; then
+		common=$(CDPATH= cd -- "$gitdir" 2>/dev/null && CDPATH= cd -- "$(cat commondir)" 2>/dev/null && pwd)
+		# ".../<repo>/.git" -> "<repo>"; a bare "<repo>.git" -> "<repo>".
 		if [ "$(basename "$common")" = ".git" ]; then
 			key=$(basename "$(dirname "$common")")
 		else

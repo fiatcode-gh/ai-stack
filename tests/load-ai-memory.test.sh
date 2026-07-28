@@ -49,6 +49,15 @@ expect_omit "unknown project: ft absent"      FRUIT_MARK     "$out"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+
+# Hermetic git. An ambient global/system config — core.worktree, an init
+# template, a submodule setting — could skew these fixtures on another machine,
+# and the key under test is derived from git's own layout. Matches the env the
+# TypeScript fixtures in tests/ai-memory.test.mjs pass per invocation.
+GIT_CONFIG_GLOBAL=/dev/null
+GIT_CONFIG_SYSTEM=/dev/null
+export GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
+
 mkdir -p "$tmp/weft"
 git -C "$tmp/weft" init -q
 
@@ -82,6 +91,61 @@ git -C "$tmp/superproj" -c protocol.file.allow=always -c user.email=t@t -c user.
 
 out=$(cd "$tmp/superproj/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
 expect_has  "submodule: own project section present" WEFT_MARK "$out"
+
+# The three shapes where a --git-common-dir rule diverges from lib/ai-memory.ts.
+# A gitdir name does NOT track the working-tree path, so any rule reading the
+# gitdir basename answers with the wrong name here while the TypeScript answers
+# with the directory. Each fixture puts the working tree at a dir named "weft"
+# and the gitdir under some other name, so the correct answer selects the
+# "## [[weft]]" section and a wrong one selects nothing at all.
+
+# (1) submodule added with --name != path: gitdir is .git/modules/oddname,
+# working tree is vendor/weft. The old rule answered "oddname".
+mkdir -p "$tmp/super-named"
+git -C "$tmp/super-named" init -q
+git -C "$tmp/super-named" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+git -C "$tmp/super-named" -c protocol.file.allow=always -c user.email=t@t -c user.name=t \
+	submodule add -q --name oddname "$tmp/weft" vendor/weft
+
+out=$(cd "$tmp/super-named/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "submodule --name != path: working-tree name wins" WEFT_MARK  "$out"
+expect_omit "submodule --name != path: ft absent"              FRUIT_MARK "$out"
+
+# (2) submodule relocated with `git mv` — ordinary maintenance. The gitdir stays
+# .git/modules/vendor/oldname forever; only the working tree moves. The old rule
+# answered "oldname", permanently splitting this repo from the other harnesses.
+mkdir -p "$tmp/super-moved"
+git -C "$tmp/super-moved" init -q
+git -C "$tmp/super-moved" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+git -C "$tmp/super-moved" -c protocol.file.allow=always -c user.email=t@t -c user.name=t \
+	submodule add -q "$tmp/weft" vendor/oldname
+git -C "$tmp/super-moved" -c user.email=t@t -c user.name=t commit -q -m add-submodule
+git -C "$tmp/super-moved" -c protocol.file.allow=always -c user.email=t@t -c user.name=t \
+	mv vendor/oldname vendor/weft
+
+out=$(cd "$tmp/super-moved/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "submodule after git mv: new path wins" WEFT_MARK  "$out"
+expect_omit "submodule after git mv: ft absent"     FRUIT_MARK "$out"
+
+# (3) git init --separate-git-dir: the gitdir is not under the working tree at
+# all and carries no commondir, so this is not a worktree. The old rule answered
+# the gitdir's name ("sep-gitdir-elsewhere") in every repo laid out this way.
+mkdir -p "$tmp/sep/weft"
+git init -q --separate-git-dir "$tmp/sep-gitdir-elsewhere" "$tmp/sep/weft"
+
+out=$(cd "$tmp/sep/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "separate-git-dir: working-tree name wins" WEFT_MARK  "$out"
+expect_omit "separate-git-dir: ft absent"              FRUIT_MARK "$out"
+
+# Worktree of a BARE repo — the only shape that reaches the `basename … .git`
+# strip, since commondir resolves to "<repo>.git" rather than "<repo>/.git".
+# Both implementations carry that branch and neither suite covered it.
+git clone -q --bare "$tmp/weft" "$tmp/weft.git"
+git -C "$tmp/weft.git" worktree add --detach -q "$tmp/bare-checkout" HEAD
+
+out=$(cd "$tmp/bare-checkout" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
+expect_has  "bare-repo worktree: strips .git from the main repo name" WEFT_MARK  "$out"
+expect_omit "bare-repo worktree: ft absent"                           FRUIT_MARK "$out"
 
 # --- backward compat: legacy bulleted "- ## " headings ----------------------
 
