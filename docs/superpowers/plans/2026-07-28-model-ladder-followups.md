@@ -439,11 +439,31 @@ property. Extend its parenthetical so it reads:
   or empty.
 ```
 
-- [ ] **Step 11: Run the whole suite inside a git worktree — the actual fix**
+- [ ] **Step 11: Commit**
 
-This is the regression being fixed, so verify it the way the definition of done
-requires: a worktree whose directory is **not** named `ai-stack`. Do not rename
-a worktree afterwards.
+```bash
+git add lib/ai-memory.ts hooks/load-ai-memory.sh tests/ai-memory.test.mjs tests/load-ai-memory.test.sh pi/README.md
+git commit -m "fix(memory): resolve a linked worktree to its main repo for the project key
+
+A linked worktree's .git is a gitfile, so gitRepoName returned the worktree
+directory name and the awk hook's --show-toplevel did the same. Any worktree
+therefore silently dropped its project's AI-memory section, and the suite's
+hardcoded \"ai-stack\" assertion aborted tests/run.sh before it reached the
+later files. Submodules keep their own name — they are different projects."
+```
+
+Use a real double-quoted `"ai-stack"` in the message; the escaping above is an
+artifact of this document.
+
+- [ ] **Step 12: Run the whole suite inside a git worktree — the actual fix**
+
+**This must come after the commit, not before.** `git worktree add … HEAD`
+checks out the *committed* tree, so running it on uncommitted edits verifies
+stale code — during execution this produced a spurious failure from the old
+hardcoded assertion still present in the previous HEAD.
+
+Verify the way the definition of done requires: a worktree whose directory is
+**not** named `ai-stack`. Do not rename a worktree afterwards.
 
 ```sh
 WT=$(mktemp -d)/ladder-followups
@@ -456,20 +476,7 @@ aborting after `ai-memory.test.mjs`. Then clean up:
 
 ```sh
 git worktree remove --force "$WT"
-git worktree list   # only the main checkout remains
-```
-
-- [ ] **Step 12: Commit**
-
-```bash
-git add lib/ai-memory.ts hooks/load-ai-memory.sh tests/ai-memory.test.mjs tests/load-ai-memory.test.sh pi/README.md
-git commit -m "fix(memory): resolve a linked worktree to its main repo for the project key
-
-A linked worktree's .git is a gitfile, so gitRepoName returned the worktree
-directory name and the awk hook's --show-toplevel did the same. Any worktree
-therefore silently dropped its project's AI-memory section, and the suite's
-hardcoded \"ai-stack\" assertion aborted tests/run.sh before it reached the
-later files. Submodules keep their own name — they are different projects."
+git worktree list   # only the pre-existing worktrees remain
 ```
 
 ---
