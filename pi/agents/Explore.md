@@ -1,8 +1,21 @@
 ---
+# No `model:` here, on purpose — and do not add one back.
+#
+# The built-in Explore agent pins `anthropic/claude-haiku-4-5`, which resolves
+# on no provider authenticated on this harness. pi-subagents then falls back
+# *silently* to the parent model, spending the top tier on grep work. That is
+# the reason this override file exists.
+#
+# It must stay ABSENT rather than be repointed at a cheap model: pi-subagents
+# resolves `agentConfig.model ?? params.model` and discards the dispatch-time
+# `model:` parameter outright whenever the config carries one
+# (invocation-config.ts). Omitting it is what lets the caller pass the
+# provider-correct cheap tier named by the model-ladder extension.
+#
+# See docs/superpowers/specs/2026-07-28-provider-aware-model-ladder-design.md
 description: "Fast read-only search agent for locating code. Use it to find files by pattern (eg. \"src/components/**/*.tsx\"), grep for symbols or keywords (eg. \"API endpoints\"), or answer \"where is X defined / which files reference Y.\" Do NOT use it for code review, design-doc auditing, cross-file consistency checks, or open-ended analysis — it reads excerpts rather than whole files and will miss content past its read window. When calling, specify search breadth: \"quick\" for a single targeted lookup, \"medium\" for moderate exploration, or \"very thorough\" to search across multiple locations and naming conventions."
 display_name: Explore
 tools: read, bash, grep, find, ls
-model: minimax/MiniMax-M2.7
 prompt_mode: replace
 ---
 

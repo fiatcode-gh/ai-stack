@@ -1,7 +1,12 @@
 // Tests for pi/extensions/model-ladder.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/model-ladder.test.mjs
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import modelLadder, { CATALOGS, buildLadder } from "../pi/extensions/model-ladder.ts";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 let n = 0;
 let fails = 0;
@@ -78,6 +83,29 @@ check("composed uncurated provider leaves the prompt untouched", !orRun.result);
 
 const noModelRun = await runHandler(undefined);
 check("composed missing model leaves the prompt untouched", !noModelRun.result);
+
+// pi/agents/Explore.md must NOT declare a `model:`. pi-subagents resolves
+// `agentConfig?.model ?? params.model` and discards the dispatch-time `model:`
+// parameter outright whenever the config carries one (invocation-config.ts),
+// so a reinstated pin would silently disable provider-correct search dispatch.
+// Nothing else in the suite would catch it.
+const exploreSrc = readFileSync(path.join(here, "../pi/agents/Explore.md"), "utf8");
+const exploreLines = exploreSrc.split("\n");
+const fmEnd = exploreLines.indexOf("---", 1);
+check("Explore.md opens with frontmatter", exploreLines[0] === "---");
+check("Explore.md frontmatter is terminated", fmEnd > 0);
+// Comment lines are real YAML comments (pi parses frontmatter with the `yaml`
+// package), so they are not keys and are filtered out here.
+const exploreKeys = exploreLines
+	.slice(1, fmEnd)
+	.map((l) => l.trim())
+	.filter((l) => l !== "" && !l.startsWith("#"));
+
+check("Explore.md declares no model", !exploreKeys.some((l) => l.startsWith("model:")));
+check("Explore.md keeps its description", exploreKeys.some((l) => l.startsWith("description:")));
+check("Explore.md keeps its read-only tool list", exploreKeys.some((l) => l.startsWith("tools:")));
+check("Explore.md keeps prompt_mode: replace", exploreKeys.some((l) => l === "prompt_mode: replace"));
+check("Explore.md explains the missing model", exploreSrc.includes("No `model:` here, on purpose"));
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
