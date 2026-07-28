@@ -69,7 +69,7 @@ export const CATALOGS: Record<string, Catalog> = {
 const HEADING = "# Models on this harness (most capable / most expensive → cheapest)";
 
 const doctrine = (cheapest: string): string =>
-	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for review/reasoning or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
+	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
 This harness exposes two rungs, not three. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — the cheap rung satisfies it: nothing on this list sits below it, so the floor cannot push you up to the top rung. Treat it as a floor and not a ceiling — step up when the diff or the decision carries real risk, not for every review.
 

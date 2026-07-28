@@ -90,13 +90,19 @@ check("composed missing model leaves the prompt untouched", !noModelRun.result);
 // parameter outright whenever the config carries one (invocation-config.ts),
 // so a reinstated pin would silently disable provider-correct search dispatch.
 // Nothing else in the suite would catch it.
+// Asserted on parsed KEYS, not raw line prefixes: `model : anthropic/…` is legal
+// YAML that pi's parser reads as the key `model`, yet it does not start with
+// "model:", so a prefix test would pass with the pin live. readAgentMd already
+// normalizes keys, so `in` is strictly stronger.
 const explorePath = path.join(here, "../pi/agents/Explore.md");
-const { keys: exploreKeys } = readAgentMd(explorePath);
+const { keys: exploreKeys, frontmatter: exploreFm } = readAgentMd(explorePath);
 const exploreSrc = readFileSync(explorePath, "utf8");
 
-check("Explore.md declares no model", !exploreKeys.some((l) => l.startsWith("model:")));
-check("Explore.md keeps its description", exploreKeys.some((l) => l.startsWith("description:")));
-check("Explore.md keeps its read-only tool list", exploreKeys.some((l) => l.startsWith("tools:")));
+check("Explore.md declares no model", !("model" in exploreFm));
+check("Explore.md keeps its description", "description" in exploreFm);
+check("Explore.md keeps its read-only tool list", "tools" in exploreFm);
+// Value-level, unlike the three above: "replace" is what makes the override a
+// whole-object replacement rather than an append.
 check("Explore.md keeps prompt_mode: replace", exploreKeys.some((l) => l === "prompt_mode: replace"));
 check("Explore.md explains the missing model", exploreSrc.includes("No `model:` here, on purpose"));
 
@@ -113,6 +119,12 @@ for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
 		ladder.includes("nothing on this list sits below it"),
 	);
 	check(`${provider}: doctrine reads the floor as not a ceiling`, ladder.includes("not a ceiling"));
+	// Negative guard pinning the STRUCTURAL framing. Two earlier drafts of this
+	// clause asserted the cheap rung "is a mid-tier model" and were rejected: on
+	// the minimax render that is an unsourced capability claim about
+	// MiniMax-M2.7. Every substring assertion above passed on those drafts too,
+	// so only this one distinguishes them.
+	check(`${provider}: doctrine claims no mid-tier capability class`, !ladder.includes("mid-tier model"));
 }
 
 // Sourced claims only. Z.ai publishes glm-4.7 as Sonnet-comparable; there is no
