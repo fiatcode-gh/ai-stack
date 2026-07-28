@@ -51,8 +51,18 @@ case "$context" in *WEFT_MARK*) pass "WEFT_PROJECT overrides cwd";;
 case "$context" in *FRUIT_MARK*) fail "override omits cwd project" "  FRUIT_MARK present";;
 	*) pass "override omits cwd project";; esac
 
-out=$(printf '%s' '{bad json' | WEFT_GRAPH="$FIXTURE" sh "$HOOK")
-expect_empty "malformed input is silent" "$out"
+malformed_stdout="$tmp/malformed-stdout"
+malformed_stderr="$tmp/malformed-stderr"
+if printf '%s' '{bad json' | WEFT_GRAPH="$FIXTURE" sh "$HOOK" \
+	>"$malformed_stdout" 2>"$malformed_stderr"; then
+	pass "malformed input exits successfully"
+else
+	fail "malformed input exits successfully" "  expected exit 0"
+fi
+out=$(cat "$malformed_stdout")
+err=$(cat "$malformed_stderr")
+expect_empty "malformed input stdout is silent" "$out"
+expect_empty "malformed input stderr is silent" "$err"
 
 out=$(printf '%s' '{"hook_event_name":"SessionStart"}' |
 	WEFT_GRAPH="$FIXTURE" sh "$HOOK")

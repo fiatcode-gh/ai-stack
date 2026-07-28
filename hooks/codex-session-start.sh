@@ -6,7 +6,7 @@
 command -v jq >/dev/null 2>&1 || exit 0
 
 INPUT=$(cat) || exit 0
-CWD=$(printf '%s' "$INPUT" | jq -er '.cwd | select(type == "string" and length > 0)') ||
+CWD=$(printf '%s' "$INPUT" | jq -er '.cwd | select(type == "string" and length > 0)' 2>/dev/null) ||
 	exit 0
 [ -d "$CWD" ] || exit 0
 
