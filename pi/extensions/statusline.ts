@@ -3,7 +3,8 @@
  *
  * A ccstatusline-faithful, responsive footer for the pi harness. Reproduces the
  * user's ccstatusline segments (git branch/changes, model, thinking effort,
- * context length) and their exact Tango truecolor palette, plus provider-aware
+ * context length), painted in pi's own theme slots so the bar shares one palette
+ * with the widgets stacked above it (see COLORS), plus provider-aware
  * usage quotas that follow the active model: MiniMax Token Plan block + weekly
  * gauges via HTTP on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
  * `zai` model, Codex Plus plan usage via a `curl` poll of the usage endpoint
@@ -25,28 +26,63 @@
  * The dynamic `import()` defers resolution until the default export actually
  * runs, which the pure-export unit tests never trigger.
  */
-import type { ExtensionAPI, ExtensionContext, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, SessionMessageEntry, ThemeColor } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
-/** ccstatusline truecolor (Tango) palette, hex. */
-export const COLORS = {
-	magenta: "#ad7fa8", // brightMagenta — git-changes
-	blue: "#729fcf", // brightBlue — model
-	cyanBright: "#34e2e2", // brightCyan — context, session/weekly usage
-	cyan: "#06989a", // cyan — reset timers
-	gray: "#8c8c8c", // mid-gray — git-branch, thinking-effort, separators (matches ccstatusline)
-	dim: "dim", // sentinel → ANSI bright-black (SGR 90); the dimmer secondary stats line
+/** A footer segment's semantic role — what it means, not what colour it is. */
+export type ColorRole =
+	| "branch"
+	| "changes"
+	| "model"
+	| "effort"
+	| "context"
+	| "usage"
+	| "resetTimer"
+	| "sep"
+	| "stale"
+	| "unavailable"
+	| "stats";
+
+/**
+ * Role -> pi theme slot. Resolved against the ACTIVE theme at render, never hex.
+ *
+ * Two reasons this is not the old hardcoded Tango palette. First, the widgets
+ * stacked directly above this bar (pi-lens, pi-subagents) paint through
+ * `theme.fg`, so a private truecolor palette read as a second, unrelated colour
+ * language in the same footer — self-consistent alone, clashing in place — and
+ * could not follow a theme switch at all.
+ *
+ * Second, accessibility: the Tango values put branch (#8c8c8c), changes
+ * (#ad7fa8), model (#729fcf) and the reset timer (#06989a) inside a 1.02:1 to
+ * 1.27:1 greyscale contrast band. Segment identity rode almost entirely on hue,
+ * the weakest channel. The slots below are picked to form a VALUE ramp —
+ * gauges brightest, identity mid, separators and the secondary stats row
+ * quietest — so the bar stays readable when hue does not survive.
+ */
+export const COLORS: Record<ColorRole, ThemeColor> = {
+	// actionable: how close to compaction, how much quota is left
+	context: "accent",
+	usage: "accent",
+	// identity: which model, which branch, how hard it is thinking
+	model: "text",
+	branch: "muted",
+	effort: "muted",
+	resetTimer: "muted", // secondary to the percentage it trails
+	// state worth noticing
+	changes: "warning", // uncommitted work in the tree
+	unavailable: "warning", // a quota source that needs attention (logged out, missing CLI)
+	// chrome: must never compete with the values it frames
+	sep: "dim",
+	stale: "dim",
+	stats: "dim",
 };
 
-/** Wrap text in a truecolor SGR sequence; null hex = no color. */
-export function paint(hex: string | null, text: string): string {
-	if (!hex) return text;
-	if (hex === "dim") return `\x1b[90m${text}\x1b[0m`;
-	const r = parseInt(hex.slice(1, 3), 16);
-	const g = parseInt(hex.slice(3, 5), 16);
-	const b = parseInt(hex.slice(5, 7), 16);
-	return `\x1b[38;2;${r};${g};${b}m${text}\x1b[0m`;
-}
+/**
+ * Paints one token. Injected rather than imported because the live `Theme` only
+ * exists inside the harness, while every function below stays pure and unit
+ * testable under Node's bare type-stripping loader. A null role means no colour.
+ */
+export type Painter = (color: ThemeColor | null, text: string) => string;
 
 /** Compact duration: 1h47m, 1d8h17m, 3m. Clamps <=0 to "0m". */
 export function compactDuration(ms: number): string {
@@ -475,10 +511,10 @@ export interface Snapshot {
 
 export interface Token {
 	text: string;
-	color: string | null;
+	color: ThemeColor | null;
 }
 
-const sep = (text: string): Token => ({ text, color: COLORS.gray });
+const sep = (text: string): Token => ({ text, color: COLORS.sep });
 
 export function buildGroups(s: Snapshot): {
 	leftFull: Token[];
@@ -488,30 +524,30 @@ export function buildGroups(s: Snapshot): {
 } {
 	const left = (compact: boolean): Token[] => {
 		const out: Token[] = [];
-		if (s.branch) out.push({ text: `${BRANCH_SYMBOL} ${s.branch}`, color: COLORS.gray });
+		if (s.branch) out.push({ text: `${BRANCH_SYMBOL} ${s.branch}`, color: COLORS.branch });
 		if (s.changes) {
 			if (out.length) out.push(sep(" "));
-			out.push({ text: `(+${s.changes.added},-${s.changes.removed})`, color: COLORS.magenta });
+			out.push({ text: `(+${s.changes.added},-${s.changes.removed})`, color: COLORS.changes });
 		}
 		// group boundary
 		if (out.length) out.push(sep(compact ? "|" : " | "));
-		out.push({ text: s.model, color: COLORS.blue });
+		out.push({ text: s.model, color: COLORS.model });
 		out.push(sep(compact ? "," : ", "));
-		out.push({ text: s.effort, color: COLORS.gray });
+		out.push({ text: s.effort, color: COLORS.effort });
 		if (s.contextTokens != null) {
 			out.push(sep(compact ? "-" : " - "));
 			const ctxText =
 				s.contextWindow && s.contextWindow > 0
 					? `${formatTokens(s.contextTokens, compact)}/${formatTokens(s.contextWindow, compact)}`
 					: formatTokens(s.contextTokens, compact);
-			out.push({ text: ctxText, color: COLORS.cyanBright });
+			out.push({ text: ctxText, color: COLORS.context });
 		}
 		return out;
 	};
 	const right = (compact: boolean): Token[] => {
 		const st = s.quota;
 		if (st.kind === "none") return [];
-		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.cyanBright }];
+		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.unavailable }];
 		const q = st.quota;
 		// An "ok" with ANY known reset already passed is provably out of date —
 		// mark it stale even though no fetch failed. Expiry happens between
@@ -522,27 +558,28 @@ export function buildGroups(s: Snapshot): {
 		// countdown — the gauge is still true, only the timer is unknown.
 		const window = (w: QuotaWindow): Token[] =>
 			w.endMs === null
-				? [{ text: formatUsage(w.remainingPct, compact), color: COLORS.cyanBright }]
+				? [{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage }]
 				: [
-						{ text: formatUsage(w.remainingPct, compact), color: COLORS.cyanBright },
+						{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage },
 						sep(" "),
-						{ text: compactDuration(w.endMs - s.now), color: COLORS.cyan },
+						{ text: compactDuration(w.endMs - s.now), color: COLORS.resetTimer },
 					];
 		const gauges: Token[] = q.windows.flatMap((w, i) => (i > 0 ? [sep(compact ? "|" : " | "), ...window(w)] : window(w)));
-		return stale ? [{ text: "~", color: COLORS.gray }, ...gauges] : gauges;
+		return stale ? [{ text: "~", color: COLORS.stale }, ...gauges] : gauges;
 	};
 	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
 }
 
 const plainWidth = (toks: Token[], measure: (s: string) => number): number => measure(toks.map((t) => t.text).join(""));
-const paintTokens = (toks: Token[]): string => toks.map((t) => paint(t.color, t.text)).join("");
 
 export function layout(
 	g: { leftFull: Token[]; leftCompact: Token[]; rightFull: Token[]; rightCompact: Token[] },
 	width: number,
 	measure: (s: string) => number,
 	truncate: (s: string, w: number) => string,
+	paint: Painter,
 ): string[] {
+	const paintTokens = (toks: Token[]): string => toks.map((t) => paint(t.color, t.text)).join("");
 	// One justified line if the groups + a >=1 space gap fit; null otherwise.
 	// An empty group renders the other group with no padding.
 	const oneLine = (l: Token[], r: Token[]): string | null => {
@@ -745,7 +782,10 @@ export default async function (pi: ExtensionAPI) {
 		await Promise.all([refreshQuota(), refreshChanges()]);
 		refreshTokenStats(ctx);
 
-		ctx.ui.setFooter((tui, _theme, footerData) => {
+		ctx.ui.setFooter((tui, theme, footerData) => {
+			// The one place the live theme is available. Every colour below is a
+			// semantic slot resolved here, so a `/theme` switch repaints the bar.
+			const paint: Painter = (color, text) => (color === null ? text : theme.fg(color, text));
 			requestRender = () => tui.requestRender();
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
@@ -774,7 +814,7 @@ export default async function (pi: ExtensionAPI) {
 						now: Date.now(),
 					};
 					const inner = Math.max(0, width - 2);
-					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth);
+					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth, paint);
 					const pad = (s: string) => ` ${s} `;
 					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0) {
 						return mainLines.map(pad);
@@ -782,7 +822,7 @@ export default async function (pi: ExtensionAPI) {
 					let statsText = buildStatsLine(tokenStats);
 					if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, true);
 					if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
-					return [...mainLines, paint(COLORS.dim, statsText)].map(pad);
+					return [...mainLines, paint(COLORS.stats, statsText)].map(pad);
 				},
 			};
 		});

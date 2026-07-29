@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	paint,
 	COLORS,
 	compactDuration,
 	formatTokens,
@@ -55,12 +54,21 @@ function check(name, cond) {
 	}
 }
 
-// paint
-check("paint wraps truecolor SGR", paint("#8ae234", "x") === "\x1b[38;2;138;226;52mx\x1b[0m");
-check("paint magenta", paint(COLORS.magenta, "y") === "\x1b[38;2;173;127;168my\x1b[0m");
-check("paint gray truecolor", paint(COLORS.gray, "x") === "\x1b[38;2;140;140;140mx\x1b[0m");
-check("paint dim = ANSI bright-black", paint(COLORS.dim, "x") === "\x1b[90mx\x1b[0m");
-check("paint null = passthrough", paint(null, "z") === "z");
+// COLORS — semantic pi theme slots, resolved by the harness at render. No hex:
+// the bar must follow theme switches and share one palette with the pi-lens /
+// pi-subagents widgets stacked above it, which paint via theme.fg().
+const THEME_SLOTS = new Set([
+	"accent", "border", "borderAccent", "borderMuted", "success", "error",
+	"warning", "muted", "dim", "text",
+]);
+check("COLORS holds no hex literals", Object.values(COLORS).every((v) => !String(v).startsWith("#")));
+check("COLORS values are all real pi ThemeColor slots", Object.values(COLORS).every((v) => THEME_SLOTS.has(v)));
+check("COLORS keys are roles, not colour names", "branch" in COLORS && "model" in COLORS && "context" in COLORS);
+// Value ramp, not hue: separators and the secondary stats row sit below the
+// mid-weight identity segments, which sit below the actionable gauges.
+check("separators and stats are the quietest slots", COLORS.sep === "dim" && COLORS.stats === "dim");
+check("branch and effort are mid-weight", COLORS.branch === "muted" && COLORS.effort === "muted");
+check("context and usage are the brightest", COLORS.context === "accent" && COLORS.usage === "accent");
 
 // compactDuration
 const MIN = 60_000;
@@ -182,32 +190,42 @@ check("empty right group when quota none", g2.rightFull.length === 0);
 let g3 = buildGroups({ ...snap, branch: null, changes: null });
 check("no leading separator when git group empty", plain(g3.leftFull).startsWith("Opus 4.8"));
 
-// layout: colorless tokens so painted == plain; measure = length
+// layout: colorless tokens + an identity painter so painted == plain; the theme
+// is only available inside the harness, so layout takes the painter injected.
 const L = [{ text: "BRANCH", color: null }];
 const R = [{ text: "USAGE", color: null }];
 const Lc = [{ text: "br", color: null }];
 const Rc = [{ text: "us", color: null }];
 const meas = (s) => s.length;
 const trunc = (s, w) => s.slice(0, w);
+const plainPaint = (_color, text) => text;
+// Records the slots it was handed and wraps text in visible markers, so tests can
+// assert both that layout routes through the painter and that per-token wrapping
+// does not break joins across separators.
+const markPaintCalls = [];
+const markPaint = (color, text) => {
+	markPaintCalls.push(color);
+	return color === null ? text : `<${color}>${text}</${color}>`;
+};
 
-let full = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 30, meas, trunc);
+let full = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 30, meas, trunc, plainPaint);
 check("layout full fits -> one line width 30", full.length === 1 && full[0].length === 30);
 check("layout full keeps full text", full[0].startsWith("BRANCH") && full[0].endsWith("USAGE"));
 
-let comp = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 8, meas, trunc);
+let comp = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 8, meas, trunc, plainPaint);
 check("layout compact one line width 8", comp.length === 1 && comp[0].length === 8);
 check("layout compact left before right", comp[0].indexOf("br") < comp[0].indexOf("us"));
 
-let wrap = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 3, meas, trunc);
+let wrap = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 3, meas, trunc, plainPaint);
 check("layout wraps to two lines", wrap.length === 2 && wrap[0] === "br" && wrap[1] === "us");
 
-let tr = layout({ leftFull: L, leftCompact: [{ text: "brnch", color: null }], rightFull: R, rightCompact: [{ text: "usg", color: null }] }, 3, meas, trunc);
+let tr = layout({ leftFull: L, leftCompact: [{ text: "brnch", color: null }], rightFull: R, rightCompact: [{ text: "usg", color: null }] }, 3, meas, trunc, plainPaint);
 check("layout truncates group past terminal", tr.length === 2 && tr[0] === "brn" && tr[1] === "usg");
 
-let empty = layout({ leftFull: L, leftCompact: Lc, rightFull: [], rightCompact: [] }, 30, meas, trunc);
+let empty = layout({ leftFull: L, leftCompact: Lc, rightFull: [], rightCompact: [] }, 30, meas, trunc, plainPaint);
 check("layout empty right group: no trailing pad", empty.length === 1 && empty[0] === "BRANCH");
 
-let gap1 = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 12, meas, trunc);
+let gap1 = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 12, meas, trunc, plainPaint);
 check("layout gap==1 boundary stays full one line", gap1.length === 1 && gap1[0] === "BRANCH USAGE");
 
 // layout: an `unavailable` quota state's label goes through the actual full ->
@@ -218,10 +236,10 @@ const unavailFull = [{ text: "minimax auth failed", color: null }];
 const unavailCompact = [{ text: "minimax auth", color: null }];
 const unavailGroups = { leftFull: unavailLeft, leftCompact: unavailLeft, rightFull: unavailFull, rightCompact: unavailCompact };
 
-let unavailWide = layout(unavailGroups, 25, meas, trunc);
+let unavailWide = layout(unavailGroups, 25, meas, trunc, plainPaint);
 check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("minimax auth failed")));
 
-let unavailNarrow = layout(unavailGroups, 14, meas, trunc);
+let unavailNarrow = layout(unavailGroups, 14, meas, trunc, plainPaint);
 check(
 	"layout unavailable: compact label rendered on a narrow line",
 	unavailNarrow.some((l) => l.includes("minimax auth")) && !unavailNarrow.some((l) => l.includes("minimax auth failed")),
@@ -629,15 +647,52 @@ check("composed: fetch+reduce yields ok", composedState.kind === "ok");
 const composedGroups = buildGroups({ ...snap, quota: composedState, now: 1785832022000 - 1_000_000 });
 check("composed: right group renders 82.0% + countdown, single gauge", plain(composedGroups.rightFull) === "82.0% 16m");
 check("composed: compact form", plain(composedGroups.rightCompact) === "82% 16m");
-const composedLines = layout(composedGroups, 200, (s) => s.length, (s) => s);
-// Each token is individually SGR-wrapped, so "82.0%" and "16m" are joined by a
-// separately-painted separator token — strip the escapes before substring
-// matching, or the reset/color codes between tokens break a literal .includes.
-const stripSgr = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
+const composedLines = layout(composedGroups, 200, (s) => s.length, (s) => s, markPaint);
+// Each token is painted individually, so "82.0%" and "16m" are joined by a
+// separately-painted separator token — strip the per-token wrappers before
+// substring matching, or the markup between tokens breaks a literal .includes.
+const stripMarks = (s) => s.replace(/\x1b\[[0-9;]*m/g, "").replace(/<\/?[a-zA-Z]+>/g, "");
 check(
 	"composed: layout emits one line containing the gauge",
-	composedLines.length === 1 && stripSgr(composedLines[0]).includes("82.0% 16m"),
+	composedLines.length === 1 && stripMarks(composedLines[0]).includes("82.0% 16m"),
 );
+
+// buildGroups emits theme slot NAMES on its tokens, never hex — the painter
+// resolves them against the live theme at render.
+const colorsOf = (toks) => toks.map((t) => t.color).filter((c) => c !== null);
+const gTheme = buildGroups(snap);
+check(
+	"tokens carry theme slot names, not hex",
+	[...colorsOf(gTheme.leftFull), ...colorsOf(gTheme.rightFull)].every((c) => THEME_SLOTS.has(c)),
+);
+check("branch token uses the branch slot", gTheme.leftFull[0].color === COLORS.branch);
+check(
+	"context token uses the context slot",
+	gTheme.leftFull.some((t) => t.text.includes("241.4k") && t.color === COLORS.context),
+);
+check(
+	"gauge token uses the usage slot",
+	gTheme.rightFull.some((t) => t.text === "66.0%" && t.color === COLORS.usage),
+);
+check(
+	"reset countdown is quieter than the gauge it follows",
+	gTheme.rightFull.some((t) => t.text === "16m" && t.color === COLORS.resetTimer),
+);
+const gUnavail = buildGroups({ ...snap, quota: { kind: "unavailable", full: "zai auth failed", compact: "zai auth" } });
+check("unavailable label uses the unavailable slot", gUnavail.rightFull[0].color === COLORS.unavailable);
+const gStale = buildGroups({ ...snap, quota: { kind: "stale", quota: snap.quota.quota } });
+check("stale marker uses the stale slot", gStale.rightFull[0].text === "~" && gStale.rightFull[0].color === COLORS.stale);
+
+// layout routes every token through the injected painter
+const painted = layout(
+	{ leftFull: [{ text: "M", color: "text" }], leftCompact: [], rightFull: [], rightCompact: [] },
+	10,
+	meas,
+	trunc,
+	markPaint,
+);
+check("layout paints via the injected painter", painted[0] === "<text>M</text>");
+check("layout passes the token's slot to the painter", markPaintCalls.includes("text"));
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
