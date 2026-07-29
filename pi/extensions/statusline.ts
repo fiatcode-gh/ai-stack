@@ -4,8 +4,8 @@
  * A ccstatusline-faithful, responsive footer for the pi harness. Reproduces the
  * user's ccstatusline segments (git branch/changes, model, thinking effort,
  * context length) and their exact Tango truecolor palette, plus provider-aware
- * usage quotas that follow the active model: MiniMax block + weekly gauges via
- * the `mmx` CLI on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
+ * usage quotas that follow the active model: MiniMax Token Plan block + weekly
+ * gauges via HTTP on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
  * `zai` model, Codex Plus plan usage via a `curl` poll of the usage endpoint
  * on an `openai-codex` model, and no right-hand group on any other provider.
  * Single line, left/right justified; degrades full -> compact -> two lines as
@@ -66,7 +66,7 @@ export function formatTokens(n: number, compact = false): string {
 	return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
-/** Usage percent REMAINING (mmx's own convention). Full "66.0%", compact "66%". */
+/** Usage percent REMAINING (MiniMax's convention). Full "66.0%", compact "66%". */
 export function formatUsage(remainingPercent: number, compact = false): string {
 	return compact ? `${Math.round(remainingPercent)}%` : `${remainingPercent.toFixed(1)}%`;
 }
@@ -114,7 +114,7 @@ export interface Quota {
 	windows: QuotaWindow[];
 }
 
-/** Parse `mmx quota show --output json`; null on any fault. */
+/** Parse MiniMax Token Plan remains JSON; null on any fault. */
 export function parseMinimaxQuota(json: string): Quota | null {
 	try {
 		const data = JSON.parse(json);
@@ -144,60 +144,33 @@ export type QuotaFetch =
 	| { kind: "fatal"; full: string; compact: string }
 	| { kind: "transient" };
 
+export const MINIMAX_NO_KEY: QuotaFetch = { kind: "fatal", full: "minimax key missing", compact: "no key" };
+
 /**
- * Find mmx's `{"error":{…}}` envelope in a stream, tolerating leading prose.
- *
- * The bad-key case prints human-readable warning lines before the JSON
- * object, so a bare `JSON.parse(stream)` throws. Slicing from the first `{`
- * to the end of the stream is sufficient for every captured payload — mmx
- * never emits anything after the envelope. Not a general JSON scanner: it
- * assumes (correctly, for this CLI) that the last brace-delimited value is
- * the whole remaining tail.
+ * MiniMax's Token Plan key from pi's auth store. `readFile` is injected so
+ * this remains pure and every filesystem/JSON fault becomes null.
  */
-function findErrorEnvelope(stream: unknown): { code?: unknown } | null {
-	if (typeof stream !== "string") return null;
-	const start = stream.indexOf("{");
-	if (start === -1) return null;
+export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	if (!dir) return null;
 	try {
-		const err = (JSON.parse(stream.slice(start)) as { error?: unknown })?.error;
-		return err && typeof err === "object" ? (err as { code?: unknown }) : null;
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.minimax?.key;
+		return typeof key === "string" && key.length > 0 ? key : null;
 	} catch {
 		return null;
 	}
 }
 
 /**
- * Classify an `mmx quota show` invocation.
- *
- * pi.exec never rejects — a missing binary resolves to
- * {stdout:"", stderr:"", code:1}, so the exit code alone cannot tell "not
- * installed" from "ran and failed". mmx writes its `{"error":{…}}` envelope
- * to STDERR (confirmed by capturing the streams separately), not stdout —
- * stdout is empty on every non-zero-exit path. A parsed envelope in either
- * stream means mmx ran and reported a problem; both streams truly blank on a
- * non-zero exit means it never ran at all.
+ * Classify the documented MiniMax Token Plan remains response. A null status
+ * means the request, timeout, or body read failed before a response completed.
  */
-export function readMinimaxFetch(res: { stdout: string; stderr: string; code: number; killed: boolean }): QuotaFetch {
-	if (res.killed) return { kind: "transient" };
-	// A malformed ExecResult (non-string stdout/stderr) is treated as absent
-	// rather than crashing — this function must stay total, per the module's
-	// "nothing in the quota path throws" invariant.
-	const stdout = typeof res.stdout === "string" ? res.stdout : "";
-	const stderr = typeof res.stderr === "string" ? res.stderr : "";
-	const err = findErrorEnvelope(stdout) ?? findErrorEnvelope(stderr);
-	if (err) {
-		// The envelope's own error.code is the discriminator, not the process
-		// exit code — mmx has been observed to disagree between the two.
-		return err.code === 3
-			? { kind: "fatal", full: "mmx logged out", compact: "mmx auth" }
-			: { kind: "fatal", full: "mmx auth failed", compact: "mmx auth" };
+export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
+	if (status === 401 || status === 403) {
+		return { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
 	}
-	if (res.code !== 0) {
-		return stdout.trim() === "" && stderr.trim() === ""
-			? { kind: "fatal", full: "mmx not installed", compact: "no mmx" }
-			: { kind: "transient" };
-	}
-	const quota = parseMinimaxQuota(stdout);
+	if (status !== 200) return { kind: "transient" };
+	const quota = parseMinimaxQuota(body);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 
@@ -226,7 +199,7 @@ export type QuotaState =
 /**
  * Fold one attempt into the running state.
  *
- * A `fatal` DISCARDS any cached quota: a logged-out CLI must say so, not keep
+ * A `fatal` DISCARDS any cached quota: an HTTP auth failure must say so, not keep
  * rendering the numbers it returned ten minutes ago. A `transient` falls back
  * to the last known values, which the renderer marks with a leading "~".
  */
@@ -249,7 +222,7 @@ function finiteNumber(v: unknown): number | null {
 /**
  * Parse `GET /api/monitor/usage/quota/limit`; null on any fault.
  *
- * Z.ai reports percent CONSUMED where mmx reports percent REMAINING, so each
+ * Z.ai reports percent CONSUMED where MiniMax reports percent REMAINING, so each
  * bucket is converted with `100 - percentage`. Storing it raw would render
  * "30%" weekly as "30% left" when it means "70% left" — a silently inverted
  * gauge, worse than no gauge at all.
@@ -289,7 +262,7 @@ export function parseZaiQuota(json: string): Quota | null {
  *
  * Codex reports percent CONSUMED (`used_percent`) where the gauge stores
  * REMAINING — flipped with `100 -`, like Z.ai. `reset_at` is epoch SECONDS
- * where mmx/zai use milliseconds; unconverted it renders a ~55-year countdown.
+ * where MiniMax/Z.ai use milliseconds; unconverted it renders a ~55-year countdown.
  *
  * `reset_at` is OPTIONAL: no captured payload covers a fresh/idle window, and
  * requiring an ignorable field is exactly the mistake that broke the Z.ai
@@ -609,10 +582,10 @@ export function makeGenerationGuard(): { begin: () => number; isCurrent: (token:
 	};
 }
 
-const POLL_MS = 60_000; // mmx quota refresh
+const POLL_MS = 60_000; // quota refresh
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
-const MMX_TIMEOUT_MS = 8_000;
 const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
+const MINIMAX_QUOTA_URL = "https://www.minimax.io/v1/token_plan/remains";
 const FETCH_TIMEOUT_MS = 8_000;
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage";
 const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
@@ -646,12 +619,22 @@ export default async function (pi: ExtensionAPI) {
 		requestRender?.();
 	});
 
-	// exec lives on the ExtensionAPI (pi.exec), NOT on ctx. ExecResult fields
-	// are { stdout, stderr, code, killed } — success is `code === 0`.
-	const fetchMinimax = async (): Promise<QuotaFetch> =>
-		readMinimaxFetch(
-			await pi.exec("mmx", ["quota", "show", "--output", "json", "--non-interactive"], { timeout: MMX_TIMEOUT_MS }),
-		);
+	const fetchMinimax = async (): Promise<QuotaFetch> => {
+		const key = readMinimaxKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return MINIMAX_NO_KEY;
+		try {
+			const res = await fetch(MINIMAX_QUOTA_URL, {
+				headers: {
+					Authorization: `Bearer ${key}`,
+					"Content-Type": "application/json",
+				},
+				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			});
+			return readMinimaxFetch(res.status, await res.text());
+		} catch {
+			return readMinimaxFetch(null, "");
+		}
+	};
 
 	const fetchZai = async (): Promise<QuotaFetch> => {
 		const key = readZaiKey(process.env, (p) => readFileSync(p, "utf8"));
@@ -708,9 +691,8 @@ export default async function (pi: ExtensionAPI) {
 		});
 
 	// Never throws: every fault resolves into a QuotaFetch variant. `fetchMinimax`
-	// and `fetchZai` are already guarded internally, but a rejection from either
-	// (e.g. `pi.exec` failing to spawn — EMFILE/EACCES, not just a missing
-	// binary) is caught right here at the single fold site, rather than
+	// and `fetchZai` are already guarded internally, but an unexpected rejection
+	// from either is caught right here at the single fold site, rather than
 	// duplicated into both fetchers, and folded in as `transient` exactly like a
 	// timeout. This matters because `session_start` awaits this via
 	// `Promise.all`: an uncaught rejection here would throw out of that handler

@@ -14,6 +14,8 @@ import {
 	parseNumstat,
 	parseMinimaxQuota,
 	readMinimaxFetch,
+	readMinimaxKey,
+	MINIMAX_NO_KEY,
 	parseZaiQuota,
 	parseCodexUsage,
 	readZaiKey,
@@ -38,10 +40,9 @@ import {
 } from "../pi/extensions/statusline.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// Real `mmx quota show` stderr, captured with the streams separated. mmx writes
-// its error envelope to stderr, not stdout — an earlier probe merged them with
-// 2>&1 and the mistake reached the implementation, so these stay verbatim.
-const mmxFixtures = path.join(here, "fixtures/mmx");
+const minimaxFixtures = path.join(here, "fixtures/minimax");
+const minimaxMid = readFileSync(path.join(minimaxFixtures, "token-plan-remains-mid-window.json"), "utf8");
+const throws = () => { throw new Error("ENOENT"); };
 
 let n = 0;
 let fails = 0;
@@ -105,88 +106,50 @@ check("quota end epochs", q && q.windows[0].endMs === 1784091600000 && q.windows
 check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
 check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
 
-// readMinimaxFetch — the envelope's own error.code is the discriminator, not
-// the process exit code. In production the envelope lands on stderr (see the
-// real-fixture block below); these synthetic fixtures put it on stdout to
-// pin backward compatibility with that shape.
-const mmxOk = { stdout: QUOTA_JSON, stderr: "", code: 0, killed: false };
-const mmxLoggedOut = {
-	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
-	stderr: "",
-	code: 3,
-	killed: false,
-};
-const mmxBadKey = {
-	stdout: JSON.stringify({ error: { code: 1, message: "API error: cookie is missing, log in again (HTTP 200)" } }),
-	stderr: "",
-	code: 1,
-	killed: false,
-};
-const mmxMissing = { stdout: "", stderr: "", code: 1, killed: false };
-// Envelope says code:3 (logged out) but the exit code disagrees — pins the
-// discriminator to the parsed envelope, not `res.code`. Without this fixture,
-// swapping `err.code === 3` for `res.code === 3` in readMinimaxFetch would
-// still pass every other check.
-const mmxLoggedOutMismatchedExit = {
-	stdout: JSON.stringify({ error: { code: 3, message: "No credentials found.", hint: "Log in: mmx auth login" } }),
-	stderr: "",
-	code: 1,
-	killed: false,
-};
+const minimaxAuth = (entry) => () => JSON.stringify({ minimax: entry, zai: { type: "api_key", key: "zk" } });
 
-check("mmx ok -> ok with quota", (() => { const f = readMinimaxFetch(mmxOk); return f.kind === "ok" && f.quota.windows[0].remainingPct === 66; })());
-check("mmx empty stdout + nonzero -> fatal not installed", (() => { const f = readMinimaxFetch(mmxMissing); return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx"; })());
-check("mmx error.code 3 -> fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOut); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
-check("mmx error.code 3 in envelope with mismatched exit code -> still fatal logged out", (() => { const f = readMinimaxFetch(mmxLoggedOutMismatchedExit); return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth"; })());
-check("mmx other error envelope -> fatal auth failed", (() => { const f = readMinimaxFetch(mmxBadKey); return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth"; })());
-check("mmx exit 0 unparseable -> transient", readMinimaxFetch({ stdout: "{not json", stderr: "", code: 0, killed: false }).kind === "transient");
-check("mmx exit 0 no general row -> transient", readMinimaxFetch({ stdout: JSON.stringify({ model_remains: [{ model_name: "video" }] }), stderr: "", code: 0, killed: false }).kind === "transient");
-check("mmx killed (timeout) -> transient", readMinimaxFetch({ stdout: QUOTA_JSON, stderr: "", code: 0, killed: true }).kind === "transient");
-check("mmx nonzero with non-error stdout -> transient", readMinimaxFetch({ stdout: "some warning text", stderr: "", code: 1, killed: false }).kind === "transient");
-
-// readMinimaxFetch must be total: a malformed ExecResult (non-string stdout
-// or stderr) must classify, not throw — this is an exported pure function in
-// a file whose stated invariant is "nothing in the quota path throws".
-check("mmx stdout undefined (malformed ExecResult) -> fatal not installed, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: undefined, stderr: "", code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+check("minimax direct fixture parses to two windows", (() => {
+	const q = parseMinimaxQuota(minimaxMid);
+	return q && q.windows.length === 2;
 })());
-check("mmx stdout non-string (malformed ExecResult) -> fatal not installed, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: 42, stderr: "", code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
-})());
-check("mmx stderr undefined (malformed ExecResult) -> returns a QuotaFetch, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: "", stderr: undefined, code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
-})());
-check("mmx stderr non-string (malformed ExecResult) -> returns a QuotaFetch, no throw", (() => {
-	const f = readMinimaxFetch({ stdout: "", stderr: 42, code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
+check("minimax direct fixture keeps remaining percentages and epoch-ms resets", (() => {
+	const q = parseMinimaxQuota(minimaxMid);
+	return q && q.windows[0].remainingPct === 98 && q.windows[0].endMs === 1785319200000 &&
+		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
 })());
 
-// --- Real captured stderr fixtures (2026-07-28) ---------------------------
-// mmx writes its {"error":{…}} envelope to STDERR, not stdout — the original
-// probe merged the streams with 2>&1 and mistook stderr content for stdout.
-// These are the two real payloads, read verbatim rather than retyped.
-const realLoggedOutStderr = readFileSync(path.join(mmxFixtures, "quota-logged-out.stderr.txt"), "utf8");
-const realBadKeyStderr = readFileSync(path.join(mmxFixtures, "quota-bad-key.stderr.txt"), "utf8");
+check("minimax key reads auth.json under HOME", readMinimaxKey({ HOME: "/h" }, (p) =>
+	p === "/h/.pi/agent/auth.json" ? minimaxAuth({ type: "api_key", key: "mk-abc" })() : throws(),
+) === "mk-abc");
+check("minimax key honors PI_AUTH_DIR", readMinimaxKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
+	p === "/custom/auth.json" ? minimaxAuth({ key: "mk-abc" })() : throws(),
+) === "mk-abc");
+check("minimax key rejects unset HOME, unreadable JSON, missing, non-string, and empty values", [
+	readMinimaxKey({}, minimaxAuth({ key: "mk" })),
+	readMinimaxKey({ HOME: "/h" }, throws),
+	readMinimaxKey({ HOME: "/h" }, () => "{not json"),
+	readMinimaxKey({ HOME: "/h" }, minimaxAuth({})),
+	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: 42 })),
+	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: "" })),
+].every((value) => value === null));
 
-check("real logged-out stderr, empty stdout, exit 3 -> fatal mmx logged out", (() => {
-	const f = readMinimaxFetch({ stdout: "", stderr: realLoggedOutStderr, code: 3, killed: false });
-	return f.kind === "fatal" && f.full === "mmx logged out" && f.compact === "mmx auth";
+check("minimax HTTP 200 + captured payload -> ok", (() => {
+	const f = readMinimaxFetch(200, minimaxMid);
+	return f.kind === "ok" && f.quota.windows[0].remainingPct === 98 && f.quota.windows[1].endMs === 1785715200000;
 })());
-check("real bad-key stderr (prose + JSON), empty stdout, exit 1 -> fatal mmx auth failed", (() => {
-	const f = readMinimaxFetch({ stdout: "", stderr: realBadKeyStderr, code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx auth failed" && f.compact === "mmx auth";
+check("minimax HTTP 401 -> fatal auth failed", (() => {
+	const f = readMinimaxFetch(401, "");
+	return f.kind === "fatal" && f.full === "minimax auth failed" && f.compact === "minimax auth";
 })());
-check("both streams truly empty, exit 1 -> fatal mmx not installed (genuinely missing binary)", (() => {
-	const f = readMinimaxFetch({ stdout: "", stderr: "", code: 1, killed: false });
-	return f.kind === "fatal" && f.full === "mmx not installed" && f.compact === "no mmx";
-})());
-check("exit 0, valid payload on stdout, empty stderr -> ok", (() => {
-	const f = readMinimaxFetch({ stdout: QUOTA_JSON, stderr: "", code: 0, killed: false });
-	return f.kind === "ok" && f.quota.windows[0].remainingPct === 66;
-})());
+check("minimax HTTP 403 -> fatal auth failed", readMinimaxFetch(403, "").kind === "fatal");
+check("minimax HTTP malformed 200, 429, 500, and null status -> transient", [
+	readMinimaxFetch(200, "{not json"),
+	readMinimaxFetch(429, ""),
+	readMinimaxFetch(500, ""),
+	readMinimaxFetch(null, ""),
+].every((f) => f.kind === "transient"));
+check("MINIMAX_NO_KEY has a plain missing-key label", MINIMAX_NO_KEY.kind === "fatal" &&
+	MINIMAX_NO_KEY.full === "minimax key missing" && MINIMAX_NO_KEY.compact === "no key");
 
 // buildGroups / layout
 const plain = (toks) => toks.map((t) => t.text).join("");
@@ -251,17 +214,17 @@ check("layout gap==1 boundary stays full one line", gap1.length === 1 && gap1[0]
 // compact ladder, not just the raw rightFull/rightCompact token arrays — the
 // design doc's testing list promises this explicitly.
 const unavailLeft = [{ text: "left", color: null }];
-const unavailFull = [{ text: "mmx logged out", color: null }];
-const unavailCompact = [{ text: "mmx auth", color: null }];
+const unavailFull = [{ text: "minimax auth failed", color: null }];
+const unavailCompact = [{ text: "minimax auth", color: null }];
 const unavailGroups = { leftFull: unavailLeft, leftCompact: unavailLeft, rightFull: unavailFull, rightCompact: unavailCompact };
 
 let unavailWide = layout(unavailGroups, 25, meas, trunc);
-check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("mmx logged out")));
+check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("minimax auth failed")));
 
 let unavailNarrow = layout(unavailGroups, 14, meas, trunc);
 check(
 	"layout unavailable: compact label rendered on a narrow line",
-	unavailNarrow.some((l) => l.includes("mmx auth")) && !unavailNarrow.some((l) => l.includes("mmx logged out")),
+	unavailNarrow.some((l) => l.includes("minimax auth")) && !unavailNarrow.some((l) => l.includes("minimax auth failed")),
 );
 
 // sumTokenStats / buildStatsLine
@@ -389,9 +352,6 @@ check("codex credits/spend_control absent entirely -> still parses", parseCodexU
 // readZaiKey
 const authJson = (obj) => () => JSON.stringify(obj);
 const GOOD_AUTH = authJson({ minimax: { type: "api_key", key: "mm-1" }, zai: { type: "api_key", key: "zk-abc" } });
-const throws = () => {
-	throw new Error("ENOENT");
-};
 
 check("zai key from HOME default path", readZaiKey({ HOME: "/h" }, GOOD_AUTH) === "zk-abc");
 check(
@@ -423,11 +383,11 @@ const Q1 = { windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 2
 const Q2 = { windows: [{ remainingPct: 10, endMs: 2_000_000 }, { remainingPct: 5, endMs: 200_000_000 }] };
 const OK1 = { kind: "ok", quota: Q1 };
 const TRANSIENT = { kind: "transient" };
-const FATAL = { kind: "fatal", full: "mmx logged out", compact: "mmx auth" };
+const FATAL = { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
 
 check("applyFetch ok replaces none", (() => { const s = applyFetch({ kind: "none" }, OK1); return s.kind === "ok" && s.quota === Q1; })());
 check("applyFetch ok replaces stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, { kind: "ok", quota: Q2 }); return s.kind === "ok" && s.quota === Q2; })());
-check("applyFetch fatal DISCARDS cached quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, FATAL); return s.kind === "unavailable" && s.full === "mmx logged out" && !("quota" in s); })());
+check("applyFetch fatal DISCARDS cached quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, FATAL); return s.kind === "unavailable" && s.full === "minimax auth failed" && !("quota" in s); })());
 check("applyFetch transient over ok -> stale keeps quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
 check("applyFetch transient over stale -> stays stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
 check("applyFetch transient over none -> unavailable", (() => { const s = applyFetch({ kind: "none" }, TRANSIENT); return s.kind === "unavailable" && s.full === "quota unavailable" && s.compact === "quota ?"; })());
@@ -441,8 +401,8 @@ const OKQ = { kind: "ok", quota: Q1 };
 check("ok renders gauges unprefixed", withQuota(OKQ) === "66.0% 16m | 23.0% 1d3h46m");
 check("stale prefixes a tilde", withQuota({ kind: "stale", quota: Q1 }).startsWith("~66.0%"));
 check("stale compact also prefixed", withQuotaCompact({ kind: "stale", quota: Q1 }).startsWith("~66%"));
-check("unavailable renders full label", withQuota({ kind: "unavailable", full: "mmx logged out", compact: "mmx auth" }) === "mmx logged out");
-check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable", full: "mmx logged out", compact: "mmx auth" }) === "mmx auth");
+check("unavailable renders full label", withQuota({ kind: "unavailable", full: "minimax auth failed", compact: "minimax auth" }) === "minimax auth failed");
+check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable", full: "minimax auth failed", compact: "minimax auth" }) === "minimax auth");
 check("none renders empty right group", buildGroups({ ...snap, quota: { kind: "none" } }).rightFull.length === 0);
 check("ok past first-window reset downgrades to stale", withQuota(OKQ, Q1.windows[0].endMs + 1).startsWith("~"));
 check("ok exactly at first-window reset is not yet stale", withQuota(OKQ, Q1.windows[0].endMs).startsWith("66.0%"));

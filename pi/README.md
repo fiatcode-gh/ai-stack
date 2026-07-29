@@ -61,8 +61,10 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
-  MiniMax block + weekly quota from `mmx quota`; on a `zai` model, GLM Coding
-  Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`;
+  MiniMax Token Plan block + weekly quota from
+  `www.minimax.io/v1/token_plan/remains`, authenticated with pi's stored MiniMax
+  key; on a `zai` model, GLM Coding Plan 5-hour + weekly quota from
+  `api.z.ai/api/monitor/usage/quota/limit`;
   on an `openai-codex` model, Codex Plus plan usage (a single weekly window)
   from `chatgpt.com/backend-api/codex/usage` — fetched through a `curl` child
   process because Cloudflare accepts curl's TLS fingerprint but challenges
@@ -73,8 +75,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   Percentages are always **remaining**, normalized across all providers —
   Z.ai and Codex report *consumed*, so their numbers are inverted at the
   reader boundary (and Codex's reset epoch converts seconds → ms). Faults
-  name their own fix instead of rendering an empty gap (`mmx not installed`,
-  `mmx logged out`, `zai key missing`, `codex login missing`, `codex token
+  name their own fix instead of rendering an empty gap (`minimax key missing`,
+  `minimax auth failed`, `zai key missing`, `codex login missing`, `codex token
   expired`, `curl missing`), and a transient failure — including a Cloudflare
   challenge — keeps the last known values behind a `~`. Degrades full →
   compact → two lines as the terminal narrows, never dropping a segment.
