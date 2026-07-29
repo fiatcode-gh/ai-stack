@@ -6,9 +6,10 @@
  * context length) and their exact Tango truecolor palette, plus provider-aware
  * usage quotas that follow the active model: MiniMax block + weekly gauges via
  * the `mmx` CLI on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
- * `zai` model, and no right-hand group on any other provider. Single line,
- * left/right justified; degrades full -> compact -> two lines as the terminal
- * narrows, never dropping a segment.
+ * `zai` model, Codex Plus plan usage via a `curl` poll of the usage endpoint
+ * on an `openai-codex` model, and no right-hand group on any other provider.
+ * Single line, left/right justified; degrades full -> compact -> two lines as
+ * the terminal narrows, never dropping a segment.
  *
  * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
  * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
@@ -91,20 +92,26 @@ export function parseNumstat(stdout: string): { added: number; removed: number }
 }
 
 /**
- * A provider's two usage windows, normalized to percent REMAINING.
+ * One provider usage window, normalized to percent REMAINING.
  *
- * The reset epochs are nullable because Z.ai omits `nextResetTime` on a bucket
- * whose consumption is 0 — a window that rolled over unused has no reset
- * scheduled. A null means "reset time unknown", not "expired": the renderer
- * drops that countdown and keeps the percentage, since one absent optional
- * field is no reason to discard an otherwise-valid reading. mmx always sends
- * both, so the minimax path never produces a null.
+ * `endMs` is nullable because Z.ai omits `nextResetTime` on a bucket whose
+ * consumption is 0 — a window that rolled over unused has no reset scheduled.
+ * A null means "reset time unknown", not "expired": the renderer drops that
+ * countdown and keeps the percentage.
+ */
+export interface QuotaWindow {
+	remainingPct: number;
+	endMs: number | null;
+}
+
+/**
+ * A provider's usage windows (1–2, soonest-reset first). MiniMax and Z.ai
+ * report [rolling-interval, weekly]; the Codex Plus plan reports a single
+ * weekly window. The renderer joins windows with " | " and renders one gauge
+ * per window, so providers with different window counts share one path.
  */
 export interface Quota {
-	intervalRemainingPct: number;
-	intervalEndMs: number | null;
-	weeklyRemainingPct: number;
-	weeklyEndMs: number | null;
+	windows: QuotaWindow[];
 }
 
 /** Parse `mmx quota show --output json`; null on any fault. */
@@ -113,14 +120,19 @@ export function parseMinimaxQuota(json: string): Quota | null {
 		const data = JSON.parse(json);
 		const row = data?.model_remains?.find((m: { model_name?: string }) => m.model_name === "general");
 		if (!row) return null;
-		const q: Quota = {
-			intervalRemainingPct: row.current_interval_remaining_percent,
-			intervalEndMs: row.end_time,
-			weeklyRemainingPct: row.current_weekly_remaining_percent,
-			weeklyEndMs: row.weekly_end_time,
+		const fields = [
+			row.current_interval_remaining_percent,
+			row.end_time,
+			row.current_weekly_remaining_percent,
+			row.weekly_end_time,
+		];
+		if (fields.some((v) => typeof v !== "number")) return null;
+		return {
+			windows: [
+				{ remainingPct: row.current_interval_remaining_percent, endMs: row.end_time },
+				{ remainingPct: row.current_weekly_remaining_percent, endMs: row.weekly_end_time },
+			],
 		};
-		if (Object.values(q).some((v) => typeof v !== "number")) return null;
-		return q;
 	} catch {
 		return null;
 	}
@@ -262,11 +274,46 @@ export function parseZaiQuota(json: string): Quota | null {
 		if (ip === null || wp === null) return null;
 		// absent/garbage nextResetTime -> null (unknown), not a parse failure
 		return {
-			intervalRemainingPct: 100 - ip,
-			intervalEndMs: finiteNumber(interval.nextResetTime),
-			weeklyRemainingPct: 100 - wp,
-			weeklyEndMs: finiteNumber(weekly.nextResetTime),
+			windows: [
+				{ remainingPct: 100 - ip, endMs: finiteNumber(interval.nextResetTime) },
+				{ remainingPct: 100 - wp, endMs: finiteNumber(weekly.nextResetTime) },
+			],
 		};
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Parse `GET chatgpt.com/backend-api/codex/usage`; null on any fault.
+ *
+ * Codex reports percent CONSUMED (`used_percent`) where the gauge stores
+ * REMAINING — flipped with `100 -`, like Z.ai. `reset_at` is epoch SECONDS
+ * where mmx/zai use milliseconds; unconverted it renders a ~55-year countdown.
+ *
+ * `reset_at` is OPTIONAL: no captured payload covers a fresh/idle window, and
+ * requiring an ignorable field is exactly the mistake that broke the Z.ai
+ * parser when its 5-hour window went idle. `used_percent` stays mandatory on
+ * `primary_window` (a window without it says nothing); a malformed
+ * `secondary_window` is dropped rather than failing the whole reading. The
+ * Plus plan currently sends `secondary_window: null` — a single weekly window.
+ * `credits`, `spend_control`, `plan_type` etc. are tolerated and ignored.
+ */
+export function parseCodexUsage(json: string): Quota | null {
+	try {
+		const rl = JSON.parse(json)?.rate_limit;
+		if (!rl || typeof rl !== "object") return null;
+		const window = (w: unknown): QuotaWindow | null => {
+			if (!w || typeof w !== "object") return null;
+			const used = finiteNumber((w as { used_percent?: unknown }).used_percent);
+			if (used === null) return null;
+			const resetSec = finiteNumber((w as { reset_at?: unknown }).reset_at);
+			return { remainingPct: 100 - used, endMs: resetSec === null ? null : resetSec * 1000 };
+		};
+		const primary = window(rl.primary_window);
+		if (!primary) return null;
+		const secondary = window(rl.secondary_window);
+		return { windows: secondary ? [primary, secondary] : [primary] };
 	} catch {
 		return null;
 	}
@@ -289,6 +336,120 @@ export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => s
 	}
 }
 
+/** No usable openai-codex credential in pi's auth store — fix: `pi /login`. */
+export const CODEX_NO_LOGIN: QuotaFetch = { kind: "fatal", full: "codex login missing", compact: "no login" };
+
+/**
+ * The stored access token's `expires` stamp has passed. Distinct from
+ * "missing" because the fix differs: pi refreshes and persists the token on
+ * the next codex turn, and the 60s poll then picks it up — no /login needed.
+ * (The token lives ~10 days, so this takes >10 idle days to reach.)
+ */
+export const CODEX_TOKEN_EXPIRED: QuotaFetch = { kind: "fatal", full: "codex token expired", compact: "codex auth" };
+
+export type CodexCredential =
+	| { kind: "ok"; access: string; accountId: string | null }
+	| { kind: "fatal"; full: string; compact: string };
+
+/**
+ * The openai-codex oauth entry from pi's own credential store — same file and
+ * conventions as `readZaiKey`, plus an expiry check against the entry's
+ * `expires` epoch-ms stamp. `accountId` absent is tolerated (header omitted)
+ * rather than fatal — requiring a field the endpoint may not need would be
+ * another unsampled-state assumption.
+ */
+export function readCodexToken(
+	env: NodeJS.ProcessEnv,
+	readFile: (path: string) => string,
+	nowMs: number,
+): CodexCredential {
+	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	if (!dir) return CODEX_NO_LOGIN;
+	try {
+		const entry = JSON.parse(readFile(`${dir}/auth.json`))?.["openai-codex"];
+		const access = entry?.access;
+		if (typeof access !== "string" || access.length === 0) return CODEX_NO_LOGIN;
+		if (typeof entry.expires === "number" && entry.expires <= nowMs) return CODEX_TOKEN_EXPIRED;
+		const accountId = typeof entry.accountId === "string" && entry.accountId.length > 0 ? entry.accountId : null;
+		return { kind: "ok", access, accountId };
+	} catch {
+		return CODEX_NO_LOGIN;
+	}
+}
+
+/**
+ * Honest UA, live-verified 2026-07-29. Cloudflare's challenge decision
+ * involves both the bearer token's shape and the UA: with a valid token,
+ * curl's DEFAULT `curl/8.x` UA is 403-challenged while this UA (and codex's
+ * own) passes; with a malformed non-JWT bearer, every UA is challenged.
+ * The header is therefore mandatory, not decorative — but not the sole
+ * trigger either.
+ */
+export const CODEX_UA = "pi-statusline/1.0";
+
+/** The usage endpoint rejected pi's token — fix: `pi /login`. */
+export const CODEX_AUTH_FAILED: QuotaFetch = { kind: "fatal", full: "codex auth failed", compact: "codex auth" };
+
+/** curl is not on PATH — the codex quota fetcher cannot run without it. */
+export const CURL_MISSING: QuotaFetch = { kind: "fatal", full: "curl missing", compact: "no curl" };
+
+/**
+ * curl config document (fed via `-K -` on stdin) carrying the auth headers,
+ * so the credential never appears in argv, /proc environment, or a file on
+ * disk. Null when a value could break out of curl's double-quoted config
+ * syntax — legitimate JWTs and UUIDs are base64url/hex and never contain `"`,
+ * `\`, or newlines, so such input is a malformed credential to refuse, not a
+ * quoting problem to solve.
+ */
+export function curlConfig(access: string, accountId: string | null): string | null {
+	const bad = /["\\\r\n]/;
+	if (bad.test(access) || (accountId !== null && bad.test(accountId))) return null;
+	const lines = [
+		`header = "Authorization: Bearer ${access}"`,
+		...(accountId !== null ? [`header = "chatgpt-account-id: ${accountId}"`] : []),
+		`header = "User-Agent: ${CODEX_UA}"`,
+		`header = "Accept: application/json"`,
+	];
+	return lines.join("\n") + "\n";
+}
+
+const CURL_STATUS_TRAILER = "\n__CODEX_STATUS__:";
+
+/**
+ * Split curl stdout into body + the `-w` status trailer. A missing or
+ * unparseable trailer yields `status: null` (curl died mid-transfer) — the
+ * caller classifies that as transient. `lastIndexOf` so a body that happens
+ * to embed the marker text cannot spoof the status.
+ */
+export function splitCurlOutput(stdout: string): { status: number | null; body: string } {
+	const idx = stdout.lastIndexOf(CURL_STATUS_TRAILER);
+	if (idx === -1) return { status: null, body: stdout };
+	const status = parseInt(stdout.slice(idx + CURL_STATUS_TRAILER.length), 10);
+	return { status: Number.isFinite(status) ? status : null, body: stdout.slice(0, idx) };
+}
+
+/**
+ * Classify a codex usage HTTP attempt. The 403 fork: a real API 403 carries a
+ * JSON body ("auth failed" — actionable via `pi /login`); Cloudflare's
+ * challenge page is HTML and NOT user-actionable, so it degrades to transient
+ * (`~`-stale cache) rather than a false "logged out". The JSON test is
+ * JSON.parse, the same discriminator the parser applies anyway.
+ */
+export function readCodexFetch(status: number | null, body: string): QuotaFetch {
+	if (status === 401) return CODEX_AUTH_FAILED;
+	if (status === 403) {
+		try {
+			JSON.parse(body);
+			return CODEX_AUTH_FAILED;
+		} catch {
+			return { kind: "transient" };
+		}
+	}
+	if (status !== 200) return { kind: "transient" };
+	const quota = parseCodexUsage(body);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
 export interface TokenStats {
 	input: number;
 	output: number;
@@ -306,9 +467,11 @@ export function sumTokenStats(
 		t.output += u.output;
 		t.cacheRead += u.cacheRead;
 		t.cacheWrite += u.cacheWrite;
-		const prompt = u.input + u.cacheRead + u.cacheWrite;
-		t.hitRate = prompt > 0 ? (u.cacheRead / prompt) * 100 : null;
 	}
+	// Cumulative over the whole session, not the last message's ratio — a
+	// trailing zero-prompt message must not null out an established rate.
+	const prompt = t.input + t.cacheRead + t.cacheWrite;
+	t.hitRate = prompt > 0 ? (t.cacheRead / prompt) * 100 : null;
 	return t;
 }
 
@@ -377,26 +540,22 @@ export function buildGroups(s: Snapshot): {
 		if (st.kind === "none") return [];
 		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.cyanBright }];
 		const q = st.quota;
-		// An "ok" whose interval reset has already passed is provably out of
-		// date — mark it stale even though no fetch failed. Expiry happens
-		// between polls, so it can only be detected here, at render. A null
-		// reset is UNKNOWN, not expired: it must not trigger the downgrade.
-		const stale = st.kind === "stale" || (q.intervalEndMs !== null && s.now > q.intervalEndMs);
+		// An "ok" with ANY known reset already passed is provably out of date —
+		// mark it stale even though no fetch failed. Expiry happens between
+		// polls, so it can only be detected here, at render. A null reset is
+		// UNKNOWN, not expired: it must not trigger the downgrade.
+		const stale = st.kind === "stale" || q.windows.some((w) => w.endMs !== null && s.now > w.endMs);
 		// A window with no known reset renders its percentage and drops the
 		// countdown — the gauge is still true, only the timer is unknown.
-		const window = (pct: number, endMs: number | null): Token[] =>
-			endMs === null
-				? [{ text: formatUsage(pct, compact), color: COLORS.cyanBright }]
+		const window = (w: QuotaWindow): Token[] =>
+			w.endMs === null
+				? [{ text: formatUsage(w.remainingPct, compact), color: COLORS.cyanBright }]
 				: [
-						{ text: formatUsage(pct, compact), color: COLORS.cyanBright },
+						{ text: formatUsage(w.remainingPct, compact), color: COLORS.cyanBright },
 						sep(" "),
-						{ text: compactDuration(endMs - s.now), color: COLORS.cyan },
+						{ text: compactDuration(w.endMs - s.now), color: COLORS.cyan },
 					];
-		const gauges: Token[] = [
-			...window(q.intervalRemainingPct, q.intervalEndMs),
-			sep(compact ? "|" : " | "),
-			...window(q.weeklyRemainingPct, q.weeklyEndMs),
-		];
+		const gauges: Token[] = q.windows.flatMap((w, i) => (i > 0 ? [sep(compact ? "|" : " | "), ...window(w)] : window(w)));
 		return stale ? [{ text: "~", color: COLORS.gray }, ...gauges] : gauges;
 	};
 	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
@@ -455,10 +614,14 @@ const TICK_MS = 30_000; // liveness re-render so timers count down while idle
 const MMX_TIMEOUT_MS = 8_000;
 const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
 const FETCH_TIMEOUT_MS = 8_000;
+const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage";
+const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
+const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
 export default async function (pi: ExtensionAPI) {
 	const { truncateToWidth, visibleWidth } = await import("@earendil-works/pi-tui");
 	const { readFileSync } = await import("node:fs");
+	const { spawn } = await import("node:child_process");
 	let thinkingLevel = "";
 	let quotaState: QuotaState = { kind: "none" };
 	const quotaGuard = makeGenerationGuard();
@@ -504,6 +667,46 @@ export default async function (pi: ExtensionAPI) {
 		}
 	};
 
+	// Codex usage rides a curl child process because Cloudflare accepts curl's
+	// TLS fingerprint but hard-challenges Node fetch/undici (verified
+	// 2026-07-29; see the design doc). The auth headers travel as a curl
+	// config document over STDIN (-K -): never argv, never env, never disk.
+	// Resolves a QuotaFetch on every path — a double resolve (error + close)
+	// is harmless, the promise keeps the first.
+	const fetchCodex = (): Promise<QuotaFetch> =>
+		new Promise((resolve) => {
+			const cred = readCodexToken(process.env, (p) => readFileSync(p, "utf8"), Date.now());
+			if (cred.kind === "fatal") return resolve(cred);
+			const cfg = curlConfig(cred.access, cred.accountId);
+			if (cfg === null) return resolve(CODEX_NO_LOGIN);
+			let child: ReturnType<typeof spawn>;
+			try {
+				child = spawn(
+					"curl",
+					["-sS", "-K", "-", "--max-time", String(CURL_MAX_TIME_S), "-w", `${CURL_STATUS_TRAILER}%{http_code}`, CODEX_USAGE_URL],
+					{ stdio: ["pipe", "pipe", "ignore"] },
+				);
+			} catch {
+				return resolve({ kind: "transient" });
+			}
+			let out = "";
+			const timer = setTimeout(() => child.kill("SIGKILL"), CURL_KILL_MS);
+			child.on("error", (err: NodeJS.ErrnoException) => {
+				clearTimeout(timer);
+				resolve(err?.code === "ENOENT" ? CURL_MISSING : { kind: "transient" });
+			});
+			child.stdout?.on("data", (d: Buffer) => (out += d.toString()));
+			child.on("close", (code: number | null) => {
+				clearTimeout(timer);
+				if (code !== 0) return resolve({ kind: "transient" });
+				const { status, body } = splitCurlOutput(out);
+				resolve(readCodexFetch(status, body));
+			});
+			child.stdin?.on("error", () => {}); // EPIPE if curl exits early must not throw
+			child.stdin?.write(cfg);
+			child.stdin?.end();
+		});
+
 	// Never throws: every fault resolves into a QuotaFetch variant. `fetchMinimax`
 	// and `fetchZai` are already guarded internally, but a rejection from either
 	// (e.g. `pi.exec` failing to spawn — EMFILE/EACCES, not just a missing
@@ -523,11 +726,11 @@ export default async function (pi: ExtensionAPI) {
 	const refreshQuota = async () => {
 		const token = quotaGuard.begin();
 		const p = provider;
-		if (p !== "minimax" && p !== "zai") {
+		if (p !== "minimax" && p !== "zai" && p !== "openai-codex") {
 			quotaState = { kind: "none" };
 			return;
 		}
-		const fetched = await (p === "minimax" ? fetchMinimax() : fetchZai()).catch(
+		const fetched = await (p === "minimax" ? fetchMinimax() : p === "zai" ? fetchZai() : fetchCodex()).catch(
 			(): QuotaFetch => ({ kind: "transient" }),
 		);
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight

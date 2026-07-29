@@ -55,18 +55,24 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   single-line footer: git branch/changes, model, thinking effort, context
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
   MiniMax block + weekly quota from `mmx quota`; on a `zai` model, GLM Coding
-  Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`
-  (the key is read from `auth.json` under `$PI_AUTH_DIR`, else
-  `~/.pi/agent/` — i.e. whatever `pi /login` stored; the key itself never comes
-  from an environment variable); on any other provider, no usage segments at
-  all. Percentages are always **remaining**, normalized across both providers —
-  Z.ai reports *consumed*, so its numbers are inverted at the reader boundary.
-  Faults name their own fix instead of rendering an empty gap
-  (`mmx not installed`, `mmx logged out`, `zai key missing`), and a transient
-  failure keeps the last known values behind a `~`. Degrades full → compact →
-  two lines as the terminal narrows, never dropping a segment. pi-specific
-  because both quota sources are, so it lives here — not in the shared
-  doctrine.
+  Plan 5-hour + weekly quota from `api.z.ai/api/monitor/usage/quota/limit`;
+  on an `openai-codex` model, Codex Plus plan usage (a single weekly window)
+  from `chatgpt.com/backend-api/codex/usage` — fetched through a `curl` child
+  process because Cloudflare accepts curl's TLS fingerprint but challenges
+  Node's, with the auth headers fed over stdin so the token never reaches
+  argv, env, or disk. Credentials come from `auth.json` under `$PI_AUTH_DIR`,
+  else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
+  environment variable. On any other provider, no usage segments at all.
+  Percentages are always **remaining**, normalized across all providers —
+  Z.ai and Codex report *consumed*, so their numbers are inverted at the
+  reader boundary (and Codex's reset epoch converts seconds → ms). Faults
+  name their own fix instead of rendering an empty gap (`mmx not installed`,
+  `mmx logged out`, `zai key missing`, `codex login missing`, `codex token
+  expired`, `curl missing`), and a transient failure — including a Cloudflare
+  challenge — keeps the last known values behind a `~`. Degrades full →
+  compact → two lines as the terminal narrows, never dropping a segment.
+  pi-specific because all three quota sources are, so it lives here — not in
+  the shared doctrine.
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
   `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
