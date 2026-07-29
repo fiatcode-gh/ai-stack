@@ -28,6 +28,20 @@ check("zai doctrine names the cheap tier for Explore", zai.includes("model: zai/
 check("zai names no minimax model", !zai.includes("minimax/"));
 check("zai ranks strongest before cheapest", zai.indexOf("zai/glm-5.2") < zai.indexOf("zai/glm-4.7"));
 
+// buildLadder — openai-codex
+const codex = buildLadder("openai-codex");
+check("codex lists GPT-5.6 Sol", codex.includes("`openai-codex/gpt-5.6-sol`"));
+check("codex lists GPT-5.6 Terra", codex.includes("`openai-codex/gpt-5.6-terra`"));
+check("codex lists GPT-5.6 Luna", codex.includes("`openai-codex/gpt-5.6-luna`"));
+check("codex doctrine names Luna for Explore", codex.includes("model: openai-codex/gpt-5.6-luna"));
+check("codex ranks Sol, Terra, Luna", codex.indexOf("gpt-5.6-sol") < codex.indexOf("gpt-5.6-terra") && codex.indexOf("gpt-5.6-terra") < codex.indexOf("gpt-5.6-luna"));
+check("codex mid ref is Terra", CATALOGS["openai-codex"].mid === "openai-codex/gpt-5.6-terra");
+check("codex cheapest ref is Luna", CATALOGS["openai-codex"].cheapest === "openai-codex/gpt-5.6-luna");
+check("codex doctrine maps its mid-tier floor to Terra", codex.includes("mid-tier floor maps to `openai-codex/gpt-5.6-terra`"));
+check("codex doctrine qualifies escalation to Sol by real risk", codex.includes("step up to the top rung when the diff or the decision carries real risk, not for every review"));
+check("codex names no GLM or MiniMax model", !codex.includes("zai/") && !codex.includes("minimax/"));
+check("codex excludes legacy and Spark models", !codex.includes("gpt-5.3-codex-spark") && !codex.includes("gpt-5.4") && !codex.includes("gpt-5.5"));
+
 // buildLadder — minimax
 const mmx = buildLadder("minimax");
 check("minimax lists M3", mmx.includes("`minimax/MiniMax-M3`"));
@@ -46,10 +60,13 @@ check("anthropic -> null", buildLadder("anthropic") === null);
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(`${provider}: cheapest ref appears in its own rungs`, catalog.rungs.includes(catalog.cheapest));
+	if (catalog.mid) {
+		check(`${provider}: mid ref appears in its own rungs`, catalog.rungs.includes(catalog.mid));
+	}
 }
 check(
-	"CATALOGS is exactly {minimax, zai} — update deliberately when auth changes",
-	Object.keys(CATALOGS).sort().join(",") === "minimax,zai",
+	"CATALOGS is exactly {minimax, openai-codex, zai} — update deliberately when auth changes",
+	Object.keys(CATALOGS).sort().join(",") === "minimax,openai-codex,zai",
 );
 
 // Composed path. The statusline once shipped with green unit tests and a
@@ -79,6 +96,25 @@ const mmxRun = await runHandler("minimax");
 check("composed minimax appends the MiniMax catalog", mmxRun.result.systemPrompt.includes("`minimax/MiniMax-M3`"));
 check("composed minimax appends no GLM catalog", !mmxRun.result.systemPrompt.includes("glm-5.2"));
 
+const codexRun = await runHandler("openai-codex");
+check("composed codex appends the Sol catalog", codexRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`"));
+check("composed codex appends no GLM catalog", !codexRun.result.systemPrompt.includes("glm-5.2"));
+
+check(
+	"minimax rungs stay byte-identical",
+	CATALOGS.minimax.rungs === [
+		"1. `minimax/MiniMax-M3` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+		"2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work.",
+	].join("\n"),
+);
+check(
+	"zai rungs stay byte-identical",
+	CATALOGS.zai.rungs === [
+		"1. `zai/glm-5.2` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
+		"2. `zai/glm-4.7` — cheap and fast, 1× plan quota; comparable to Claude Sonnet and Z.ai's own recommendation for routine development. Use for bulk implementation and mechanical work.",
+	].join("\n"),
+);
+
 const orRun = await runHandler("openrouter");
 check("composed uncurated provider leaves the prompt untouched", !orRun.result);
 
@@ -106,12 +142,12 @@ check("Explore.md keeps its read-only tool list", "tools" in exploreFm);
 check("Explore.md keeps prompt_mode: replace", exploreKeys.some((l) => l === "prompt_mode: replace"));
 check("Explore.md explains the missing model", exploreSrc.includes("No `model:` here, on purpose"));
 
-// The ladder's two rungs vs. superpowers' three tiers. SKILL.md floors
-// reviewers and prose-driven implementers at "mid", which a two-rung ladder
-// cannot name, so the doctrine resolves it explicitly. The resolution is
-// STRUCTURAL — nothing sits below the cheap rung — precisely so it needs no
-// capability claim about either provider's cheap model.
+// MiniMax and Z.ai have two rungs while superpowers has three tiers. SKILL.md
+// floors reviewers and prose-driven implementers at "mid", which these ladders
+// cannot name, so their rendered doctrine resolves it structurally — nothing
+// sits below the cheap rung — with no capability claim about either cheap model.
 for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
+	check(`${provider}: complete rendered ladder retains the two-rung doctrine`, buildLadder(provider).includes("This harness exposes two rungs, not three"));
 	check(`${provider}: doctrine names the two-rung shape`, ladder.includes("two rungs, not three"));
 	check(`${provider}: doctrine resolves a mid-tier floor`, ladder.includes("mid-tier floor"));
 	check(

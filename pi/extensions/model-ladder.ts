@@ -28,13 +28,19 @@
  * cacheWrite. The real currency is plan quota, which the registry does not
  * carry — MiniMax's M2.7-under-M3 ordering is verified against the user's own
  * MiniMax token plan, and GLM's against Z.ai's published deduction rates. Do
- * not "correct" either from models-store.json.
+ * not "correct" either from models-store.json. Codex's ordering is grounded in
+ * the published model pages at https://developers.openai.com/codex/models and
+ * https://openai.com/index/gpt-5-6/: Sol/Terra/Luna are vendor-positioned
+ * durable tiers, while the observed Plus endpoint has one aggregate weekly
+ * window and reveals no model-specific quota weighting. Do not sort Codex,
+ * MiniMax, or Z.ai by registry cost.
  *
- * The dispatch doctrine resolves superpowers' three-tier vocabulary onto these
- * two rungs structurally — nothing sits below the cheap rung, so a mid-tier
- * floor cannot escalate — deliberately avoiding any capability claim. Only the
- * zai cheap rung carries one, sourced from Z.ai's published positioning; there
- * is no equivalent for MiniMax-M2.7, so do not add one.
+ * MiniMax and Z.ai expose two rungs, so their dispatch doctrine resolves
+ * superpowers' three-tier vocabulary structurally: nothing sits below the cheap
+ * rung, and it satisfies a mid-tier floor without a capability claim. Codex has
+ * three rungs: Terra maps that floor, while Luna sits below it. Only the zai
+ * cheap rung carries a capability claim, sourced from Z.ai's published
+ * positioning; there is no equivalent for MiniMax-M2.7, so do not add one.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -43,6 +49,8 @@ export interface Catalog {
 	rungs: string;
 	/** Canonical ref of the cheapest rung, named in the dispatch doctrine. */
 	cheapest: string;
+	/** Canonical model ref used when the dispatch doctrine has a mid-tier floor. */
+	mid?: string;
 }
 
 /**
@@ -64,14 +72,23 @@ export const CATALOGS: Record<string, Catalog> = {
 		].join("\n"),
 		cheapest: "zai/glm-4.7",
 	},
+	"openai-codex": {
+		rungs: [
+			"1. `openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			"2. `openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
+			"3. `openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
+		].join("\n"),
+		cheapest: "openai-codex/gpt-5.6-luna",
+		mid: "openai-codex/gpt-5.6-terra",
+	},
 };
 
 const HEADING = "# Models on this harness (most capable / most expensive → cheapest)";
 
-const doctrine = (cheapest: string): string =>
+const doctrine = (cheapest: string, mid?: string): string =>
 	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
-This harness exposes two rungs, not three. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — the cheap rung satisfies it: nothing on this list sits below it, so the floor cannot push you up to the top rung. Treat it as a floor and not a ceiling — step up when the diff or the decision carries real risk, not for every review.
+${mid ? `This harness exposes three rungs. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy that floor. Treat it as a floor and not a ceiling — step up to the top rung when the diff or the decision carries real risk, not for every review.` : "This harness exposes two rungs, not three. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — the cheap rung satisfies it: nothing on this list sits below it, so the floor cannot push you up to the top rung. Treat it as a floor and not a ceiling — step up when the diff or the decision carries real risk, not for every review."}
 
 This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
 
@@ -82,7 +99,7 @@ This includes the \`Explore\` search agent, which carries no model of its own: d
 export function buildLadder(provider: string | undefined): string | null {
 	const catalog = provider ? CATALOGS[provider] : undefined;
 	if (!catalog) return null;
-	return `${HEADING}\n\n${catalog.rungs}\n\n${doctrine(catalog.cheapest)}`;
+	return `${HEADING}\n\n${catalog.rungs}\n\n${doctrine(catalog.cheapest, catalog.mid)}`;
 }
 
 export default function (pi: ExtensionAPI) {
