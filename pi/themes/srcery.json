@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/modes/interactive/theme/theme-schema.json",
+  "name": "srcery",
+  "vars": {
+    "black": "#121110",
+    "red": "#EF2F27",
+    "green": "#519F50",
+    "yellow": "#FBB829",
+    "blue": "#2C78BF",
+    "magenta": "#E02C6D",
+    "cyan": "#0AAEB3",
+    "white": "#C5B088",
+    "brightBlack": "#917E6B",
+    "brightRed": "#F75341",
+    "brightGreen": "#98BC37",
+    "brightBlue": "#68A8E4",
+    "brightMagenta": "#FF5C8F",
+    "brightCyan": "#2BE4D0",
+    "brightWhite": "#FCE8C3",
+    "darkGreen": "#294229",
+    "darkRed": "#4F2321",
+    "darkBlue": "#1E5181",
+    "gray1": "#1C1B19",
+    "gray2": "#262522",
+    "gray3": "#312F2C",
+    "gray4": "#3B3935",
+    "gray5": "#45433E",
+    "gray6": "#504D47"
+  },
+  "colors": {
+    "accent": "brightBlue", "border": "gray5", "borderAccent": "blue", "borderMuted": "gray3", "success": "green", "error": "red", "warning": "yellow", "muted": "brightBlack", "dim": "gray6", "text": "brightWhite", "thinkingText": "white",
+    "selectedBg": "gray2", "userMessageBg": "gray1", "userMessageText": "brightWhite", "customMessageBg": "gray2", "customMessageText": "brightWhite", "customMessageLabel": "white", "toolPendingBg": "darkBlue", "toolSuccessBg": "darkGreen", "toolErrorBg": "darkRed", "toolTitle": "brightWhite", "toolOutput": "white",
+    "mdHeading": "yellow", "mdLink": "cyan", "mdLinkUrl": "brightBlack", "mdCode": "brightCyan", "mdCodeBlock": "white", "mdCodeBlockBorder": "gray4", "mdQuote": "white", "mdQuoteBorder": "gray5", "mdHr": "gray3", "mdListBullet": "brightCyan",
+    "toolDiffAdded": "green", "toolDiffRemoved": "red", "toolDiffContext": "brightBlack",
+    "syntaxComment": "brightBlack", "syntaxKeyword": "magenta", "syntaxFunction": "brightBlue", "syntaxVariable": "white", "syntaxString": "brightGreen", "syntaxNumber": "brightMagenta", "syntaxType": "cyan", "syntaxOperator": "blue", "syntaxPunctuation": "brightBlack",
+    "thinkingOff": "gray4", "thinkingMinimal": "green", "thinkingLow": "brightCyan", "thinkingMedium": "brightBlue", "thinkingHigh": "magenta", "thinkingXhigh": "brightRed", "thinkingMax": "brightMagenta", "bashMode": "yellow"
+  }
+}
