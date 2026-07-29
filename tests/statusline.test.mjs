@@ -449,5 +449,50 @@ check("guard: interleaved async — only the later-started operation's token is 
 	return a.current === false && b.current === true;
 })());
 
+// Z.ai omits nextResetTime on a TOKENS_LIMIT bucket whose percentage is 0 — a
+// window that has rolled over unused has no reset scheduled. Every capture taken
+// while building this extension was mid-window, so the field looked mandatory and
+// its absence threw away an otherwise-valid reading. Real payload, verbatim.
+const zaiFreshWindow = readFileSync(path.join(here, "fixtures/zai/quota-fresh-window.json"), "utf8");
+
+const zf = parseZaiQuota(zaiFreshWindow);
+check("zai fresh window parses despite the missing nextResetTime", zf !== null);
+check("zai fresh window: 0 consumed -> 100 remaining", zf && zf.intervalRemainingPct === 100);
+check("zai fresh window: interval reset unknown -> null", zf && zf.intervalEndMs === null);
+check("zai fresh window: weekly still fully populated", zf && zf.weeklyRemainingPct === 51 && zf.weeklyEndMs === 1785519184998);
+check("zai fresh window classifies ok, not transient", readZaiFetch(200, zaiFreshWindow).kind === "ok");
+
+// a bucket missing `percentage` is genuinely unusable — still null
+check(
+	"zai missing percentage (not just the reset) -> null",
+	parseZaiQuota(JSON.stringify({ data: { limits: [
+		{ type: "TOKENS_LIMIT", unit: 3, nextResetTime: 1 },
+		{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 2 },
+	] } })) === null,
+);
+
+// rendering with an unknown reset: percentage stays, the countdown drops out
+const unknownReset = { intervalRemainingPct: 100, intervalEndMs: null, weeklyRemainingPct: 51, weeklyEndMs: 200_000_000 };
+const rNull = plain(buildGroups({ ...snap, quota: { kind: "ok", quota: unknownReset }, now: 0 }).rightFull);
+check("unknown interval reset still renders the percentage", rNull.includes("100.0%"));
+check("unknown interval reset renders no interval timer", rNull === "100.0% | 51.0% 2d7h33m");
+check("unknown interval reset does NOT force stale", !rNull.startsWith("~"));
+check(
+	"unknown weekly reset drops only the weekly timer",
+	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { ...unknownReset, intervalEndMs: 1_000_000, weeklyEndMs: null } }, now: 0 }).rightFull) === "100.0% 16m | 51.0%",
+);
+check(
+	"both resets unknown renders percentages only",
+	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { ...unknownReset, weeklyEndMs: null } }, now: 0 }).rightFull) === "100.0% | 51.0%",
+);
+check(
+	"a null interval reset never triggers the expiry downgrade",
+	!plain(buildGroups({ ...snap, quota: { kind: "ok", quota: unknownReset }, now: 9_999_999_999 }).rightFull).startsWith("~"),
+);
+check(
+	"stale still marks a null-reset quota when the fetch actually failed",
+	plain(buildGroups({ ...snap, quota: { kind: "stale", quota: unknownReset }, now: 0 }).rightFull).startsWith("~"),
+);
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

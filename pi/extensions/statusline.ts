@@ -90,11 +90,21 @@ export function parseNumstat(stdout: string): { added: number; removed: number }
 	return { added, removed };
 }
 
+/**
+ * A provider's two usage windows, normalized to percent REMAINING.
+ *
+ * The reset epochs are nullable because Z.ai omits `nextResetTime` on a bucket
+ * whose consumption is 0 — a window that rolled over unused has no reset
+ * scheduled. A null means "reset time unknown", not "expired": the renderer
+ * drops that countdown and keeps the percentage, since one absent optional
+ * field is no reason to discard an otherwise-valid reading. mmx always sends
+ * both, so the minimax path never produces a null.
+ */
 export interface Quota {
 	intervalRemainingPct: number;
-	intervalEndMs: number;
+	intervalEndMs: number | null;
 	weeklyRemainingPct: number;
-	weeklyEndMs: number;
+	weeklyEndMs: number | null;
 }
 
 /** Parse `mmx quota show --output json`; null on any fault. */
@@ -231,6 +241,12 @@ function finiteNumber(v: unknown): number | null {
  * bucket is converted with `100 - percentage`. Storing it raw would render
  * "30%" weekly as "30% left" when it means "70% left" — a silently inverted
  * gauge, worse than no gauge at all.
+ *
+ * `nextResetTime` is OPTIONAL: Z.ai omits it on a bucket whose `percentage` is
+ * 0, because a window that rolled over unused has no reset scheduled. Treat an
+ * absent one as unknown rather than failing the parse — requiring it threw away
+ * the whole reading (both windows) the moment the 5-hour window went idle.
+ * `percentage` itself stays mandatory; without it the bucket says nothing.
  */
 export function parseZaiQuota(json: string): Quota | null {
 	try {
@@ -242,11 +258,15 @@ export function parseZaiQuota(json: string): Quota | null {
 		const weekly = bucket(ZAI_WEEKLY_UNIT);
 		if (!interval || !weekly) return null;
 		const ip = finiteNumber(interval.percentage);
-		const ie = finiteNumber(interval.nextResetTime);
 		const wp = finiteNumber(weekly.percentage);
-		const we = finiteNumber(weekly.nextResetTime);
-		if (ip === null || ie === null || wp === null || we === null) return null;
-		return { intervalRemainingPct: 100 - ip, intervalEndMs: ie, weeklyRemainingPct: 100 - wp, weeklyEndMs: we };
+		if (ip === null || wp === null) return null;
+		// absent/garbage nextResetTime -> null (unknown), not a parse failure
+		return {
+			intervalRemainingPct: 100 - ip,
+			intervalEndMs: finiteNumber(interval.nextResetTime),
+			weeklyRemainingPct: 100 - wp,
+			weeklyEndMs: finiteNumber(weekly.nextResetTime),
+		};
 	} catch {
 		return null;
 	}
@@ -356,19 +376,26 @@ export function buildGroups(s: Snapshot): {
 		const st = s.quota;
 		if (st.kind === "none") return [];
 		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.cyanBright }];
+		const q = st.quota;
 		// An "ok" whose interval reset has already passed is provably out of
 		// date — mark it stale even though no fetch failed. Expiry happens
-		// between polls, so it can only be detected here, at render.
-		const stale = st.kind === "stale" || s.now > st.quota.intervalEndMs;
-		const q = st.quota;
+		// between polls, so it can only be detected here, at render. A null
+		// reset is UNKNOWN, not expired: it must not trigger the downgrade.
+		const stale = st.kind === "stale" || (q.intervalEndMs !== null && s.now > q.intervalEndMs);
+		// A window with no known reset renders its percentage and drops the
+		// countdown — the gauge is still true, only the timer is unknown.
+		const window = (pct: number, endMs: number | null): Token[] =>
+			endMs === null
+				? [{ text: formatUsage(pct, compact), color: COLORS.cyanBright }]
+				: [
+						{ text: formatUsage(pct, compact), color: COLORS.cyanBright },
+						sep(" "),
+						{ text: compactDuration(endMs - s.now), color: COLORS.cyan },
+					];
 		const gauges: Token[] = [
-			{ text: formatUsage(q.intervalRemainingPct, compact), color: COLORS.cyanBright },
-			sep(" "),
-			{ text: compactDuration(q.intervalEndMs - s.now), color: COLORS.cyan },
+			...window(q.intervalRemainingPct, q.intervalEndMs),
 			sep(compact ? "|" : " | "),
-			{ text: formatUsage(q.weeklyRemainingPct, compact), color: COLORS.cyanBright },
-			sep(" "),
-			{ text: compactDuration(q.weeklyEndMs - s.now), color: COLORS.cyan },
+			...window(q.weeklyRemainingPct, q.weeklyEndMs),
 		];
 		return stale ? [{ text: "~", color: COLORS.gray }, ...gauges] : gauges;
 	};
