@@ -1,7 +1,7 @@
 {
-  "defaultProvider": "zai",
-  "defaultModel": "glm-5.2",
-  "defaultThinkingLevel": "high",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-5.6-sol",
+  "defaultThinkingLevel": "xhigh",
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",

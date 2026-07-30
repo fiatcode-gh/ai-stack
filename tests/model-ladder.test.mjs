@@ -20,14 +20,6 @@ function check(name, cond) {
 	}
 }
 
-// buildLadder — zai
-const zai = buildLadder("zai");
-check("zai lists glm-5.2", zai.includes("`zai/glm-5.2`"));
-check("zai lists glm-4.7", zai.includes("`zai/glm-4.7`"));
-check("zai doctrine names the cheap tier for Explore", zai.includes("model: zai/glm-4.7"));
-check("zai names no minimax model", !zai.includes("minimax/"));
-check("zai ranks strongest before cheapest", zai.indexOf("zai/glm-5.2") < zai.indexOf("zai/glm-4.7"));
-
 // buildLadder — openai-codex
 const codex = buildLadder("openai-codex");
 check("codex lists GPT-5.6 Sol", codex.includes("`openai-codex/gpt-5.6-sol`"));
@@ -39,19 +31,9 @@ check("codex mid ref is Terra", CATALOGS["openai-codex"].mid === "openai-codex/g
 check("codex cheapest ref is Luna", CATALOGS["openai-codex"].cheapest === "openai-codex/gpt-5.6-luna");
 check("codex doctrine maps its mid-tier floor to Terra", codex.includes("mid-tier floor maps to `openai-codex/gpt-5.6-terra`"));
 check("codex doctrine qualifies escalation to Sol by real risk", codex.includes("step up to the top rung when the diff or the decision carries real risk, not for every review"));
-check("codex names no GLM or MiniMax model", !codex.includes("zai/") && !codex.includes("minimax/"));
 check("codex excludes legacy and Spark models", !codex.includes("gpt-5.3-codex-spark") && !codex.includes("gpt-5.4") && !codex.includes("gpt-5.5"));
 
-// buildLadder — minimax
-const mmx = buildLadder("minimax");
-check("minimax lists M3", mmx.includes("`minimax/MiniMax-M3`"));
-check("minimax lists M2.7", mmx.includes("`minimax/MiniMax-M2.7`"));
-check("minimax doctrine names the cheap tier for Explore", mmx.includes("model: minimax/MiniMax-M2.7"));
-check("minimax names no zai model", !mmx.includes("zai/"));
-check("minimax ranks strongest before cheapest", mmx.indexOf("MiniMax-M3") < mmx.indexOf("MiniMax-M2.7"));
-
-// buildLadder — qwen-token-plan. Three rungs, so this render takes the same
-// `mid` doctrine branch as openai-codex.
+// buildLadder — qwen-token-plan
 const qwen = buildLadder("qwen-token-plan");
 check("qwen lists qwen3.8-max-preview", qwen.includes("`qwen-token-plan/qwen3.8-max-preview`"));
 check("qwen lists qwen3.7-max", qwen.includes("`qwen-token-plan/qwen3.7-max`"));
@@ -79,14 +61,26 @@ check("anthropic -> null", buildLadder("anthropic") === null);
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(`${provider}: cheapest ref appears in its own rungs`, catalog.rungs.includes(catalog.cheapest));
-	if (catalog.mid) {
-		check(`${provider}: mid ref appears in its own rungs`, catalog.rungs.includes(catalog.mid));
-	}
+	check(`${provider}: mid ref appears in its own rungs`, catalog.rungs.includes(catalog.mid));
 }
 check(
-	"CATALOGS is exactly {minimax, openai-codex, qwen-token-plan, zai} — update deliberately when auth changes",
-	Object.keys(CATALOGS).sort().join(",") === "minimax,openai-codex,qwen-token-plan,zai",
+	"CATALOGS is exactly {openai-codex, qwen-token-plan} — update deliberately when auth changes",
+	Object.keys(CATALOGS).sort().join(",") === "openai-codex,qwen-token-plan",
 );
+
+// Both surviving providers are three-rung, so `mid` is required rather than
+// optional and the two-rung doctrine branch is gone. These two guard that
+// narrowing: a future two-rung provider must restore the deleted branch, NOT
+// invent a `mid`. A `mid` naming a rung the provider does not have is an
+// unsourced capability claim, which is the whole thing the module header
+// exists to prevent.
+for (const [provider, catalog] of Object.entries(CATALOGS)) {
+	check(`${provider}: defines mid (every catalog here is three-rung)`, typeof catalog.mid === "string");
+	check(
+		`${provider}: rendered ladder carries no two-rung doctrine`,
+		!buildLadder(provider).includes("two rungs, not three"),
+	);
+}
 
 // Composed path. The statusline once shipped with green unit tests and a
 // broken assembled path, so the wiring is driven directly here: a fake `pi`
@@ -106,37 +100,16 @@ async function runHandler(provider) {
 	return { registeredEvent, result: await handler(event, ctx) };
 }
 
-const zaiRun = await runHandler("zai");
-check("handler registers on before_agent_start", zaiRun.registeredEvent === "before_agent_start");
-check("composed zai preserves the original prompt", zaiRun.result.systemPrompt.startsWith("BASE PROMPT"));
-check("composed zai appends the GLM catalog", zaiRun.result.systemPrompt.includes("`zai/glm-5.2`"));
-
-const mmxRun = await runHandler("minimax");
-check("composed minimax appends the MiniMax catalog", mmxRun.result.systemPrompt.includes("`minimax/MiniMax-M3`"));
-check("composed minimax appends no GLM catalog", !mmxRun.result.systemPrompt.includes("glm-5.2"));
-
 const codexRun = await runHandler("openai-codex");
+check("handler registers on before_agent_start", codexRun.registeredEvent === "before_agent_start");
+check("composed codex preserves the original prompt", codexRun.result.systemPrompt.startsWith("BASE PROMPT"));
 check("composed codex appends the Sol catalog", codexRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`"));
-check("composed codex appends no GLM catalog", !codexRun.result.systemPrompt.includes("glm-5.2"));
+check("composed codex appends no qwen catalog", !codexRun.result.systemPrompt.includes("qwen3.8-max-preview"));
 
 const qwenRun = await runHandler("qwen-token-plan");
 check("composed qwen appends the Qwen catalog", qwenRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max-preview`"));
-check("composed qwen appends no GLM catalog", !qwenRun.result.systemPrompt.includes("glm-5.2"));
+check("composed qwen appends no codex catalog", !qwenRun.result.systemPrompt.includes("gpt-5.6-sol"));
 
-check(
-	"minimax rungs stay byte-identical",
-	CATALOGS.minimax.rungs === [
-		"1. `minimax/MiniMax-M3` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-		"2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work.",
-	].join("\n"),
-);
-check(
-	"zai rungs stay byte-identical",
-	CATALOGS.zai.rungs === [
-		"1. `zai/glm-5.2` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
-		"2. `zai/glm-4.7` — cheap and fast, 1× plan quota; comparable to Claude Sonnet and Z.ai's own recommendation for routine development. Use for bulk implementation and mechanical work.",
-	].join("\n"),
-);
 check(
 	"qwen-token-plan rungs stay byte-identical",
 	CATALOGS["qwen-token-plan"].rungs === [
@@ -166,25 +139,29 @@ for (const model of UNENTITLED) {
 	check(`qwen names no unentitled model: ${model}`, !qwen.includes(model));
 }
 
-// Entitled but deliberately excluded: glm-5.2 is the zai top rung (two quota
-// pools, one model name) and deepseek-v4-pro cannot be ranked from any source.
+// Entitled but deliberately excluded: neither glm-5.2 nor deepseek-v4-pro can be
+// ranked against the Qwen rungs from any published source. glm-5.2 was also the
+// zai top rung while zai was authenticated here; that reason expired with zai,
+// the ranking one did not — so this guard stays.
 check("qwen omits glm-5.2 despite entitlement", !qwen.includes("glm-5.2"));
 check("qwen omits deepseek-v4-pro despite entitlement", !qwen.includes("deepseek-v4-pro"));
 
-// Cross-provider isolation, both directions.
-check("qwen names no zai model", !qwen.includes("zai/"));
-check("qwen names no minimax model", !qwen.includes("minimax/"));
-check("qwen names no codex model", !qwen.includes("openai-codex/"));
-for (const [provider, ladder] of [["zai", zai], ["minimax", mmx], ["openai-codex", codex]]) {
-	check(`${provider}: names no qwen-token-plan model`, !ladder.includes("qwen-token-plan/"));
+// Cross-provider isolation, every direction. Provider-agnostic so it keeps
+// covering the whole matrix as CATALOGS gains or loses entries — the hardcoded
+// pairs this replaces named zai and minimax, so they quietly stopped covering
+// anything the moment those two left.
+for (const provider of Object.keys(CATALOGS)) {
+	const ladder = buildLadder(provider);
+	for (const other of Object.keys(CATALOGS)) {
+		if (other === provider) continue;
+		check(`${provider}: names no ${other} model`, !ladder.includes(`${other}/`));
+	}
 }
 
-// Sourced claims only, mirroring the minimax rule. Qwen publishes generation and
-// tier naming, not a capability class or a comparison to another vendor's model.
-check("qwen claims no Sonnet-class capability", !qwen.includes("Sonnet"));
-check("qwen claims no mid-tier capability class", !qwen.includes("mid-tier model"));
-check("qwen top rung does not claim review categorically", !qwen.includes("Use for review,"));
-check("qwen top rung qualifies review by risk", qwen.includes("high-risk review"));
+// Sourced claims: Qwen publishes generation and tier naming, nothing more. The
+// four generic guards that used to be restated here for qwen alone — no Sonnet
+// comparison, no `mid-tier model` class, no categorical review — now run over
+// every catalog in the invariants loop near the end of this file.
 
 // The console's promotional badges on qwen3.8-max-preview are explicitly
 // limited-time. A credit-cost claim injected into every system prompt would go
@@ -222,41 +199,31 @@ check("Explore.md keeps its read-only tool list", "tools" in exploreFm);
 check("Explore.md keeps prompt_mode: replace", exploreKeys.some((l) => l === "prompt_mode: replace"));
 check("Explore.md explains the missing model", exploreSrc.includes("No `model:` here, on purpose"));
 
-// MiniMax and Z.ai have two rungs while superpowers has three tiers. SKILL.md
-// floors reviewers and prose-driven implementers at "mid", which these ladders
-// cannot name, so their rendered doctrine resolves it structurally — nothing
-// sits below the cheap rung — with no capability claim about either cheap model.
-for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
-	check(`${provider}: complete rendered ladder retains the two-rung doctrine`, buildLadder(provider).includes("This harness exposes two rungs, not three"));
-	check(`${provider}: doctrine names the two-rung shape`, ladder.includes("two rungs, not three"));
+// Doctrine and sourced-claim invariants that hold for EVERY catalog, asserted
+// generically rather than per provider. The per-provider copies this replaces
+// named zai and minimax only, so codex and qwen were never checked against the
+// rejected `mid-tier model` draft or the categorical-review pairing at all —
+// the duplication was hiding a coverage gap, not adding coverage.
+for (const provider of Object.keys(CATALOGS)) {
+	const ladder = buildLadder(provider);
 	check(`${provider}: doctrine resolves a mid-tier floor`, ladder.includes("mid-tier floor"));
-	check(
-		`${provider}: doctrine says the cheap rung satisfies the floor`,
-		ladder.includes("nothing on this list sits below it"),
-	);
 	check(`${provider}: doctrine reads the floor as not a ceiling`, ladder.includes("not a ceiling"));
-	// Negative guard pinning the STRUCTURAL framing. Two earlier drafts of this
-	// clause asserted the cheap rung "is a mid-tier model" and were rejected: on
-	// the minimax render that is an unsourced capability claim about
-	// MiniMax-M2.7. Every substring assertion above passed on those drafts too,
-	// so only this one distinguishes them.
+	// Negative guard pinning the STRUCTURAL framing. Two earlier drafts asserted
+	// the cheap rung "is a mid-tier model" and were rejected as an unsourced
+	// capability claim about it. Every substring assertion above passed on those
+	// drafts too, so only this one distinguishes them.
 	check(`${provider}: doctrine claims no mid-tier capability class`, !ladder.includes("mid-tier model"));
-}
-
-// Sourced claims only. Z.ai publishes glm-4.7 as Sonnet-comparable; there is no
-// published positioning for MiniMax-M2.7, so the minimax rungs must not assert
-// a capability class. See the module header: do not "correct" this from recall.
-check("zai cheap rung carries the sourced Sonnet comparison", zai.includes("comparable to Claude Sonnet"));
-check("minimax claims no Sonnet-class capability", !mmx.includes("Sonnet"));
-check("minimax rungs stay unchanged", mmx.includes("2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work."));
-
-// No rung may pair review with the top rung categorically. The doctrine's floor
-// clause says not to escalate every review, so a rung description that lists
-// bare "review" among the strong rung's uses contradicts it — the last such
-// pairing in this text, and the one a model reads first.
-for (const [provider, ladder] of [["zai", zai], ["minimax", mmx]]) {
+	// No rung may pair review with the top rung categorically. The doctrine's
+	// floor clause says not to escalate every review, so listing bare "review"
+	// among the strong rung's uses contradicts it — and that pairing is the last
+	// one in the text, the one a model reads first.
 	check(`${provider}: top rung does not claim review categorically`, !ladder.includes("Use for review,"));
 	check(`${provider}: top rung qualifies review by risk`, ladder.includes("high-risk review"));
+	// Sourced claims only. The one cross-vendor comparison this repo ever carried
+	// was glm-4.7 as Sonnet-comparable, sourced from Z.ai's own positioning, and
+	// it left with zai. Neither surviving vendor publishes an equivalent, so no
+	// catalog here may name another vendor's model. Do not restore it from recall.
+	check(`${provider}: claims no Sonnet-class capability`, !ladder.includes("Sonnet"));
 }
 
 console.log(`\n${n - fails}/${n} passed`);

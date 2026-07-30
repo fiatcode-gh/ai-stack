@@ -1,8 +1,8 @@
 # ai-stack pi adapter
 
 Thin adapter for [ai-stack](../README.md) on the [pi](https://pi.dev) terminal
-harness. pi is ai-stack's **cheap/local fallback** — Z.ai GLM, MiniMax, or
-Codex, whichever provider the session is on; the daily driver is superpowers
+harness. pi is ai-stack's **cheap/local fallback** — Codex or the Qwen Token
+Plan, whichever provider the session is on; the daily driver is superpowers
 on Claude Code.
 
 ## What runs the workflow
@@ -32,34 +32,29 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   harness's models so the controller and superpowers' subagent dispatch map role
   intent ("cheap implementer / capable reviewer") onto concrete models
   automatically, without a per-session nudge. The catalog is **provider-aware**,
-  keyed off `ctx.model.provider`: on a `zai` model it lists GLM **5.2**
-  (strongest; 2–3× plan quota) → **4.7** (1×, Z.ai's own recommendation for
-  routine development); on a `minimax` model, **M3** (strongest) → **M2.7**
-  (cheapest); on an `openai-codex` model it lists GPT-5.6 **Sol**
-  (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
+  keyed off `ctx.model.provider`: on an `openai-codex` model it lists GPT-5.6
+  **Sol** (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
   **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on a
   `qwen-token-plan` model, **qwen3.8-max-preview** (newest generation, `max`
   tier) → **qwen3.7-max** (the middle rung) → **qwen3.6-flash** (cheap
   mechanical-work floor); on any other provider it injects nothing at all,
   rather than naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. MiniMax and Z.ai have two rungs, so their doctrine structurally
-  satisfies a skill's mid-tier floor at the cheap rung: nothing sits below it,
-  without making a capability claim. Codex has three rungs: the mid-tier floor
-  maps to Terra, while Luna sits below it; escalation to Sol is for real risk,
-  not every review. Qwen Token Plan also has three rungs, with the floor at
-  `qwen3.7-max`. Only `glm-4.7` has published positioning supporting a
-  capability claim. Provider-specific knowledge, so it lives here — **not** in
+  restart. Both providers have three rungs, so a skill's mid-tier floor maps to a
+  named model — Terra on Codex, `qwen3.7-max` on the Qwen plan — with the cheap
+  rung sitting below it; escalation to the top rung is for real risk, not every
+  review. No rung carries a capability claim its vendor has not published.
+  Provider-specific knowledge, so it lives here — **not** in
   the shared `agents/GLOBAL.md`, which Claude Code and Codex also read on
   different models.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
-  > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
-  > subscription), and MiniMax lists M3 and M2.7 at *identical* token cost. Codex
-  > Plus exposes one aggregate weekly usage window rather than a published
-  > per-model plan multiplier. Its order follows OpenAI's published Sol/Terra/Luna
-  > positioning; neither this window nor models-store prices can rank plan
-  > consumption. Qwen Token Plan is ordered on Qwen's own naming — generation
+  > cannot rank these, for a different reason per provider. Codex Plus exposes one
+  > aggregate weekly usage window rather than a published per-model plan
+  > multiplier, so although its listed API prices are real and *do* descend
+  > Sol → Terra → Luna, those prices are not what the subscription spends; the
+  > order follows OpenAI's published Sol/Terra/Luna positioning instead. Qwen
+  > Token Plan is ordered on Qwen's own naming — generation
   > (3.8 > 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes
   > credit deduction coefficients only on the console subscription page and
   > every `qwen-token-plan` entry reports `cost: 0`. Its `qwen3.8-max-preview`

@@ -22,31 +22,35 @@
  * different models.
  *
  * Edit CATALOGS when the available models change, and keep the ordering
- * hand-curated: pi's model registry CANNOT rank these. Every `zai` entry in
- * models-store.json reports cost 0 (the GLM Coding Plan is a subscription), and
- * MiniMax lists M3 and M2.7 at identical token cost with M3 cheaper on
- * cacheWrite. The real currency is plan quota, which the registry does not
- * carry — MiniMax's M2.7-under-M3 ordering is verified against the user's own
- * MiniMax token plan, and GLM's against Z.ai's published deduction rates. Do
- * not "correct" either from models-store.json. Codex's ordering is grounded in
- * the published model pages at https://developers.openai.com/codex/models and
- * https://openai.com/index/gpt-5-6/: Sol/Terra/Luna are vendor-positioned
- * durable tiers, while the observed Plus endpoint has one aggregate weekly
- * window and reveals no model-specific quota weighting. Do not sort Codex,
- * MiniMax, or Z.ai by registry cost.
+ * hand-curated: pi's model registry CANNOT rank these, for a different reason
+ * per provider. Every qwen-token-plan entry reports cost 0 (the Token Plan is a
+ * subscription), so there is nothing there to sort by at all. Codex's listed API
+ * prices are real and do happen to descend Sol > Terra > Luna, but they are not
+ * what a Plus subscription spends: the observed Plus endpoint has one aggregate
+ * weekly window and reveals no model-specific quota weighting, so the price
+ * ladder is not the quota ladder. Codex's ordering is grounded instead in the
+ * published model pages at https://developers.openai.com/codex/models and
+ * https://openai.com/index/gpt-5-6/, where Sol/Terra/Luna are vendor-positioned
+ * durable tiers. Do not sort either provider by registry cost.
  *
- * MiniMax and Z.ai expose two rungs, so their dispatch doctrine resolves
- * superpowers' three-tier vocabulary structurally: nothing sits below the cheap
- * rung, and it satisfies a mid-tier floor without a capability claim. Codex has
- * three rungs: Terra maps that floor, while Luna sits below it. Only the zai
- * cheap rung carries a capability claim, sourced from Z.ai's published
- * positioning; there is no equivalent for MiniMax-M2.7, so do not add one.
+ * Both providers expose three rungs, so the doctrine names a mid-tier floor
+ * directly — Terra on Codex, qwen3.7-max on the Qwen plan — with the cheap rung
+ * sitting below it. `mid` is therefore REQUIRED on every catalog, and the
+ * two-rung doctrine branch that MiniMax and Z.ai needed is deleted. A future
+ * two-rung provider must restore that branch from git history rather than have a
+ * `mid` invented for it: a `mid` naming a rung the provider does not have is
+ * exactly the unsourced capability claim this header forbids.
+ *
+ * No rung may carry a capability claim the vendor has not published. Codex's
+ * tier descriptions come from the model pages above; the Qwen rungs assert
+ * generation and tier only. Do not add a comparison to another vendor's model
+ * from recall.
  *
  * Qwen Token Plan is ordered on Qwen's own published naming — generation (3.8 >
  * 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes credit
  * deduction coefficients only on the console subscription page, and every
- * qwen-token-plan entry reports cost 0 (the Token Plan is a subscription, like
- * the GLM Coding Plan). qwen3.8-max-preview is a Preview model currently under a
+ * qwen-token-plan entry reports cost 0 (the Token Plan is a subscription).
+ * qwen3.8-max-preview is a Preview model currently under a
  * limited-time 10x Boost and a night discount, which plausibly make the
  * strongest rung also the cheapest; that pricing is deliberately NOT encoded in
  * the rungs, because a limited-time credit claim injected into every system
@@ -54,12 +58,21 @@
  * doctrine sends bulk work to qwen3.6-flash rather than the discounted top rung
  * — a missed saving, never a wrong dispatch, and nothing to undo when the
  * promotion ends. The plan also grants glm-5.2 and deepseek-v4-pro, both
- * deliberately unlisted: glm-5.2 is the zai top rung and naming it here confuses
- * two separate quota pools, and deepseek-v4-pro cannot be ranked against the
- * Qwen rungs from any published source. The plan grants six text models while
+ * deliberately unlisted: neither can be ranked against the Qwen rungs from any
+ * published source. glm-5.2 was additionally the zai top rung while zai was
+ * authenticated here, keeping one model name out of two quota pools; that reason
+ * expired with zai, the ranking one did not. The plan grants six text models while
  * pi's bundled catalog lists fifteen, so the "Dispatch only models from this
  * list" clause is what keeps dispatch inside the entitlement. Verified
  * 2026-07-30 against GET /compatible-mode/v1/models on the live key.
+ *
+ * Ordering aside, both providers' rung IDs are checked against pi-ai's bundled
+ * provider data only by hand. There is deliberately no drift test: a stale ref
+ * passed on a dispatch (`model:`, which the doctrine below mandates) comes back
+ * as a visible "Model not found" tool result listing the available models
+ * (pi-subagents index.js, resolveModel + the modelFromParams branch). The silent
+ * fallback-to-parent path is the frontmatter pin, which pi/agents/Explore.md
+ * exists to strip. So drift here is self-reporting at first dispatch.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -68,8 +81,12 @@ export interface Catalog {
 	rungs: string;
 	/** Canonical ref of the cheapest rung, named in the dispatch doctrine. */
 	cheapest: string;
-	/** Canonical model ref used when the dispatch doctrine has a mid-tier floor. */
-	mid?: string;
+	/**
+	 * Canonical model ref the dispatch doctrine's mid-tier floor maps to.
+	 * Required: every catalog here is three-rung. See the header before adding a
+	 * two-rung provider — it needs the deleted doctrine branch, not a made-up mid.
+	 */
+	mid: string;
 }
 
 /**
@@ -77,20 +94,6 @@ export interface Catalog {
  * appear; every other provider deliberately has no entry.
  */
 export const CATALOGS: Record<string, Catalog> = {
-	minimax: {
-		rungs: [
-			"1. `minimax/MiniMax-M3` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-			"2. `minimax/MiniMax-M2.7` — cheap and fast. Use for bulk implementation and mechanical work.",
-		].join("\n"),
-		cheapest: "minimax/MiniMax-M2.7",
-	},
-	zai: {
-		rungs: [
-			"1. `zai/glm-5.2` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
-			"2. `zai/glm-4.7` — cheap and fast, 1× plan quota; comparable to Claude Sonnet and Z.ai's own recommendation for routine development. Use for bulk implementation and mechanical work.",
-		].join("\n"),
-		cheapest: "zai/glm-4.7",
-	},
 	"openai-codex": {
 		rungs: [
 			"1. `openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
@@ -113,10 +116,10 @@ export const CATALOGS: Record<string, Catalog> = {
 
 const HEADING = "# Models on this harness (most capable / most expensive → cheapest)";
 
-const doctrine = (cheapest: string, mid?: string): string =>
+const doctrine = (cheapest: string, mid: string): string =>
 	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
-${mid ? `This harness exposes three rungs. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy that floor. Treat it as a floor and not a ceiling — step up to the top rung when the diff or the decision carries real risk, not for every review.` : "This harness exposes two rungs, not three. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — the cheap rung satisfies it: nothing on this list sits below it, so the floor cannot push you up to the top rung. Treat it as a floor and not a ceiling — step up when the diff or the decision carries real risk, not for every review."}
+This harness exposes three rungs. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy that floor. Treat it as a floor and not a ceiling — step up to the top rung when the diff or the decision carries real risk, not for every review.
 
 This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
 
