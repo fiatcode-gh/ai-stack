@@ -148,8 +148,10 @@ Reference touch-ups:
 - `pi/README.md` (×2) — `FIELD-TEST-REPORT-I.md` → `docs/FIELD-TEST-REPORT-I.md`.
 - `pi/docs/LADDER-CHECK.md` — its `cat pi/LADDER-CHECK-PROMPT.txt` command path
   → `cat pi/docs/LADDER-CHECK-PROMPT.txt`.
-- `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md` —
-  `pi/LADDER-CHECK.md` → `pi/docs/LADDER-CHECK.md`.
+
+Historical plan/spec docs under `docs/superpowers/` that mention the old
+`pi/LADDER-CHECK.md` path are deliberately left as-is (point-in-time records;
+see §8).
 
 ### 4.4 `docs/plans/` fold
 
