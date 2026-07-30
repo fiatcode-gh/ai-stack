@@ -50,8 +50,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   not every review. Qwen Token Plan also has three rungs, with the floor at
   `qwen3.7-max`. Only `glm-4.7` has published positioning supporting a
   capability claim. Provider-specific knowledge, so it lives here — **not** in
-  the shared `agents/GLOBAL.md`, which Claude Code, Codex, and OpenCode also
-  read on different models.
+  the shared `agents/GLOBAL.md`, which Claude Code and Codex also read on
+  different models.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these. Every `zai` entry reports `cost: 0` (the Coding Plan is a
@@ -135,9 +135,10 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **Skills** — discovered natively from `~/.agents/skills/`, shared with Codex
-  and OpenCode. The links in that directory point back to ai-stack's canonical
-  `skills/` directories.
+- **Skills** — discovered natively from `~/.agents/skills/`, shared with Codex.
+  The links in that directory point back to ai-stack's canonical `skills/`
+  directories. Claude Code reads the same sources through its local marketplace
+  instead.
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts`.
 - **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
   the subagent/todo/support packages (`@tintinweb/pi-subagents`,

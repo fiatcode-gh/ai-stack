@@ -6,8 +6,8 @@
  * "## Global" section, plus the one "## [[Project]]" section matching the
  * current project. Other projects load on demand via the recall-memory skill.
  *
- * Consumers: pi/extensions/ai-memory.ts (pi), opencode/plugin/ai-memory.ts
- * (OpenCode). Claude Code has its own awk implementation of the same contract
+ * Consumers: pi/extensions/ai-memory.ts (pi). Claude Code and Codex have
+ * their own awk implementation of the same contract
  * in hooks/load-ai-memory.sh — keep the two in step.
  *
  * Dependency-free and side-effect-free at import: no I/O happens until a

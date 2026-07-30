@@ -51,7 +51,7 @@ Each memory is one top-level bullet, one line, in the user's terse register (see
 
 ## Scope-sliced injection
 
-The session-start adapters (Claude Code and Codex), OpenCode plugin, and Pi
+The session-start adapters (Claude Code and Codex) and the Pi
 extension don't inject the whole hub — they
 slice it to the **current project**: always the intro + `## Global` section, plus
 the one `## [[Project]]` section matching the working directory (`$WEFT_PROJECT`,

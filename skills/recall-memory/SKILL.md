@@ -34,7 +34,7 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start adapters (Claude Code and Codex), OpenCode plugin, and Pi
+The session-start adapters (Claude Code and Codex) and the Pi
 extension inject a
 **scope-sliced** baseline each session — the `## Global` section plus the one
 `## [[Project]]` section matching the current working directory. So you normally

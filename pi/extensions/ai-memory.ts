@@ -4,7 +4,7 @@
  * Mirrors the Claude Code SessionStart hook (hooks/load-ai-memory.sh): reads
  * ${WEFT_GRAPH}/pages/AI Memory.md and appends it to the system prompt on every
  * turn — but sliced to the current project. The slicing contract itself lives in
- * lib/ai-memory.ts, shared with the OpenCode plugin.
+ * lib/ai-memory.ts.
  *
  * Idempotent: no-op when $WEFT_GRAPH is unset, the hub is missing, unreadable,
  * or empty (matches the shell hook's "a missing tool must not break the session,

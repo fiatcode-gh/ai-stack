@@ -11,6 +11,6 @@
 .superpowers/
 
 # isolated feature worktrees for in-flight branches. Deliberately project-local:
-# this repo is symlinked into ~/.pi, ~/.claude, ~/.agents and ~/.config/opencode,
+# this repo is symlinked into ~/.pi, ~/.claude, ~/.codex and ~/.agents,
 # so a sibling checkout outside the project is easy to lose track of.
 .worktrees/

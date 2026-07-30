@@ -18,7 +18,7 @@
  * resolves.
  *
  * Provider-specific knowledge, so it lives in a pi-only injector — NOT in the
- * shared agents/GLOBAL.md doctrine, which Claude Code and OpenCode also read on
+ * shared agents/GLOBAL.md doctrine, which Claude Code and Codex also read on
  * different models.
  *
  * Edit CATALOGS when the available models change, and keep the ordering

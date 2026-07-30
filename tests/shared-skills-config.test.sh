@@ -27,17 +27,16 @@ for file in "$ROOT/README.md" "$ROOT/pi/README.md"; do
 	fi
 done
 
-if grep -Eq '^- `weft-(journal-update|find-todo|retrofit|memory-update|recall-memory)`' \
-	"$ROOT/README.md"; then
-	fail "README still advertises an OpenCode weft-* alias"
+# OpenCode support was dropped (pi replaced it), so the two guards that lived
+# here — no `weft-*` skill aliases, no installs into
+# ~/.config/opencode/skills/ — would now pass vacuously and assert nothing.
+# This one keeps the underlying rule alive against the harnesses that remain:
+# no harness gets its own private skill directory, because ~/.agents/skills/
+# is the single shared discovery path.
+if grep -Eq 'ln -s.*~/\.(config|codex|claude)/[a-z]*/?skills/' "$ROOT/README.md"; then
+	fail "README installs skills into a harness-private directory"
 else
-	pass "README advertises canonical OpenCode skill names"
-fi
-
-if grep -Eq 'ln -s.*~/\\.config/opencode/skills/' "$ROOT/README.md"; then
-	fail "README still installs skills into the OpenCode-specific directory"
-else
-	pass "README removes OpenCode-specific skill installation"
+	pass "README keeps skills in the shared ~/.agents/skills/ path"
 fi
 
 printf '\n'

@@ -1,5 +1,5 @@
 // Tests for lib/ai-memory.ts scope-aware slicing — mirrors the shell hook's
-// contract, and shared by the pi extension and the OpenCode plugin.
+// contract, and consumed by the pi extension.
 // Dependency-free: Node's native TS type-stripping loads the .ts module
 // directly (the only import is `import type`, which is erased).
 // Run: node tests/ai-memory.test.mjs
