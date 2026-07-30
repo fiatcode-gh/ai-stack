@@ -92,7 +92,8 @@ git -C "$tmp/superproj" -c protocol.file.allow=always -c user.email=t@t -c user.
 out=$(cd "$tmp/superproj/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
 expect_has  "submodule: own project section present" WEFT_MARK "$out"
 
-# The three shapes where a --git-common-dir rule diverges from lib/ai-memory.ts.
+# The three shapes where a --git-common-dir rule diverges from the TS peer
+# implementation in pi/extensions/ai-memory.ts.
 # A gitdir name does NOT track the working-tree path, so any rule reading the
 # gitdir basename answers with the wrong name here while the TypeScript answers
 # with the directory. Each fixture puts the working tree at a dir named "weft"

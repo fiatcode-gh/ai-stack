@@ -24,7 +24,7 @@ HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 
 key="${WEFT_PROJECT:-}"
 if [ -z "$key" ]; then
-	# Mirror lib/ai-memory.ts's mechanism, not just its results: a linked
+	# Mirror pi/extensions/ai-memory.ts's mechanism, not just its results: a linked
 	# worktree's gitdir contains a `commondir` file pointing at the main repo's
 	# .git; a submodule's does not. Testing for that file is what keeps the two
 	# implementations in step.

@@ -1,5 +1,6 @@
-// Tests for lib/ai-memory.ts scope-aware slicing — mirrors the shell hook's
-// contract, and consumed by the pi extension.
+// Tests for pi/extensions/ai-memory.ts scope-aware slicing — one of two peer
+// implementations of the contract, the other being the awk in
+// hooks/load-ai-memory.sh (see load-ai-memory.test.sh).
 // Dependency-free: Node's native TS type-stripping loads the .ts module
 // directly (the only import is `import type`, which is erased).
 // Run: node tests/ai-memory.test.mjs
@@ -8,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../lib/ai-memory.ts";
+import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../pi/extensions/ai-memory.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const graph = path.join(here, "fixtures/graph");

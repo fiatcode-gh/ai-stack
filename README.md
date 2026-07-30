@@ -16,8 +16,6 @@ ai-stack/
 │   ├── recall-memory/
 │   ├── frontend-design/
 │   └── blog-post/
-├── lib/                     shared harness-neutral logic
-│   └── ai-memory.ts         AI-memory scope slicing for Pi (shell loader serves Claude and Codex)
 ├── hooks/                   shared loader plus Claude and Codex session-start adapters
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
