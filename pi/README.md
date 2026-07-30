@@ -45,8 +45,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   rung sitting below it; escalation to the top rung is for real risk, not every
   review. No rung carries a capability claim its vendor has not published.
   Provider-specific knowledge, so it lives here — **not** in
-  the shared `agents/GLOBAL.md`, which Claude Code and Codex also read on
-  different models.
+  the shared `shared/agents/GLOBAL.md`, which Claude Code also reads on
+  a different model.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these, for a different reason per provider. Codex Plus exposes one
@@ -140,7 +140,7 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
 - **Skills** — discovered natively from `~/.agents/skills/`.
-  The links in that directory point back to ai-stack's canonical `skills/`
+  The links in that directory point back to ai-stack's canonical `shared/skills/`
   directories. Claude Code reads the same sources through its local marketplace
   instead.
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts`.
@@ -154,11 +154,11 @@ the global doctrine, and a whole-directory one for the agent definitions:
 
 ```sh
 mkdir -p ~/.agents/skills
-for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do
+for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do
   ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
 done
 
-ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
 

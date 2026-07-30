@@ -1,1 +1,1 @@
-../../../../../hooks/claude-session-start.sh
+../../../../../shared/hooks/claude-session-start.sh

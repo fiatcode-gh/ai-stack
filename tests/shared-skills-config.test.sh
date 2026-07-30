@@ -19,7 +19,7 @@ fi
 for file in "$ROOT/README.md" "$ROOT/pi/README.md"; do
 	label=${file#"$ROOT/"}
 	if grep -Fqx 'mkdir -p ~/.agents/skills' "$file" &&
-		grep -Fqx 'for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do' "$file" &&
+		grep -Fqx 'for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do' "$file" &&
 		grep -Fqx '  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"' "$file"; then
 		pass "$label documents canonical shared skill links"
 	else

@@ -18,8 +18,8 @@
  * resolves.
  *
  * Provider-specific knowledge, so it lives in a pi-only injector — NOT in the
- * shared agents/GLOBAL.md doctrine, which Claude Code and Codex also read on
- * different models.
+ * shared/agents/GLOBAL.md doctrine, which Claude Code also reads on
+ * a different model.
  *
  * Edit CATALOGS when the available models change, and keep the ordering
  * hand-curated: pi's model registry CANNOT rank these, for a different reason

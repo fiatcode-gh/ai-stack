@@ -6,43 +6,44 @@ Personal AI tooling stack — parallel to `server-stack` for self-hosted service
 
 ```
 ai-stack/
-├── agents/                  canonical global doctrine (harness-agnostic)
-│   └── GLOBAL.md            symlinked to Claude and Pi native instruction files
-├── skills/                  canonical SKILL.md sources (harness-agnostic)
-│   ├── journal-update/
-│   ├── find-todo/
-│   ├── retrofit/
-│   ├── memory-update/
-│   ├── recall-memory/
-│   ├── frontend-design/
-│   └── blog-post/
-├── hooks/                   shared loader plus the Claude session-start adapter
+├── shared/                  canonical sources (harness-agnostic single source of truth)
+│   ├── agents/
+│   │   └── GLOBAL.md        doctrine, symlinked to Claude and Pi native instruction files
+│   ├── skills/              canonical SKILL.md sources
+│   │   ├── journal-update/
+│   │   ├── find-todo/
+│   │   ├── retrofit/
+│   │   ├── memory-update/
+│   │   ├── recall-memory/
+│   │   ├── frontend-design/
+│   │   └── blog-post/
+│   └── hooks/               shared loader plus the Claude session-start adapter
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
-    │   └── skills/          symlinks back into ../../../../../skills/
+    │   └── skills/          symlinks back into ../../../../../shared/skills/
     ├── plugins/frontend-design/
-    │   └── skills/          symlinks back into ../../../../../skills/
+    │   └── skills/          symlinks back into ../../../../../shared/skills/
     └── plugins/blog-post/
-        └── skills/          symlinks back into ../../../../../skills/
+        └── skills/          symlinks back into ../../../../../shared/skills/
 ```
 
-`skills/` is the single source of truth. Claude Code's marketplace paths inside
+`shared/skills/` is the single source of truth. Claude Code's marketplace paths inside
 this repo (`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to
 them, while Pi discovers one `~/.agents/skills/<name>` link per
-canonical skill. Edits happen in `skills/`; both harnesses pick up the
+canonical skill. Edits happen in `shared/skills/`; both harnesses pick up the
 change.
 
 Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
 refers to the harness's native skill mechanism, and sibling-skill references
 use bare names (`journal-update`, not `weft:journal-update`).
 
-### Global doctrine — `agents/GLOBAL.md`
+### Global doctrine — `shared/agents/GLOBAL.md`
 
-`agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so both paths symlink back to this one:
+`shared/agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so both paths symlink back to this one:
 
 ```sh
-ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.claude/CLAUDE.md
-ln -sf ~/Development/Projects/fiatcode/ai-stack/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md
+ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ```
 
 This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`~/Documents/fiat-codex/pages/AI Memory.md`, written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
@@ -68,7 +69,7 @@ Install:
 
 After any `SKILL.md` edit, run `/reload-plugins`.
 
-The plugin also ships a `SessionStart` hook (`hooks/hooks.json` → `hooks/claude-session-start.sh`) that injects the AI Memory hub page (`~/Documents/fiat-codex/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
+The plugin also ships a `SessionStart` hook (`shared/hooks/hooks.json` → `shared/hooks/claude-session-start.sh`) that injects the AI Memory hub page (`~/Documents/fiat-codex/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `shared/hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
 
 ### Claude Code — `frontend-design` plugin
 
@@ -101,7 +102,7 @@ Link each canonical skill there so unrelated cross-agent skills can coexist:
 
 ```sh
 mkdir -p ~/.agents/skills
-for skill in ~/Development/Projects/fiatcode/ai-stack/skills/*; do
+for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do
   ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
 done
 ```
@@ -127,10 +128,10 @@ so the same SKILL.md files work across both harnesses with no per-harness
 edits. Two SKILL.md files lost their Claude-Code-specific tool names in favor
 of harness-agnostic phrasing when this adapter landed — keep them out going
 forward.
-- **Doctrine** — `agents/GLOBAL.md` is symlinked to
+- **Doctrine** — `shared/agents/GLOBAL.md` is symlinked to
 `~/.pi/agent/AGENTS.md` (pi reads it natively).
 - **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
-`hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
+`shared/hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
 appends `~/Documents/fiat-codex/pages/AI Memory.md` to the system
 prompt on every turn. Silent no-op when the hub is missing or empty —
 same failure-mode contract as the shell hook. `recall-memory` is the

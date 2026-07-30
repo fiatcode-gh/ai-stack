@@ -10,7 +10,7 @@
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-HOOK="$HERE/../hooks/load-ai-memory.sh"
+HOOK="$HERE/../shared/hooks/load-ai-memory.sh"
 FIXTURE="$HERE/fixtures/graph"
 
 fails=0

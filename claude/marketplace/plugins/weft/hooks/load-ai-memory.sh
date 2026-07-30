@@ -1,1 +1,1 @@
-../../../../../hooks/load-ai-memory.sh
+../../../../../shared/hooks/load-ai-memory.sh
