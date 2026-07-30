@@ -51,7 +51,7 @@ catalog follows a mid-session `/model` switch with no restart.
 Non-interactively, one provider per invocation:
 
 ```sh
-pi -p --provider qwen-token-plan --model qwen3.7-max --no-session --no-tools "$(cat pi/LADDER-CHECK-PROMPT.txt)"
+pi -p --provider qwen-token-plan --model qwen3.7-max --no-session --no-tools "$(cat pi/docs/LADDER-CHECK-PROMPT.txt)"
 ```
 
 `--no-tools` keeps it cheap; `--no-session` keeps the check out of session
@@ -96,7 +96,7 @@ displays as styled inline code and the backticks vanish when you copy plain
 text out of the TUI; the model also tends to fold the rungs into its own answer
 numbering. Neither is evidence of a paraphrase — judge the *prose* instead.
 The `-p` form above sidesteps this entirely: it prints raw text, and a passing
-run reproduces the backticks and the `1. `/`2. `/`3. ` prefixes byte-exact. Use
+run reproduces the backticks and the `1.`/`2.`/`3.` prefixes byte-exact. Use
 it when you want a copy-paste you can diff against `CATALOGS` directly.
 
 **`ABSENT` on a provider that should have a catalog** means the extension is

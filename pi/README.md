@@ -12,7 +12,7 @@ installed as a pi package — not a bespoke skill set.
 
 > ai-stack once carried a *native* pi-\* skill set built around `pi-subagents`
 > (brainstorm → plan → build → finish + situational skills). A head-to-head
-> field test — `FIELD-TEST-REPORT-I.md`, run 4 — showed upstream superpowers on
+> field test — `docs/FIELD-TEST-REPORT-I.md`, run 4 — showed upstream superpowers on
 > the *same* harness matched-or-beat it at **zero maintenance** and was stronger
 > in the design phase, so the native set was retired. The arc's lesson: a
 > bespoke workflow set that keeps getting simplified toward superpowers
@@ -193,7 +193,7 @@ times the size of the live adapter.
 
 One report is kept, deliberately:
 
-- **`FIELD-TEST-REPORT-I.md`** — the head-to-head that retired the native set
+- **`docs/FIELD-TEST-REPORT-I.md`** — the head-to-head that retired the native set
   for upstream superpowers. It is the evidence behind the claim at the top of
   this file, and without it that claim reads as a preference rather than a
   finding.
