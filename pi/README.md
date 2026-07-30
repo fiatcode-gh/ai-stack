@@ -97,7 +97,8 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   Node's, with the auth headers fed over stdin so the token never reaches
   argv, env, or disk. Credentials come from `auth.json` under `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
-  environment variable. On any other provider, no usage segments at all.
+  environment variable. On any other provider — including `qwen-token-plan`,
+  which has no API-key-reachable quota endpoint — no usage segments at all.
   Percentages are always **remaining**, normalized across all providers —
   Z.ai and Codex report *consumed*, so their numbers are inverted at the
   reader boundary (and Codex's reset epoch converts seconds → ms). Faults
@@ -108,6 +109,14 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   compact → two lines as the terminal narrows, never dropping a segment.
   pi-specific because all three quota sources are, so it lives here — not in
   the shared doctrine.
+
+  > **Two of those three gauges are currently dead code.** `minimax` and `zai`
+  > are no longer authenticated on this harness, and the other live provider,
+  > `qwen-token-plan`, has no gauge — so in practice the right-hand group renders
+  > on `openai-codex` only. The MiniMax and Z.ai fetchers, key readers and fault
+  > labels are described above because they are still in the file; they are kept
+  > deliberately until the provider set settles, then removed in one pass. See
+  > `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
   `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
