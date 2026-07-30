@@ -29,7 +29,7 @@
   },
   "colors": {
     "accent": "yellow", "border": "gray5", "borderAccent": "blue", "borderMuted": "gray3", "success": "green", "error": "red", "warning": "yellow", "muted": "brightBlack", "dim": "gray6", "text": "brightWhite", "thinkingText": "brightBlack",
-    "selectedBg": "gray4", "userMessageBg": "gray3", "userMessageText": "brightWhite", "customMessageBg": "gray2", "customMessageText": "brightWhite", "customMessageLabel": "white", "toolPendingBg": "gray3", "toolSuccessBg": "gray2", "toolErrorBg": "darkRed", "toolTitle": "brightWhite", "toolOutput": "brightWhite",
+    "selectedBg": "gray5", "userMessageBg": "gray4", "userMessageText": "brightWhite", "customMessageBg": "gray2", "customMessageText": "brightWhite", "customMessageLabel": "white", "toolPendingBg": "gray3", "toolSuccessBg": "gray2", "toolErrorBg": "darkRed", "toolTitle": "brightWhite", "toolOutput": "brightWhite",
     "mdHeading": "yellow", "mdLink": "cyan", "mdLinkUrl": "brightBlack", "mdCode": "brightCyan", "mdCodeBlock": "white", "mdCodeBlockBorder": "gray4", "mdQuote": "white", "mdQuoteBorder": "gray5", "mdHr": "gray3", "mdListBullet": "brightCyan",
     "toolDiffAdded": "green", "toolDiffRemoved": "red", "toolDiffContext": "brightBlack",
     "syntaxComment": "brightBlack", "syntaxKeyword": "red", "syntaxFunction": "yellow", "syntaxVariable": "brightWhite", "syntaxString": "brightGreen", "syntaxNumber": "brightMagenta", "syntaxType": "brightBlue", "syntaxOperator": "white", "syntaxPunctuation": "brightBlack",
