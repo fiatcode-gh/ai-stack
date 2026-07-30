@@ -15,35 +15,38 @@ FIXTURE="$HERE/fixtures/graph"
 
 fails=0
 pass() { printf 'ok   - %s\n' "$1"; }
-fail() { printf 'FAIL - %s\n%s\n' "$1" "$2"; fails=$((fails + 1)); }
+fail() {
+	printf 'FAIL - %s\n%s\n' "$1" "$2"
+	fails=$((fails + 1))
+}
 
 # assert output CONTAINS / OMITS a marker
-has()   { case "$2" in *"$1"*) return 0;; *) return 1;; esac; }
-expect_has()  { if has "$2" "$3"; then pass "$1"; else fail "$1" "  expected to contain: $2"; fi; }
+has() { case "$2" in *"$1"*) return 0 ;; *) return 1 ;; esac }
+expect_has() { if has "$2" "$3"; then pass "$1"; else fail "$1" "  expected to contain: $2"; fi; }
 expect_omit() { if has "$2" "$3"; then fail "$1" "  expected to omit: $2"; else pass "$1"; fi; }
 
 # --- override path (WEFT_PROJECT) -------------------------------------------
 
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK")
-expect_has  "weft override: global present"      GLOBAL_MARK "$out"
-expect_has  "weft override: weft section present" WEFT_MARK   "$out"
-expect_omit "weft override: fruit tracker absent" FRUIT_MARK    "$out"
+expect_has "weft override: global present" GLOBAL_MARK "$out"
+expect_has "weft override: weft section present" WEFT_MARK "$out"
+expect_omit "weft override: fruit tracker absent" FRUIT_MARK "$out"
 expect_omit "weft override: Other never injected" OTHER_MARK "$out"
 
 # override normalisation: "Fruit Tracker" (space) matches "## [[Fruit Tracker]]"
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="Fruit Tracker" sh "$HOOK")
-expect_has  "spaced override: fruit tracker present" FRUIT_MARK   "$out"
-expect_omit "spaced override: weft absent"           WEFT_MARK "$out"
+expect_has "spaced override: fruit tracker present" FRUIT_MARK "$out"
+expect_omit "spaced override: weft absent" WEFT_MARK "$out"
 
 # override normalisation: "fruit-tracker" (kebab) matches "## [[Fruit Tracker]]"
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="fruit-tracker" sh "$HOOK")
-expect_has  "kebab override: fruit tracker present" FRUIT_MARK "$out"
+expect_has "kebab override: fruit tracker present" FRUIT_MARK "$out"
 
 # unknown project → Global only
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="nonesuch" sh "$HOOK")
-expect_has  "unknown project: global present" GLOBAL_MARK "$out"
-expect_omit "unknown project: weft absent"    WEFT_MARK   "$out"
-expect_omit "unknown project: ft absent"      FRUIT_MARK     "$out"
+expect_has "unknown project: global present" GLOBAL_MARK "$out"
+expect_omit "unknown project: weft absent" WEFT_MARK "$out"
+expect_omit "unknown project: ft absent" FRUIT_MARK "$out"
 
 # --- git-basename path (no WEFT_PROJECT) ------------------------------------
 
@@ -62,13 +65,13 @@ mkdir -p "$tmp/weft"
 git -C "$tmp/weft" init -q
 
 out=$(cd "$tmp/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "git basename: weft section present" WEFT_MARK "$out"
-expect_omit "git basename: ft absent"            FRUIT_MARK   "$out"
+expect_has "git basename: weft section present" WEFT_MARK "$out"
+expect_omit "git basename: ft absent" FRUIT_MARK "$out"
 
 # not a git repo → Global only
 out=$(cd "$tmp" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "no repo: global present" GLOBAL_MARK "$out"
-expect_omit "no repo: weft absent"    WEFT_MARK   "$out"
+expect_has "no repo: global present" GLOBAL_MARK "$out"
+expect_omit "no repo: weft absent" WEFT_MARK "$out"
 
 # worktree: a linked worktree must resolve to its MAIN repo, so a worktree
 # whose directory is NOT named after the project still gets that project's
@@ -77,8 +80,8 @@ git -C "$tmp/weft" -c user.email=t@t -c user.name=t commit -q --allow-empty -m i
 git -C "$tmp/weft" worktree add --detach -q "$tmp/weft-feature-x" HEAD
 
 out=$(cd "$tmp/weft-feature-x" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "worktree: parent project section present" WEFT_MARK "$out"
-expect_omit "worktree: ft absent"                      FRUIT_MARK "$out"
+expect_has "worktree: parent project section present" WEFT_MARK "$out"
+expect_omit "worktree: ft absent" FRUIT_MARK "$out"
 
 # submodule: a submodule is a different project and keeps its OWN name. Pins
 # the rule against a naive --git-common-dir fix, which yields the parent of the
@@ -90,7 +93,7 @@ git -C "$tmp/superproj" -c protocol.file.allow=always -c user.email=t@t -c user.
 	submodule add -q "$tmp/weft" vendor/weft
 
 out=$(cd "$tmp/superproj/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "submodule: own project section present" WEFT_MARK "$out"
+expect_has "submodule: own project section present" WEFT_MARK "$out"
 
 # The three shapes where a --git-common-dir rule diverges from the TS peer
 # implementation in pi/extensions/ai-memory.ts.
@@ -109,8 +112,8 @@ git -C "$tmp/super-named" -c protocol.file.allow=always -c user.email=t@t -c use
 	submodule add -q --name oddname "$tmp/weft" vendor/weft
 
 out=$(cd "$tmp/super-named/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "submodule --name != path: working-tree name wins" WEFT_MARK  "$out"
-expect_omit "submodule --name != path: ft absent"              FRUIT_MARK "$out"
+expect_has "submodule --name != path: working-tree name wins" WEFT_MARK "$out"
+expect_omit "submodule --name != path: ft absent" FRUIT_MARK "$out"
 
 # (2) submodule relocated with `git mv` — ordinary maintenance. The gitdir stays
 # .git/modules/vendor/oldname forever; only the working tree moves. The old rule
@@ -125,8 +128,8 @@ git -C "$tmp/super-moved" -c protocol.file.allow=always -c user.email=t@t -c use
 	mv vendor/oldname vendor/weft
 
 out=$(cd "$tmp/super-moved/vendor/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "submodule after git mv: new path wins" WEFT_MARK  "$out"
-expect_omit "submodule after git mv: ft absent"     FRUIT_MARK "$out"
+expect_has "submodule after git mv: new path wins" WEFT_MARK "$out"
+expect_omit "submodule after git mv: ft absent" FRUIT_MARK "$out"
 
 # (3) git init --separate-git-dir: the gitdir is not under the working tree at
 # all and carries no commondir, so this is not a worktree. The old rule answered
@@ -135,8 +138,8 @@ mkdir -p "$tmp/sep/weft"
 git init -q --separate-git-dir "$tmp/sep-gitdir-elsewhere" "$tmp/sep/weft"
 
 out=$(cd "$tmp/sep/weft" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "separate-git-dir: working-tree name wins" WEFT_MARK  "$out"
-expect_omit "separate-git-dir: ft absent"              FRUIT_MARK "$out"
+expect_has "separate-git-dir: working-tree name wins" WEFT_MARK "$out"
+expect_omit "separate-git-dir: ft absent" FRUIT_MARK "$out"
 
 # Worktree of a BARE repo — the only shape that reaches the `basename … .git`
 # strip, since commondir resolves to "<repo>.git" rather than "<repo>/.git".
@@ -145,8 +148,8 @@ git clone -q --bare "$tmp/weft" "$tmp/weft.git"
 git -C "$tmp/weft.git" worktree add --detach -q "$tmp/bare-checkout" HEAD
 
 out=$(cd "$tmp/bare-checkout" && WEFT_GRAPH="$FIXTURE" env -u WEFT_PROJECT sh "$HOOK")
-expect_has  "bare-repo worktree: strips .git from the main repo name" WEFT_MARK  "$out"
-expect_omit "bare-repo worktree: ft absent"                           FRUIT_MARK "$out"
+expect_has "bare-repo worktree: strips .git from the main repo name" WEFT_MARK "$out"
+expect_omit "bare-repo worktree: ft absent" FRUIT_MARK "$out"
 
 # A repo git itself cannot resolve must degrade SILENTLY. This hook writes
 # session context, so anything on stderr surfaces at every session start.
@@ -174,15 +177,15 @@ if [ "$(id -u)" != 0 ]; then
 	else
 		fail "unresolvable repo: nothing on stderr" "  stderr was: $err"
 	fi
-	expect_has  "unresolvable repo: still emits Global" GLOBAL_MARK "$out"
-	expect_omit "unresolvable repo: no project section" WEFT_MARK   "$out"
+	expect_has "unresolvable repo: still emits Global" GLOBAL_MARK "$out"
+	expect_omit "unresolvable repo: no project section" WEFT_MARK "$out"
 fi
 
 # --- backward compat: legacy bulleted "- ## " headings ----------------------
 
 out=$(WEFT_GRAPH="$HERE/fixtures/graph-bulleted" WEFT_PROJECT="weft" sh "$HOOK")
-expect_has  "bulleted headings: global present"      GLOBAL_MARK "$out"
-expect_has  "bulleted headings: weft section present" WEFT_MARK  "$out"
+expect_has "bulleted headings: global present" GLOBAL_MARK "$out"
+expect_has "bulleted headings: weft section present" WEFT_MARK "$out"
 expect_omit "bulleted headings: fruit tracker absent" FRUIT_MARK "$out"
 
 # --- degrade paths ----------------------------------------------------------

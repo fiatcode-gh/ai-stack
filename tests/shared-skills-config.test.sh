@@ -5,7 +5,10 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT="$HERE/.."
 fails=0
 pass() { printf 'ok   - %s\n' "$1"; }
-fail() { printf 'FAIL - %s\n' "$1"; fails=$((fails + 1)); }
+fail() {
+	printf 'FAIL - %s\n' "$1"
+	fails=$((fails + 1))
+}
 
 if node -e '
 const value = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));

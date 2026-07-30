@@ -114,7 +114,8 @@ export const CATALOGS: Record<string, Catalog> = {
 	},
 };
 
-const HEADING = "# Models on this harness (most capable / most expensive → cheapest)";
+const HEADING =
+	"# Models on this harness (most capable / most expensive → cheapest)";
 
 const doctrine = (cheapest: string, mid: string): string =>
 	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
