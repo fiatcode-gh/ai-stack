@@ -50,6 +50,8 @@ check("theme includes every required color token", requiredTokens.every((token) 
 check("theme explicitly maps thinkingMax", colors.thinkingMax === "brightMagenta");
 
 const srcerySemanticColors = {
+  muted: "brightBlack",
+  thinkingText: "brightBlack",
   selectedBg: "gray4",
   userMessageBg: "gray3",
   toolPendingBg: "gray2",
