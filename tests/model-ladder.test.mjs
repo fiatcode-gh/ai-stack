@@ -50,6 +50,25 @@ check("minimax doctrine names the cheap tier for Explore", mmx.includes("model: 
 check("minimax names no zai model", !mmx.includes("zai/"));
 check("minimax ranks strongest before cheapest", mmx.indexOf("MiniMax-M3") < mmx.indexOf("MiniMax-M2.7"));
 
+// buildLadder — qwen-token-plan. Three rungs, so this render takes the same
+// `mid` doctrine branch as openai-codex.
+const qwen = buildLadder("qwen-token-plan");
+check("qwen lists qwen3.8-max-preview", qwen.includes("`qwen-token-plan/qwen3.8-max-preview`"));
+check("qwen lists qwen3.7-max", qwen.includes("`qwen-token-plan/qwen3.7-max`"));
+check("qwen lists qwen3.6-flash", qwen.includes("`qwen-token-plan/qwen3.6-flash`"));
+check("qwen doctrine names the cheap tier for Explore", qwen.includes("model: qwen-token-plan/qwen3.6-flash"));
+check(
+	"qwen ranks 3.8-max-preview, 3.7-max, 3.6-flash",
+	qwen.indexOf("qwen3.8-max-preview") < qwen.indexOf("qwen3.7-max") &&
+		qwen.indexOf("qwen3.7-max") < qwen.indexOf("qwen3.6-flash"),
+);
+check("qwen mid ref is qwen3.7-max", CATALOGS["qwen-token-plan"].mid === "qwen-token-plan/qwen3.7-max");
+check("qwen cheapest ref is qwen3.6-flash", CATALOGS["qwen-token-plan"].cheapest === "qwen-token-plan/qwen3.6-flash");
+check("qwen doctrine maps its mid-tier floor to qwen3.7-max", qwen.includes("mid-tier floor maps to `qwen-token-plan/qwen3.7-max`"));
+check("qwen retains the three-rung doctrine", qwen.includes("This harness exposes three rungs"));
+check("qwen doctrine qualifies escalation by real risk", qwen.includes("step up to the top rung when the diff or the decision carries real risk, not for every review"));
+check("qwen doctrine reads the floor as not a ceiling", qwen.includes("not a ceiling"));
+
 // buildLadder — an uncurated provider must inject nothing rather than name
 // models the session cannot spend on.
 check("undefined provider -> null", buildLadder(undefined) === null);
@@ -65,8 +84,8 @@ for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	}
 }
 check(
-	"CATALOGS is exactly {minimax, openai-codex, zai} — update deliberately when auth changes",
-	Object.keys(CATALOGS).sort().join(",") === "minimax,openai-codex,zai",
+	"CATALOGS is exactly {minimax, openai-codex, qwen-token-plan, zai} — update deliberately when auth changes",
+	Object.keys(CATALOGS).sort().join(",") === "minimax,openai-codex,qwen-token-plan,zai",
 );
 
 // Composed path. The statusline once shipped with green unit tests and a
@@ -100,6 +119,10 @@ const codexRun = await runHandler("openai-codex");
 check("composed codex appends the Sol catalog", codexRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`"));
 check("composed codex appends no GLM catalog", !codexRun.result.systemPrompt.includes("glm-5.2"));
 
+const qwenRun = await runHandler("qwen-token-plan");
+check("composed qwen appends the Qwen catalog", qwenRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max-preview`"));
+check("composed qwen appends no GLM catalog", !qwenRun.result.systemPrompt.includes("glm-5.2"));
+
 check(
 	"minimax rungs stay byte-identical",
 	CATALOGS.minimax.rungs === [
@@ -113,6 +136,63 @@ check(
 		"1. `zai/glm-5.2` — strongest reasoning. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Costs 2–3× the plan quota of `zai/glm-4.7` (3× during peak hours, 14:00–18:00 UTC+8; 2× off-peak).",
 		"2. `zai/glm-4.7` — cheap and fast, 1× plan quota; comparable to Claude Sonnet and Z.ai's own recommendation for routine development. Use for bulk implementation and mechanical work.",
 	].join("\n"),
+);
+check(
+	"qwen-token-plan rungs stay byte-identical",
+	CATALOGS["qwen-token-plan"].rungs === [
+		"1. `qwen-token-plan/qwen3.8-max-preview` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Thinking cannot be disabled on this model.",
+		"2. `qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
+		"3. `qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
+	].join("\n"),
+);
+
+// Entitlement guard. `GET /compatible-mode/v1/models` on the live key (verified
+// 2026-07-30) grants six text models; pi's bundled catalog lists fifteen. These
+// nine are offered by pi's /model picker but are NOT on the plan and fail at the
+// API, so the ladder must never name one. This is the assertion that catches a
+// future edit that "helpfully" copies a rung from pi's catalog.
+const UNENTITLED = [
+	"qwen3.6-plus",
+	"glm-5.1",
+	"glm-5",
+	"deepseek-v4-flash",
+	"deepseek-v3.2",
+	"kimi-k2.7-code",
+	"kimi-k2.6",
+	"kimi-k2.5",
+	"MiniMax-M2.5",
+];
+for (const model of UNENTITLED) {
+	check(`qwen names no unentitled model: ${model}`, !qwen.includes(model));
+}
+
+// Entitled but deliberately excluded: glm-5.2 is the zai top rung (two quota
+// pools, one model name) and deepseek-v4-pro cannot be ranked from any source.
+check("qwen omits glm-5.2 despite entitlement", !qwen.includes("glm-5.2"));
+check("qwen omits deepseek-v4-pro despite entitlement", !qwen.includes("deepseek-v4-pro"));
+
+// Cross-provider isolation, both directions.
+check("qwen names no zai model", !qwen.includes("zai/"));
+check("qwen names no minimax model", !qwen.includes("minimax/"));
+check("qwen names no codex model", !qwen.includes("openai-codex/"));
+for (const [provider, ladder] of [["zai", zai], ["minimax", mmx], ["openai-codex", codex]]) {
+	check(`${provider}: names no qwen-token-plan model`, !ladder.includes("qwen-token-plan/"));
+}
+
+// Sourced claims only, mirroring the minimax rule. Qwen publishes generation and
+// tier naming, not a capability class or a comparison to another vendor's model.
+check("qwen claims no Sonnet-class capability", !qwen.includes("Sonnet"));
+check("qwen claims no mid-tier capability class", !qwen.includes("mid-tier model"));
+check("qwen top rung does not claim review categorically", !qwen.includes("Use for review,"));
+check("qwen top rung qualifies review by risk", qwen.includes("high-risk review"));
+
+// The console's promotional badges on qwen3.8-max-preview are explicitly
+// limited-time. A credit-cost claim injected into every system prompt would go
+// stale silently, so the rungs must carry none of it — the module comment and
+// pi/README.md hold it instead, where a human reads it.
+check(
+	"qwen encodes no limited-time credit pricing",
+	!qwen.includes("Boost") && !qwen.includes("10x") && !qwen.includes("20%") && !qwen.includes("discount"),
 );
 
 const orRun = await runHandler("openrouter");

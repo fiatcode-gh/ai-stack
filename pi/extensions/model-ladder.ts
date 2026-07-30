@@ -41,6 +41,25 @@
  * three rungs: Terra maps that floor, while Luna sits below it. Only the zai
  * cheap rung carries a capability claim, sourced from Z.ai's published
  * positioning; there is no equivalent for MiniMax-M2.7, so do not add one.
+ *
+ * Qwen Token Plan is ordered on Qwen's own published naming — generation (3.8 >
+ * 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes credit
+ * deduction coefficients only on the console subscription page, and every
+ * qwen-token-plan entry reports cost 0 (the Token Plan is a subscription, like
+ * the GLM Coding Plan). qwen3.8-max-preview is a Preview model currently under a
+ * limited-time 10x Boost and a night discount, which plausibly make the
+ * strongest rung also the cheapest; that pricing is deliberately NOT encoded in
+ * the rungs, because a limited-time credit claim injected into every system
+ * prompt goes stale silently. While the boost lasts, an agent following the
+ * doctrine sends bulk work to qwen3.6-flash rather than the discounted top rung
+ * — a missed saving, never a wrong dispatch, and nothing to undo when the
+ * promotion ends. The plan also grants glm-5.2 and deepseek-v4-pro, both
+ * deliberately unlisted: glm-5.2 is the zai top rung and naming it here confuses
+ * two separate quota pools, and deepseek-v4-pro cannot be ranked against the
+ * Qwen rungs from any published source. The plan grants six text models while
+ * pi's bundled catalog lists fifteen, so the "Dispatch only models from this
+ * list" clause is what keeps dispatch inside the entitlement. Verified
+ * 2026-07-30 against GET /compatible-mode/v1/models on the live key.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -80,6 +99,15 @@ export const CATALOGS: Record<string, Catalog> = {
 		].join("\n"),
 		cheapest: "openai-codex/gpt-5.6-luna",
 		mid: "openai-codex/gpt-5.6-terra",
+	},
+	"qwen-token-plan": {
+		rungs: [
+			"1. `qwen-token-plan/qwen3.8-max-preview` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Thinking cannot be disabled on this model.",
+			"2. `qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
+			"3. `qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
+		].join("\n"),
+		cheapest: "qwen-token-plan/qwen3.6-flash",
+		mid: "qwen-token-plan/qwen3.7-max",
 	},
 };
 

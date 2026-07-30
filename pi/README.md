@@ -37,15 +37,18 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   routine development); on a `minimax` model, **M3** (strongest) → **M2.7**
   (cheapest); on an `openai-codex` model it lists GPT-5.6 **Sol**
   (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
-  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on any other
-  provider it injects nothing at all, rather than naming models the session
-  cannot spend on. Because `before_agent_start` fires
+  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on a
+  `qwen-token-plan` model, **qwen3.8-max-preview** (newest generation, `max`
+  tier) → **qwen3.7-max** (the middle rung) → **qwen3.6-flash** (cheap
+  mechanical-work floor); on any other provider it injects nothing at all,
+  rather than naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
   restart. MiniMax and Z.ai have two rungs, so their doctrine structurally
   satisfies a skill's mid-tier floor at the cheap rung: nothing sits below it,
   without making a capability claim. Codex has three rungs: the mid-tier floor
   maps to Terra, while Luna sits below it; escalation to Sol is for real risk,
-  not every review. Only `glm-4.7` has published positioning supporting a
+  not every review. Qwen Token Plan also has three rungs, with the floor at
+  `qwen3.7-max`. Only `glm-4.7` has published positioning supporting a
   capability claim. Provider-specific knowledge, so it lives here — **not** in
   the shared `agents/GLOBAL.md`, which Claude Code, Codex, and OpenCode also
   read on different models.
@@ -56,8 +59,36 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   > Plus exposes one aggregate weekly usage window rather than a published
   > per-model plan multiplier. Its order follows OpenAI's published Sol/Terra/Luna
   > positioning; neither this window nor models-store prices can rank plan
-  > consumption. The real currency is plan quota, which the registry does not
-  > carry.
+  > consumption. Qwen Token Plan is ordered on Qwen's own naming — generation
+  > (3.8 > 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes
+  > credit deduction coefficients only on the console subscription page and
+  > every `qwen-token-plan` entry reports `cost: 0`. Its `qwen3.8-max-preview`
+  > badges ("Limited-time 10x Boost", "Night 20% Off") are recorded here and in
+  > the module comment, never in the injected rungs, so a temporary credit claim
+  > cannot go stale inside a system prompt. The real currency is plan quota,
+  > which the registry does not carry.
+
+  > **Qwen Token Plan specifics.** pi 0.83.0 ships the `qwen-token-plan`
+  > provider natively — its bundled `baseUrl` already points at
+  > `token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1` and its
+  > auth prefers a stored credential over `$QWEN_TOKEN_PLAN_API_KEY` — so access
+  > needs only `pi /login qwen-token-plan` and **no** custom-provider extension.
+  > Two traps are documented rather than patched, because patching either means a
+  > `pi.registerProvider` override that restates pi's whole model list and earns
+  > a drift obligation. (1) The plan grants **six** text models
+  > (`qwen3.8-max-preview`, `qwen3.7-max`, `qwen3.7-plus`, `qwen3.6-flash`,
+  > `glm-5.2`, `deepseek-v4-pro`) while pi's bundled catalog lists **fifteen**;
+  > the nine extras appear in `/model` but fail at the API, and the ladder's
+  > "dispatch only models from this list" clause is what keeps subagents inside
+  > the entitlement. (2) `qwen3.8-max-preview` rejects `enable_thinking: false`
+  > outright, yet pi advertises thinking level `off` for it — its
+  > `thinkingLevelMap` nulls `minimal`/`high`/`max` but leaves `off` absent, and
+  > `getSupportedThinkingLevels` only filters nulls — so `/thinking off` on that
+  > model is a hard `400 invalid_parameter_error`, while `high` is safe but
+  > resolves *up* to `xhigh`. There is also **no usage gauge** on this provider:
+  > every API-key-reachable quota path 404s, and the only endpoints serving the
+  > 5-hour/7-day credit windows need console cookies or an account-level
+  > AccessKey rather than the key `pi /login` stores.
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
