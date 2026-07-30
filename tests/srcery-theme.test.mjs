@@ -48,6 +48,21 @@ check("theme name is srcery", themeObject.name === "srcery");
 check("theme declares Pi schema", themeObject.$schema === "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/modes/interactive/theme/theme-schema.json");
 check("theme includes every required color token", requiredTokens.every((token) => Object.hasOwn(colors, token)));
 check("theme explicitly maps thinkingMax", colors.thinkingMax === "brightMagenta");
+
+const srcerySemanticColors = {
+  selectedBg: "gray4",
+  toolOutput: "brightWhite",
+  syntaxKeyword: "red",
+  syntaxFunction: "yellow",
+  syntaxVariable: "brightWhite",
+  syntaxType: "brightBlue",
+  syntaxOperator: "white",
+};
+
+for (const [token, color] of Object.entries(srcerySemanticColors)) {
+  check(`${token} follows Srcery semantics`, colors[token] === color);
+}
+
 check("theme variables exactly match Srcery", JSON.stringify(vars) === JSON.stringify(srceryVars));
 check("every color is a declared variable, hex, or default", Object.values(colors).every((color) => color === "" || /^#[0-9A-F]{6}$/.test(color) || Object.hasOwn(vars, color)));
 
