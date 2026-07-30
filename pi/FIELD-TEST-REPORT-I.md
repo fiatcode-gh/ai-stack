@@ -1,5 +1,15 @@
 # Field-Test Report I — native pi-* skill set on the tintinweb engine
 
+> **Kept as a record, 2026-07-30.** This is the only field report retained: run 4
+> is the evidence behind `README.md`'s claim that upstream superpowers won a
+> head-to-head against the native set. Its companion documents — the
+> `TINTINWEB-MIGRATION-BRIEF`, Reports E–H, the `NATIVE-REBUILD` trilogy,
+> `PORT-PLAN`, and the `PROMPT-TEST` series — were removed in the same pass and
+> live in git history; paths to them below are left as written rather than
+> patched, because editing a dated report to match a later cleanup would
+> misrepresent what it said. Everything it describes as live (the native `pi-*`
+> skills, `pi/skills/`, `pi/agents/{worker,reviewer}.md`) is retired.
+
 **What this is:** first field validation of the native `pi-*` set after the **Bailon → tintinweb engine migration** (`pi/TINTINWEB-MIGRATION-BRIEF.md`). Report H validated the set on Bailon's `pi-subagents` (closed at run 11, stable); this report covers the same set re-homed on tintinweb's `@tintinweb/pi-subagents` — the `Agent` tool, per-agent model in `.pi/agents/*.md` frontmatter, and spec/plan authoring inlined into the controller.
 **Test project:** `weft` (`fiatcode/weft`, branch `feat/experimental`) — Go 1.26 / Bubble Tea TUI over a Logseq graph.
 **Feature:** three read-only CLI subcommands — `weft orphans` / `backlinks` / `todos`.

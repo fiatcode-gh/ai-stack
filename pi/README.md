@@ -179,14 +179,19 @@ ai-stack stays a directory repo. Pi consumes skills through native
 
 ## History
 
-The native pi-\* skill set and its two engine iterations (Bailon's
-`pi-subagents` → tintinweb's `@tintinweb/pi-subagents`) live in git history and
-the field-test reports:
+The native pi-\* skill set, its rebuild, and its two engine iterations (Bailon's
+`pi-subagents` → tintinweb's `@tintinweb/pi-subagents`, still the live subagent
+engine) are retired. Their briefs, plans, port map, and prompt-test series were
+removed in `chore(pi): retire the native skill set's doc history` — recoverable
+from git history if ever needed, but they document deleted code and were four
+times the size of the live adapter.
 
-- `NATIVE-REBUILD-{BRIEF,DESIGN,PLAN}.md` — the native rebuild.
-- `FIELD-TEST-REPORT-{E,F,G,H}.md` — the port + Bailon-engine validation.
-- `TINTINWEB-MIGRATION-BRIEF.md` + `FIELD-TEST-REPORT-I.md` — the engine
-  migration and the A/B that retired the whole native set for upstream
-  superpowers.
+One report is kept, deliberately:
 
-These stay as the record of how the fallback got to "just run superpowers."
+- **`FIELD-TEST-REPORT-I.md`** — the head-to-head that retired the native set
+  for upstream superpowers. It is the evidence behind the claim at the top of
+  this file, and without it that claim reads as a preference rather than a
+  finding.
+
+Design and plan records for everything still shipping live in
+`docs/superpowers/{specs,plans}/`, which is where new work is recorded.
