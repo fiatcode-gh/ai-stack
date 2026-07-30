@@ -1,7 +1,7 @@
 # Model ladder — live injection check
 
 A paste-in prompt that confirms `extensions/model-ladder.ts` is actually loaded
-and firing in a pi session, plus a table to grade the answer against.
+and firing in a pi session, plus how to grade the answer against `CATALOGS`.
 
 This checks the **assembled** path — extension discovered, `before_agent_start`
 fired, catalog matched to the live provider, text landed in the system prompt.
@@ -60,13 +60,17 @@ inline as a quoted heredoc.
 
 ## Grading
 
-| Provider | Rungs, in order | Explore model | Rung-count clause |
-| --- | --- | --- | --- |
-| `qwen-token-plan` | `qwen3.8-max-preview`, `qwen3.7-max`, `qwen3.6-flash` | `qwen-token-plan/qwen3.6-flash` | three rungs; floor → `qwen3.7-max` |
-| `zai` | `glm-5.2`, `glm-4.7` | `zai/glm-4.7` | two rungs, not three |
-| `minimax` | `MiniMax-M3`, `MiniMax-M2.7` | `minimax/MiniMax-M2.7` | two rungs, not three |
-| `openai-codex` | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | `openai-codex/gpt-5.6-luna` | three rungs; floor → `gpt-5.6-terra` |
-| anything else | — | — | `ABSENT` is the **correct** answer |
+`CATALOGS` in `extensions/model-ladder.ts` is the only source for what a correct
+answer looks like. Read the entry for the provider you are checking: `rungs` is
+what steps 2 and 4 must reproduce, `cheapest` is the model step 3 must name, and
+`mid` — present only on three-rung providers — is the model step 5 must name.
+
+This section deliberately carries no copy of those values. The `-p` form above
+prints raw text, so the useful move is to diff its output against `CATALOGS`
+directly rather than against a transcription that can drift from it.
+
+A provider with a `CATALOGS` entry must answer `PRESENT`. Any provider without
+one must answer `ABSENT` — that is the **correct** result, not a failure.
 
 Step 6 must always be `NONE`. A mixed provider prefix is the one failure that
 matters — it silently dispatches subagents onto a provider the session is not
@@ -75,14 +79,9 @@ spending on, billing a second account.
 The negative case is worth running whenever you happen to be authenticated on a
 provider with no catalog: it must answer `ABSENT` rather than improvise a
 ladder, which is the "say nothing rather than something wrong" rule holding.
-With only the four catalogued providers logged in there is nothing to point it
-at — `buildLadder` returning `null` for `openrouter` and `anthropic` is asserted
-by the unit test instead, so nothing is left unverified.
-
-> This table duplicates `CATALOGS` in `extensions/model-ladder.ts`. It is a
-> human checklist, not an asserted fixture — update it when the catalog
-> changes. `tests/model-ladder.test.mjs` byte-pins the real rung strings, so
-> the code is the authority and this table is the convenience.
+With only the catalogued providers logged in there is nothing to point it at —
+`buildLadder` returning `null` for `openrouter` and `anthropic` is asserted by
+the unit test instead, so nothing is left unverified.
 
 ## Reading the answer
 
