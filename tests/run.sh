@@ -5,8 +5,6 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 sh "$HERE/load-ai-memory.test.sh"
 printf '\n'
-sh "$HERE/codex-session-start.test.sh"
-printf '\n'
 sh "$HERE/shared-skills-config.test.sh"
 printf '\n'
 node "$HERE/ai-memory.test.mjs"

@@ -34,7 +34,7 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start adapters (Claude Code and Codex) and the Pi
+The session-start adapter (Claude Code) and the Pi
 extension inject a
 **scope-sliced** baseline each session — the `## Global` section plus the one
 `## [[Project]]` section matching the current working directory. So you normally
@@ -65,7 +65,7 @@ memories yet — say so and stop.
 
 ### Step 2 — Filter by relevance
 
-Scope is the `## ` section a bullet lives under, so filter by section, not by a
+Scope is the `##` section a bullet lives under, so filter by section, not by a
 property. Match on topic (bullet text + wiki-links) and on section:
 
 ```bash

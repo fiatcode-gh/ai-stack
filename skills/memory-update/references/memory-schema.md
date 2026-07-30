@@ -9,7 +9,7 @@ better — kept separate from the human-facing journal/knowledge pages that
 
 ## Structure — sections carry scope
 
-The hub is a flat list of one-line bullets grouped under `## ` section headers.
+The hub is a flat list of one-line bullets grouped under `##` section headers.
 **The section a bullet lives under is its scope** — there is no per-bullet scope
 property:
 
@@ -51,7 +51,7 @@ Each memory is one top-level bullet, one line, in the user's terse register (see
 
 ## Scope-sliced injection
 
-The session-start adapters (Claude Code and Codex) and the Pi
+The session-start adapter (Claude Code) and the Pi
 extension don't inject the whole hub — they
 slice it to the **current project**: always the intro + `## Global` section, plus
 the one `## [[Project]]` section matching the working directory (`$WEFT_PROJECT`,

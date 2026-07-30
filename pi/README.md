@@ -139,7 +139,7 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **Skills** — discovered natively from `~/.agents/skills/`, shared with Codex.
+- **Skills** — discovered natively from `~/.agents/skills/`.
   The links in that directory point back to ai-stack's canonical `skills/`
   directories. Claude Code reads the same sources through its local marketplace
   instead.
