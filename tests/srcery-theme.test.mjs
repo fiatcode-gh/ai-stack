@@ -51,6 +51,10 @@ check("theme explicitly maps thinkingMax", colors.thinkingMax === "brightMagenta
 
 const srcerySemanticColors = {
   selectedBg: "gray4",
+  userMessageBg: "gray3",
+  toolPendingBg: "gray2",
+  toolSuccessBg: "darkGreen",
+  toolErrorBg: "darkRed",
   toolOutput: "brightWhite",
   syntaxKeyword: "red",
   syntaxFunction: "yellow",
