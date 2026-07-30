@@ -101,7 +101,7 @@ const root = "/var/home/user/.fnm/node-versions/v24.15.0/installation/lib/node_m
 const { loadThemeFromPath, setThemeInstance } = await import(`${root}/theme/theme.js`);
 const { WorkingStatusIndicator } = await import(`${root}/components/status-indicator.js`);
 setThemeInstance(loadThemeFromPath(`${process.cwd()}/pi/themes/srcery.json`));
-const indicator = new WorkingStatusIndicator({ requestRender() {} }, "Working...", { frames: ["⠋"] });
+const indicator = new WorkingStatusIndicator({ requestRender() {} }, "Working...");
 const line = indicator.render(50).find((entry) => entry.includes("Working...")) ?? "";
 const sgr = [...line.matchAll(/\x1b\[([0-9;]*)m/g)].map((match) => match[1] || "0");
 console.log(`SGR [${sgr.join(", ")}]`);
