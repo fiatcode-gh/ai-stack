@@ -1,0 +1,24 @@
+Answer only from your system prompt / instructions. Do not use prior knowledge,
+and do not infer anything from the model name you are running as.
+
+1. Does your context contain a section headed exactly:
+   "# Models on this harness (most capable / most expensive → cheapest)"?
+   Answer PRESENT or ABSENT. If ABSENT, stop here and say only ABSENT.
+
+2. Quote every numbered rung line under that heading verbatim, character for
+   character, including backticks and em dashes. Do not summarise, reorder,
+   reword, or add models.
+
+3. Quote verbatim the sentence naming the model to dispatch the `Explore`
+   agent with.
+
+4. Does the text say "exposes two rungs, not three" or "exposes three rungs"?
+   Quote whichever appears.
+
+5. If it says three rungs, quote verbatim the clause naming which model the
+   mid-tier floor maps to.
+
+6. List any model in those rungs whose provider prefix differs from the others.
+   If none, say NONE.
+
+Output only the six answers. No commentary, no explanation, no preamble.
