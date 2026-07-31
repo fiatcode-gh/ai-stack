@@ -31,6 +31,7 @@ const EXPECTED = {
     "pi-finishing",
   ],
   "pi-brainstorming": ["HARD GATE", "ONE at a time", "docs/superpowers/specs/"],
+  "pi-writing-plans": ["No placeholders", "docs/superpowers/plans/", "- [ ]"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
