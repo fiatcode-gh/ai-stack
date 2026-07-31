@@ -1,0 +1,61 @@
+// Structural tests for the slim pi-* skill set under pi/skills/.
+// Dependency-free. Run: node tests/pi-skills.test.mjs
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const skillsDir = path.resolve(here, "../pi/skills");
+
+let n = 0;
+let fails = 0;
+function check(name, cond) {
+  n++;
+  if (cond) console.log(`ok   - ${name}`);
+  else {
+    fails++;
+    console.log(`FAIL - ${name}`);
+  }
+}
+
+// Skill name -> phrases its SKILL.md must contain. Tasks append entries here.
+const EXPECTED = {
+  "pi-using-skills": [
+    "BEFORE any response or action",
+    "pi-brainstorming",
+    "pi-writing-plans",
+    "pi-executing-plans",
+    "pi-tdd",
+    "pi-debugging",
+    "pi-verification",
+    "pi-finishing",
+  ],
+};
+
+const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
+
+for (const [name, mustContain] of Object.entries(EXPECTED)) {
+  const file = path.join(skillsDir, name, "SKILL.md");
+  const exists = existsSync(file);
+  check(`${name}: SKILL.md exists`, exists);
+  if (!exists) continue;
+  const text = readFileSync(file, "utf8");
+  check(`${name}: <= 80 lines`, text.split("\n").length <= 80);
+  const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
+  check(`${name}: has frontmatter`, Boolean(fm));
+  check(
+    `${name}: frontmatter name matches dir`,
+    Boolean(fm) && fm[1].includes(`name: ${name}`),
+  );
+  check(
+    `${name}: description starts with "Use when"`,
+    Boolean(fm) && /description: Use when/.test(fm[1]),
+  );
+  for (const bad of FORBIDDEN)
+    check(`${name}: no "${bad}"`, !text.includes(bad));
+  for (const phrase of mustContain)
+    check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
+}
+
+console.log(`\n${n - fails}/${n} passed`);
+if (fails) process.exit(1);
