@@ -36,6 +36,7 @@ const EXPECTED = {
     "NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST",
     "Watch it fail",
   ],
+  "pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
