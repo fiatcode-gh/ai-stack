@@ -43,6 +43,7 @@ const EXPECTED = {
     "One dispatch at a time",
     "`Agent` tool",
     "fix round",
+    "no test framework",
   ],
   "pi-finishing": ["Merge back to", "discard", "full test suite"],
 };

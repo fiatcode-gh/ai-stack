@@ -25,6 +25,9 @@ implement and review; you dispatch, judge, and track progress.
    "Read <skills-dir>/pi-tdd/SKILL.md first and follow it. Work only
    on this task. Commit when green. Report: status (DONE or BLOCKED),
    commit hashes, test command and its output."
+   Exception: if the repo has no test framework, replace the pi-tdd
+   line with the plan's verification command (build, lint, render).
+   Never drop verification entirely.
 3. BLOCKED? Give the missing context and re-dispatch. Still blocked:
    stop and ask the user.
 4. Verify the report yourself: `git diff BASE..HEAD --stat` shows real
