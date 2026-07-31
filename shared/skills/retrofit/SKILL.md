@@ -121,7 +121,7 @@ Default to **per-file batches** — the user reviews a file at a time. Don't bul
 Voice and format drift creeps in over months. Drift comes in two opposite failure modes, and the skill catches both:
 
 - **Over-writing** — prose bullets that ran on, AI-stock phrases that slipped past, em-dash chains. The voice is too formal/polished for the journal's register.
-- **Under-writing** — bare-noun bullets with no state marker, vague-verb filler narration (*"learning how to X"*, *"contribute to Y"*, *"try to use Z"*), title-case starts. The voice is too unconstructed for the register.
+- **Under-writing** — bare-noun bullets with no state marker, vague-verb filler narration (*"learning how to X"*, *"contribute to Y"*, *"try to use Z"*), title-case starts, third-person developer self-reference (*"caught by the user"*). The voice is too unconstructed for the register.
 
 Both are drift; under-writing is the more common shape in older entries (early-graph experiments), over-writing in entries that landed after long LLM-assisted sessions.
 
@@ -139,6 +139,7 @@ Both are drift; under-writing is the more common shape in older entries (early-g
 - **Vague-verb filler narration.** *"learning how to X"*, *"contribute to Y"*, *"try to use Z"* — session-transcript phrasings that read as narration of the *intent*, not the *work*. Propose a concrete action verb (`write up`, `add`, `port`, `attempt`) or — for genuinely open-ended items — demote to `LATER`.
 - **Capitalization drift.** Title-case at the bullet start (`Reorganize [[X]]`, `This sprint will...`) when the register is lowercase-casual. Lowercase the leading word unless it's a proper noun.
 - **Wrong verb policy.** Noun-shaped bullets without a verb (`[[Project]] dashboard bugs` rather than `fix [[Project]] dashboard bugs`). The journal-update skill's verb policy section codifies the rule: if the link text is a noun, prepend a verb; if it's already a verb-phrase, don't double-verb.
+- **Third-person developer self-reference.** `caught by the user`, `the user asked`, `the user noticed` where *the user* means the developer, not an end-user of an app — session-transcript voicing that breaks the implicit-first-person register. Includes the passive shape (`caught by the user asking`, `flagged by the user during review`) where the work is the grammatical subject and *by the user* is the agent. Rewrite to first person (`caught by my own follow-up`, `I asked`) or drop the actor (`surfaced when…`, `came up in review`). Full rule and examples in `references/voice.md` ("Voice — implicit first person" + "Passive 'by the user'"). Scan: `rg -i 'by the user|the user (asked|caught|noticed|reported|pointed|flagged|redirected|told|said|found|spotted)'`.
 
 *Residue:*
 
