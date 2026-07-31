@@ -22,6 +22,7 @@ function check(name, cond) {
 const EXPECTED = {
   "pi-using-skills": [
     "BEFORE any response or action",
+    "trivial, it is not - use the full flow",
     "pi-brainstorming",
     "pi-writing-plans",
     "pi-executing-plans",
