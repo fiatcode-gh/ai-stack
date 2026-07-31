@@ -37,6 +37,7 @@ const EXPECTED = {
     "Watch it fail",
   ],
   "pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
+  "pi-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
