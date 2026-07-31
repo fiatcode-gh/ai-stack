@@ -23,6 +23,7 @@ const EXPECTED = {
   "pi-using-skills": [
     "BEFORE any response or action",
     "trivial, it is not - use the full flow",
+    "prove the edit with fresh evidence",
     "pi-brainstorming",
     "pi-writing-plans",
     "pi-executing-plans",

@@ -32,8 +32,9 @@ clarifying questions. If a skill might apply, read it and follow it.
 - Process order: design, then plan, then execute. Never skip ahead to code.
 - Exception - trivial change: a mechanical edit with no design decision
   (typo, rename, config value, dependency bump, one-file fix under ~10
-  lines). Make the edit directly in this session, then read
-  pi-verification before claiming done. If you are unsure whether it is
+  lines). Make the edit directly in this session. Before claiming done,
+  read pi-verification and prove the edit with fresh evidence - the
+  edit tool's success line is not proof. If you are unsure whether it is
   trivial, it is not - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
