@@ -38,6 +38,12 @@ const EXPECTED = {
   ],
   "pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
   "pi-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
+  "pi-executing-plans": [
+    "never write code yourself",
+    "One dispatch at a time",
+    "`Agent` tool",
+    "fix round",
+  ],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
