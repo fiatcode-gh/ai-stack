@@ -30,6 +30,7 @@ const EXPECTED = {
     "pi-verification",
     "pi-finishing",
   ],
+  "pi-brainstorming": ["HARD GATE", "ONE at a time", "docs/superpowers/specs/"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
