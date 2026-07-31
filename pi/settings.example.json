@@ -5,10 +5,10 @@
   "extensions": [
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/statusline.ts"
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/statusline.ts",
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-skills.ts"
   ],
   "packages": [
-    "git:github.com/obra/superpowers",
     "npm:@tintinweb/pi-subagents",
     "npm:@juicesharp/rpiv-todo",
     "npm:@juicesharp/rpiv-ask-user-question",

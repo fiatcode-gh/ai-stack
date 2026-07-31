@@ -7,19 +7,24 @@ on Claude Code.
 
 ## What runs the workflow
 
-The pi workflow layer is **upstream [obra/superpowers](https://github.com/obra/superpowers)**,
-installed as a pi package — not a bespoke skill set.
+The pi workflow layer is the **slim `pi-*` skill set** in [`skills/`](skills/):
+eight skills (~500 lines total) distilled from
+[obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
+small models pi runs on — short imperative rules, no Claude Code tool
+assumptions, subagent dispatch through `@tintinweb/pi-subagents` with one
+implementer plus one combined reviewer per task, always sequential.
 
-> ai-stack once carried a *native* pi-\* skill set built around `pi-subagents`
-> (brainstorm → plan → build → finish + situational skills). A head-to-head
-> field test — `docs/FIELD-TEST-REPORT-I.md`, run 4 — showed upstream superpowers on
-> the *same* harness matched-or-beat it at **zero maintenance** and was stronger
-> in the design phase, so the native set was retired. The arc's lesson: a
-> bespoke workflow set that keeps getting simplified toward superpowers
-> eventually *is* superpowers — so the fallback just runs superpowers, and
-> ai-stack/pi keeps only the harness glue. See "History" below.
+> This reverses the earlier "just run upstream superpowers" decision (see
+> History). Upstream on pi had three problems in daily use: ~3,200 lines of
+> skill text weigh on small-model context; long rationale-heavy prose gets
+> ignored by cheap models; and Claude Code tool assumptions degrade on pi.
+> Design: `docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
 
-pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
+Alongside the skills, pi/ carries the harness glue:
+
+- **`extensions/pi-skills.ts`** — registers `skills/` with pi's native skill
+  system and injects the `pi-using-skills` bootstrap at session start and
+  after compaction, so the skill-dispatch rule survives the whole session.
 
 - **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
   prompt each turn, sliced to the current project (the `## Global` section plus
@@ -29,7 +34,7 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   a submodule keeps its own. Silent no-op when `$WEFT_GRAPH` is unset, missing,
   or empty.
 - **`extensions/model-ladder.ts`** — injects a capability-ranked catalog of the
-  harness's models so the controller and superpowers' subagent dispatch map role
+  harness's models so the controller and the pi-\* skills' subagent dispatch map role
   intent ("cheap implementer / capable reviewer") onto concrete models
   automatically, without a per-session nudge. The catalog is **provider-aware**,
   keyed off `ctx.model.provider`: on an `openai-codex` model it lists GPT-5.6
@@ -51,7 +56,7 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   > The ordering is hand-curated and has to stay that way: pi's model registry
   > cannot rank these, for a different reason per provider. Codex Plus exposes one
   > aggregate weekly usage window rather than a published per-model plan
-  > multiplier, so although its listed API prices are real and *do* descend
+  > multiplier, so although its listed API prices are real and _do_ descend
   > Sol → Terra → Luna, those prices are not what the subscription spends; the
   > order follows OpenAI's published Sol/Terra/Luna positioning instead. Qwen
   > Token Plan is ordered on Qwen's own naming — generation
@@ -80,10 +85,11 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   > `thinkingLevelMap` nulls `minimal`/`high`/`max` but leaves `off` absent, and
   > `getSupportedThinkingLevels` only filters nulls — so `/thinking off` on that
   > model is a hard `400 invalid_parameter_error`, while `high` is safe but
-  > resolves *up* to `xhigh`. There is also **no usage gauge** on this provider:
+  > resolves _up_ to `xhigh`. There is also **no usage gauge** on this provider:
   > every API-key-reachable quota path 404s, and the only endpoints serving the
   > 5-hour/7-day credit windows need console cookies or an account-level
   > AccessKey rather than the key `pi /login` stores.
+
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
   length, and **provider-aware** usage gauges. On a `minimax` model it shows
@@ -100,11 +106,11 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   environment variable. On any other provider — including `qwen-token-plan`,
   which has no API-key-reachable quota endpoint — no usage segments at all.
   Percentages are always **remaining**, normalized across all providers —
-  Z.ai and Codex report *consumed*, so their numbers are inverted at the
+  Z.ai and Codex report _consumed_, so their numbers are inverted at the
   reader boundary (and Codex's reset epoch converts seconds → ms). Faults
   name their own fix instead of rendering an empty gap (`minimax key missing`,
   `minimax auth failed`, `zai key missing`, `codex login missing`, `codex token
-  expired`, `curl missing`), and a transient failure — including a Cloudflare
+expired`, `curl missing`), and a transient failure — including a Cloudflare
   challenge — keeps the last known values behind a `~`. Degrades full →
   compact → two lines as the terminal narrows, never dropping a segment.
   pi-specific because all three quota sources are, so it lives here — not in
@@ -117,10 +123,11 @@ pi/ now contributes only the thin, pi-specific glue superpowers can't carry:
   > labels are described above because they are still in the file; they are kept
   > deliberately until the provider set settles, then removed in one pass. See
   > `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
+
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
   `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
-  and so falls back *silently* to the parent model — spending the top tier on
+  and so falls back _silently_ to the parent model — spending the top tier on
   grep work. A config-level `model:` additionally makes pi-subagents discard the
   dispatch-time `model:` parameter outright, so stripping it is what lets the
   caller pick the provider-correct cheap tier named by the model ladder above.
@@ -143,9 +150,9 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   The links in that directory point back to ai-stack's canonical `shared/skills/`
   directories. Claude Code reads the same sources through its local marketplace
   instead.
-- **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts`.
-- **`packages`** — `git:github.com/obra/superpowers` (the workflow layer), plus
-  the subagent/todo/support packages (`@tintinweb/pi-subagents`,
+- **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
+  `pi-skills.ts` (the workflow layer).
+- **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
 
@@ -195,17 +202,17 @@ ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 
 The second command links the whole `agents/` directory, not a single file — the
 `-n` matters on re-runs: without it, `ln -sf` would dereference the existing
-`~/.pi/agent/agents` symlink and nest a new link *inside* the target directory
+`~/.pi/agent/agents` symlink and nest a new link _inside_ the target directory
 instead of replacing it.
 
-**Subagents:** superpowers dispatches the built-in `general-purpose` agent with a
-per-call `model:`; the `model-ladder` extension is what tells it which model is
-the cheap tier and which is the strong one, for implementation vs. review, on
-whichever provider the session is running. The only custom agent def kept is
-`agents/Explore.md`, which strips the built-in's unresolvable `haiku` pin so that same per-call
-`model:` works for search (above). Named `worker`/`reviewer` agent files were
-*not* kept: superpowers never dispatches those names, so pinning models there
-did nothing (Report I, §5).
+**Subagents:** `pi-executing-plans` dispatches the built-in `general-purpose`
+agent with a per-call `model:`; the `model-ladder` extension is what tells it
+which model is the cheap tier and which is the strong one, for implementation
+vs. review, on whichever provider the session is running. The only custom agent
+def kept is `agents/Explore.md`, which strips the built-in's unresolvable
+`haiku` pin so that same per-call `model:` works for search (above). Named
+`worker`/`reviewer` agent files were _not_ kept: the workflow layer never
+dispatches those names, so pinning models there did nothing (Report I, §5).
 
 ## Not a pi package
 
@@ -225,9 +232,10 @@ times the size of the live adapter.
 One report is kept, deliberately:
 
 - **`docs/FIELD-TEST-REPORT-I.md`** — the head-to-head that retired the native set
-  for upstream superpowers. It is the evidence behind the claim at the top of
-  this file, and without it that claim reads as a preference rather than a
-  finding.
+  for upstream superpowers. The slim `pi-*` set at the top of this file reverses
+  that decision on new grounds (weight, small-model compliance, harness fit) —
+  the report stays as the evidence of what the earlier heavyweight native set
+  got wrong, so the slim set does not drift back toward it.
 
 Design and plan records for everything still shipping live in
 `docs/superpowers/{specs,plans}/`, which is where new work is recorded.

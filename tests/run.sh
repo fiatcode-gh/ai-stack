@@ -20,3 +20,9 @@ node "$HERE/srcery-theme.test.mjs"
 
 printf '\n'
 node "$HERE/explore-upstream-drift.test.mjs"
+
+printf '\n'
+node "$HERE/pi-skills.test.mjs"
+
+printf '\n'
+node "$HERE/pi-skills-extension.test.mjs"
