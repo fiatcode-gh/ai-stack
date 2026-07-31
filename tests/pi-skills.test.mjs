@@ -44,6 +44,7 @@ const EXPECTED = {
     "`Agent` tool",
     "fix round",
   ],
+  "pi-finishing": ["Merge back to", "discard", "full test suite"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
