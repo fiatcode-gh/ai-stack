@@ -34,7 +34,7 @@
 
 - Produces: `tests/pi-skills.test.mjs` with an `EXPECTED` object (`{ [skillName]: [mustContainPhrases] }`) and a per-skill structural checker. Tasks 2–8 add one entry each to `EXPECTED`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `tests/pi-skills.test.mjs` with exactly:
 
@@ -102,12 +102,12 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-using-skills: SKILL.md exists`, exit code 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-using-skills/SKILL.md` with exactly:
 
@@ -149,12 +149,12 @@ clarifying questions. If a skill might apply, read it and follow it.
 - Skills bind subagents too: name the skill file path in every dispatch prompt.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write tests/pi-skills.test.mjs pi/skills/pi-using-skills/SKILL.md && node tests/pi-skills.test.mjs`
 Expected: all checks `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tests/pi-skills.test.mjs pi/skills/pi-using-skills/SKILL.md
@@ -174,7 +174,7 @@ git commit -m "feat(pi): add pi-using-skills + skill test scaffold"
 
 - Consumes: `EXPECTED` object from Task 1.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED` in `tests/pi-skills.test.mjs`:
 
@@ -182,12 +182,12 @@ Add to `EXPECTED` in `tests/pi-skills.test.mjs`:
 	"pi-brainstorming": ["HARD GATE", "ONE at a time", "docs/superpowers/specs/"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-brainstorming: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-brainstorming/SKILL.md` with exactly:
 
@@ -228,12 +228,12 @@ approves the design. This applies to every project, however simple.
 - Simple projects still get a design; it may be a few sentences.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-brainstorming/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-brainstorming/SKILL.md tests/pi-skills.test.mjs
@@ -253,7 +253,7 @@ git commit -m "feat(pi): add pi-brainstorming skill"
 
 - Produces: the plan format (`- [ ]` checkbox steps) that `pi-executing-plans` (Task 7) tracks progress in.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -261,12 +261,12 @@ Add to `EXPECTED`:
 	"pi-writing-plans": ["No placeholders", "docs/superpowers/plans/", "- [ ]"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-writing-plans: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-writing-plans/SKILL.md` with exactly:
 
@@ -318,12 +318,12 @@ it. Save it to `docs/superpowers/plans/YYYY-MM-DD-<name>.md` and commit.
   pi-executing-plans and follow it.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-writing-plans/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-writing-plans/SKILL.md tests/pi-skills.test.mjs
@@ -339,7 +339,7 @@ git commit -m "feat(pi): add pi-writing-plans skill"
 - Create: `pi/skills/pi-tdd/SKILL.md`
 - Modify: `tests/pi-skills.test.mjs` (EXPECTED entry)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -347,12 +347,12 @@ Add to `EXPECTED`:
 	"pi-tdd": ["NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST", "Watch it fail"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-tdd: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-tdd/SKILL.md` with exactly:
 
@@ -399,12 +399,12 @@ as reference.
 - The full suite passes with clean output.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-tdd/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-tdd/SKILL.md tests/pi-skills.test.mjs
@@ -420,7 +420,7 @@ git commit -m "feat(pi): add pi-tdd skill"
 - Create: `pi/skills/pi-debugging/SKILL.md`
 - Modify: `tests/pi-skills.test.mjs` (EXPECTED entry)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -428,12 +428,12 @@ Add to `EXPECTED`:
 	"pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-debugging: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-debugging/SKILL.md` with exactly:
 
@@ -481,12 +481,12 @@ new hypothesis. Do not stack fixes.
   discuss with the user. Do not attempt fix number 4.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-debugging/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-debugging/SKILL.md tests/pi-skills.test.mjs
@@ -502,7 +502,7 @@ git commit -m "feat(pi): add pi-debugging skill"
 - Create: `pi/skills/pi-verification/SKILL.md`
 - Modify: `tests/pi-skills.test.mjs` (EXPECTED entry)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -510,12 +510,12 @@ Add to `EXPECTED`:
 	"pi-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-verification: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-verification/SKILL.md` with exactly:
 
@@ -553,12 +553,12 @@ Before saying done, fixed, passing, or working:
 and every synonym. Rephrasing a claim does not exempt it.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-verification/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-verification/SKILL.md tests/pi-skills.test.mjs
@@ -578,7 +578,7 @@ git commit -m "feat(pi): add pi-verification skill"
 
 - Consumes: the checkbox plan format from `pi-writing-plans` (Task 3); the `Agent` tool from `@tintinweb/pi-subagents`; ladder rungs from `pi/extensions/model-ladder.ts`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -586,12 +586,12 @@ Add to `EXPECTED`:
 	"pi-executing-plans": ["never write code yourself", "One dispatch at a time", "`Agent` tool", "fix round"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-executing-plans: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-executing-plans/SKILL.md` with exactly:
 
@@ -663,12 +663,12 @@ implement and review; you dispatch, judge, and track progress.
 3. Read pi-finishing and follow it.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-executing-plans/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-executing-plans/SKILL.md tests/pi-skills.test.mjs
@@ -684,7 +684,7 @@ git commit -m "feat(pi): add pi-executing-plans skill"
 - Create: `pi/skills/pi-finishing/SKILL.md`
 - Modify: `tests/pi-skills.test.mjs` (EXPECTED entry)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Add to `EXPECTED`:
 
@@ -692,12 +692,12 @@ Add to `EXPECTED`:
 	"pi-finishing": ["Merge back to", "discard", "full test suite"],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills.test.mjs`
 Expected: FAIL on `pi-finishing: SKILL.md exists`, exit 1.
 
-- [ ] **Step 3: Write the skill**
+- [x] **Step 3: Write the skill**
 
 Create `pi/skills/pi-finishing/SKILL.md` with exactly:
 
@@ -738,12 +738,12 @@ description: Use when implementation is complete and reviewed and the branch mus
 - A red merged result stops everything.
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/skills/pi-finishing/SKILL.md tests/pi-skills.test.mjs && node tests/pi-skills.test.mjs`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/skills/pi-finishing/SKILL.md tests/pi-skills.test.mjs
@@ -764,7 +764,7 @@ git commit -m "feat(pi): add pi-finishing skill"
 - Consumes: `pi/skills/pi-using-skills/SKILL.md` (Task 1).
 - Produces: default-export extension registered in settings (Task 10); named exports `getBootstrapContent()`, `stripFrontmatter()`, `skillsDir` for tests.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `tests/pi-skills-extension.test.mjs` with exactly:
 
@@ -873,12 +873,12 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/pi-skills-extension.test.mjs`
 Expected: FAIL — module not found (`pi/extensions/pi-skills.ts` does not exist).
 
-- [ ] **Step 3: Write the extension**
+- [x] **Step 3: Write the extension**
 
 Create `pi/extensions/pi-skills.ts` with exactly:
 
@@ -986,12 +986,12 @@ export default function piSkillsExtension(pi: ExtensionAPI) {
 }
 ```
 
-- [ ] **Step 4: Format and verify it passes**
+- [x] **Step 4: Format and verify it passes**
 
 Run: `npx prettier --write pi/extensions/pi-skills.ts tests/pi-skills-extension.test.mjs && node tests/pi-skills-extension.test.mjs`
 Expected: all `ok`, exit 0. Also run `node tests/pi-skills.test.mjs` — still green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pi/extensions/pi-skills.ts tests/pi-skills-extension.test.mjs
@@ -1008,7 +1008,7 @@ git commit -m "feat(pi): pi-skills extension - skill discovery + bootstrap injec
 - Modify: `pi/settings.example.json` (drop upstream superpowers, add the extension)
 - Modify: `pi/README.md` (workflow-layer section)
 
-- [ ] **Step 1: Add the tests to the runner**
+- [x] **Step 1: Add the tests to the runner**
 
 In `tests/run.sh`, after the `explore-upstream-drift.test.mjs` line, add:
 
@@ -1021,17 +1021,17 @@ printf '\n'
 node "$HERE/pi-skills-extension.test.mjs"
 ```
 
-- [ ] **Step 2: Run the runner to verify the new suites are wired in**
+- [x] **Step 2: Run the runner to verify the new suites are wired in**
 
 Run: `sh tests/run.sh`
 Expected: every suite green, including the two new ones, exit 0. (If any pre-existing suite fails, stop and report — do not proceed on a red baseline.)
 
-- [ ] **Step 3: Update `pi/settings.example.json`**
+- [x] **Step 3: Update `pi/settings.example.json`**
 
 - Remove the line `"git:github.com/obra/superpowers",` from `packages`.
 - Add `"~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-skills.ts"` to `extensions` (after `statusline.ts`).
 
-- [ ] **Step 4: Update `pi/README.md`**
+- [x] **Step 4: Update `pi/README.md`**
 
 Replace the "What runs the workflow" section — the paragraph beginning `The pi workflow layer is **upstream [obra/superpowers]...` and the blockquote that follows it (through `See "History" below.`) — with:
 
@@ -1064,12 +1064,12 @@ And add this bullet to the glue list, before `ai-memory.ts`:
   after compaction, so the skill-dispatch rule survives the whole session.
 ```
 
-- [ ] **Step 5: Verify everything**
+- [x] **Step 5: Verify everything**
 
 Run: `npx prettier --write tests/run.sh pi/settings.example.json pi/README.md && sh tests/run.sh`
 Expected: all suites green, exit 0. Then run `node -e "JSON.parse(require('node:fs').readFileSync('pi/settings.example.json','utf8')); console.log('valid json')"` — prints `valid json`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add tests/run.sh pi/settings.example.json pi/README.md
