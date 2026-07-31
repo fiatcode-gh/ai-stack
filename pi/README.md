@@ -149,6 +149,37 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
 
+`pi-web-access` reads a **second** config file, which `settings.json` does not
+carry — copy `web-search.example.json` to `~/.pi/web-search.json`. Note the path:
+`~/.pi/`, **not** `~/.pi/agent/` alongside `settings.json`. It pins search to the
+two backends that cost nothing and synthesize nothing:
+
+- **`workflow: "none"`** — raw results. The default `summary-review` opens a
+  browser curator and drafts a summary with `summaryModel`; `auto-summary` skips
+  the curator but still spends that model call. `none` skips both, so a search
+  costs no tokens beyond the results themselves.
+- **`searchRouting`** — Exa first, AnySearch on `transient`/`quota`/`network`
+  failure. Both are keyless, and both assemble their answer locally as
+  `snippet` + `Source: title (url)` rather than calling an LLM. Exa only reaches
+  its `api.exa.ai/answer` synthesis endpoint when an `exaApiKey` **is**
+  configured; keyless, it takes the MCP path and formats results itself. The
+  fallback exists because that MCP endpoint rate-limits with a 429.
+- **No `provider` key, deliberately.** A single-provider field takes precedence
+  over `searchRouting`, so setting both would silently disable the fallback.
+  Leaving the route to `auto` is also wrong here: `auto` tries OpenAI first
+  whenever it is reachable, and Codex auth makes it reachable — OpenAI
+  synthesizes server-side, which is the thing this config exists to avoid.
+
+  > Three traps worth recording. (1) `searchModel` is **not** a general
+  > "which model runs search" setting — it is only the Gemini API model id, spliced
+  > into `.../models/<searchModel>:generateContent`, so a non-Gemini value there is
+  > dead config that breaks the Gemini provider if a key is ever added. (2)
+  > `/curator` and **Ctrl+Shift+S** rewrite `workflow` in the live file, so a
+  > stray keypress silently restores the curator; rebind `shortcuts.curate` to
+  > pin it. (3) AnySearch sends only `{ query, max_results }` — `recencyFilter`,
+  > `domainFilter` and `includeContent` are ignored whenever the fallback is
+  > serving, though Exa honors all three.
+
 Plus the shared skill links and two Pi-specific symlinks — a per-file one for
 the global doctrine, and a whole-directory one for the agent definitions:
 
