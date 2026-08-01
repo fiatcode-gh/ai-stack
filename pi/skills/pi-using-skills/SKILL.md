@@ -11,7 +11,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 ## How to use a skill
 
 1. Open the skill with `read`: `<skills-dir>/<skill-name>/SKILL.md`.
-   The skills directory is named at the end of this bootstrap.
+   Use that exact directory - unrelated skills live elsewhere.
 2. Announce: "Using <skill-name> to <purpose>".
 3. Follow every step in order. Do not skip steps.
 

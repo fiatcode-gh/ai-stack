@@ -51,6 +51,14 @@ check(
   "bootstrap has no frontmatter",
   !bootstrap.includes("name: pi-using-skills"),
 );
+check(
+  "bootstrap resolves the <skills-dir> placeholder",
+  !bootstrap.includes("<skills-dir>"),
+);
+check(
+  "bootstrap carries the absolute skill read path",
+  bootstrap.includes(`${skillsDir}/<skill-name>/SKILL.md`),
+);
 
 const handlers = {};
 piSkills({ on: (event, fn) => (handlers[event] = fn) });

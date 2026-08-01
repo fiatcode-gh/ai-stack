@@ -22,7 +22,12 @@ export function stripFrontmatter(content: string): string {
 export function getBootstrapContent(): string | null {
   if (cachedBootstrap !== undefined) return cachedBootstrap;
   try {
-    const body = stripFrontmatter(readFileSync(bootstrapSkillPath, "utf8"));
+    // Substitute the placeholder with the real directory: two skill trees exist
+    // on this harness (pi/skills/ and ~/.agents/skills/), and a bootstrap that
+    // only points at the path gets guessed wrong.
+    const body = stripFrontmatter(
+      readFileSync(bootstrapSkillPath, "utf8"),
+    ).replaceAll("<skills-dir>", skillsDir);
     cachedBootstrap = `<EXTREMELY_IMPORTANT>
 ${BOOTSTRAP_MARKER}
 
