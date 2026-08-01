@@ -29,9 +29,9 @@ ai-stack/
 
 `shared/skills/` is the single source of truth. Claude Code's marketplace paths inside
 this repo (`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to
-them, while Pi discovers one `~/.agents/skills/<name>` link per
-canonical skill. Edits happen in `shared/skills/`; both harnesses pick up the
-change.
+them, while Pi reads the directory in place — `pi/extensions/pi-skills.ts`
+registers it alongside the `pi-*` workflow set. Edits happen in
+`shared/skills/`; both harnesses pick up the change.
 
 Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
 refers to the harness's native skill mechanism, and sibling-skill references
@@ -97,18 +97,20 @@ Install:
 
 ### Shared skills — Pi
 
-Pi natively discovers user skills from `~/.agents/skills/`.
-Link each canonical skill there so unrelated cross-agent skills can coexist:
+No install step. `pi/extensions/pi-skills.ts` registers `shared/skills/` in
+place, next to the `pi-*` workflow set, so a new directory under
+`shared/skills/` is live on the next session with nothing to re-link.
 
-```sh
-mkdir -p ~/.agents/skills
-for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do
-  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
-done
-```
+> This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
+> That path is the [Agent Skills standard](https://agentskills.io/specification)
+> location, and it earned its keep while Codex and OpenCode read it too; once
+> both were dropped it served Pi alone, needed a manual re-link per new skill,
+> and left two unrelated skill trees on disk for an agent to confuse. The
+> trade is deliberate: discovery now has a single owner, so a broken
+> `pi-skills.ts` costs every skill rather than just the `pi-*` ones.
 
-Claude Code remains on the local marketplace below; it does not currently
-document `~/.agents/skills/` as a discovery source.
+Claude Code stays on the local marketplace below; it does not read
+`shared/skills/` directly.
 
 ### Pi
 
@@ -117,27 +119,28 @@ Minimal adapter — a thin port of the `weft` hook layer onto the
 the same single-source-of-truth wiring both harnesses use.
 
 Install: the extension/package settings in `~/.pi/agent/settings.json` (merge
-with whatever's there), shared skill links, plus one AGENTS.md symlink. See [`pi/README.md`](./pi/README.md)
+with whatever's there), plus one AGENTS.md symlink. See [`pi/README.md`](./pi/README.md)
 for the full instructions.
 
 What it does:
 
-- **Skills** — discovered natively from `~/.agents/skills/`.
-Pi implements the [Agent Skills standard](https://agentskills.io/specification),
-so the same SKILL.md files work across both harnesses with no per-harness
-edits. Two SKILL.md files lost their Claude-Code-specific tool names in favor
-of harness-agnostic phrasing when this adapter landed — keep them out going
-forward.
+- **Skills** — `pi/extensions/pi-skills.ts` registers both trees ai-stack owns:
+  `pi/skills/` (the `pi-*` workflow set) and `shared/skills/`. Pi implements the
+  [Agent Skills standard](https://agentskills.io/specification), so the same
+  SKILL.md files work across both harnesses with no per-harness edits. Two
+  SKILL.md files lost their Claude-Code-specific tool names in favor of
+  harness-agnostic phrasing when this adapter landed — keep them out going
+  forward.
 - **Doctrine** — `shared/agents/GLOBAL.md` is symlinked to
-`~/.pi/agent/AGENTS.md` (pi reads it natively).
+  `~/.pi/agent/AGENTS.md` (pi reads it natively).
 - **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
-`shared/hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
-appends `~/Documents/fiat-codex/pages/AI Memory.md` to the system
-prompt on every turn. Silent no-op when the hub is missing or empty —
-same failure-mode contract as the shell hook. `recall-memory` is the
-on-demand depth layer, same as on the other harnesses.
+  `shared/hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
+  appends `~/Documents/fiat-codex/pages/AI Memory.md` to the system
+  prompt on every turn. Silent no-op when the hub is missing or empty —
+  same failure-mode contract as the shell hook. `recall-memory` is the
+  on-demand depth layer, same as on the other harnesses.
 - **Not** a `pi install`-able package. ai-stack stays a directory repo so both
-harnesses share one artifact.
+  harnesses share one artifact.
 
 ## Identity
 

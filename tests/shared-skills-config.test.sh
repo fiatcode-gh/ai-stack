@@ -19,27 +19,42 @@ else
 	fail "Pi settings still contain a skills entry"
 fi
 
+# ~/.agents/skills/ is retired. It was the Agent Skills standard path shared
+# with Codex and OpenCode; once both were dropped it served pi alone, and every
+# new directory under shared/skills/ needed a symlink re-run nobody guarded.
+# pi/extensions/pi-skills.ts registers both trees directly instead, so these
+# guards assert the symlink farm has not crept back into the docs.
+# Match the install *commands*, not the word — both READMEs keep a prose note
+# explaining the retirement, and that note is wanted, not a regression.
 for file in "$ROOT/README.md" "$ROOT/pi/README.md"; do
 	label=${file#"$ROOT/"}
-	if grep -Fqx 'mkdir -p ~/.agents/skills' "$file" &&
-		grep -Fqx 'for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do' "$file" &&
-		grep -Fqx '  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"' "$file"; then
-		pass "$label documents canonical shared skill links"
+	if grep -Eq '^[[:space:]]*(mkdir|ln)[^#]*\.agents/skills' "$file"; then
+		fail "$label still bootstraps the retired ~/.agents/skills/ symlinks"
 	else
-		fail "$label omits canonical shared skill links"
+		pass "$label carries no ~/.agents/skills/ bootstrap"
 	fi
 done
 
-# OpenCode support was dropped (pi replaced it), so the two guards that lived
-# here — no `weft-*` skill aliases, no installs into
-# ~/.config/opencode/skills/ — would now pass vacuously and assert nothing.
-# This one keeps the underlying rule alive against the harnesses that remain:
-# no harness gets its own private skill directory, because ~/.agents/skills/
-# is the single shared discovery path.
-if grep -Eq 'ln -s.*~/\.(config|codex|claude)/[a-z]*/?skills/' "$ROOT/README.md"; then
+# The rule the retired path used to enforce, kept alive: no harness gets its own
+# private copy of the skills. One canonical source (shared/skills/), consumed in
+# place — by pi through the extension, by Claude Code through the marketplace.
+if grep -Eq 'ln -s.*~/\.(config|codex|claude|agents)/[a-z]*/?skills/' "$ROOT/README.md"; then
 	fail "README installs skills into a harness-private directory"
 else
-	pass "README keeps skills in the shared ~/.agents/skills/ path"
+	pass "README consumes shared/skills/ in place, no per-harness copies"
+fi
+
+# Discovery has one owner now, so assert the extension actually registers the
+# shared tree — without this, dropping the symlinks would silently take the
+# weft/forgejo/blog-post skills off pi entirely.
+if node -e '
+const src = require("fs").readFileSync(process.argv[1], "utf8");
+if (!/sharedSkillsDir\s*=\s*resolve\(/.test(src)) process.exit(1);
+if (!/skillPaths:\s*\[\s*skillsDir,\s*sharedSkillsDir/.test(src)) process.exit(1);
+' "$ROOT/pi/extensions/pi-skills.ts"; then
+	pass "pi-skills.ts registers both the pi-* and shared skill trees"
+else
+	fail "pi-skills.ts no longer registers shared/skills/"
 fi
 
 printf '\n'

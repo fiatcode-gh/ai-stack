@@ -1,6 +1,11 @@
-// Registers the slim pi-* skill set (pi/skills/) and injects the
-// pi-using-skills bootstrap into context at session start and after
-// compaction. Modeled on obra/superpowers' .pi extension, simplified.
+// Registers both skill trees ai-stack owns — the slim pi-* workflow set
+// (pi/skills/) and the harness-agnostic shared skills (shared/skills/) — and
+// injects the pi-using-skills bootstrap at session start and after compaction.
+// Registering here replaces the retired ~/.agents/skills/ symlink farm: that
+// path was the Agent Skills standard location shared with Codex and OpenCode,
+// and once both were dropped it was a single-consumer indirection that also had
+// to be re-linked by hand whenever shared/skills/ gained a directory.
+// Modeled on obra/superpowers' .pi extension, simplified.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +15,7 @@ const BOOTSTRAP_MARKER = "pi-using-skills bootstrap";
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 export const skillsDir = resolve(extensionDir, "../skills");
+export const sharedSkillsDir = resolve(extensionDir, "../../shared/skills");
 const bootstrapSkillPath = resolve(skillsDir, "pi-using-skills", "SKILL.md");
 
 let cachedBootstrap: string | null | undefined;
@@ -72,7 +78,9 @@ function firstNonCompactionSummaryIndex(messages: unknown[]): number {
 export default function piSkillsExtension(pi: ExtensionAPI) {
   let injectBootstrap = true;
 
-  pi.on("resources_discover", async () => ({ skillPaths: [skillsDir] }));
+  pi.on("resources_discover", async () => ({
+    skillPaths: [skillsDir, sharedSkillsDir],
+  }));
   pi.on("session_start", async () => {
     injectBootstrap = true;
   });

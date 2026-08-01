@@ -146,12 +146,14 @@ expired`, `curl missing`), and a transient failure — including a Cloudflare
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **Skills** — discovered natively from `~/.agents/skills/`.
-  The links in that directory point back to ai-stack's canonical `shared/skills/`
-  directories. Claude Code reads the same sources through its local marketplace
-  instead.
+- **Skills** — nothing to install. `pi-skills.ts` registers both
+  `pi/skills/` (the `pi-*` workflow set) and the canonical `shared/skills/`
+  in place, so a new skill directory is live next session with no re-linking.
+  Claude Code reads the same `shared/skills/` sources through its local
+  marketplace instead. The former `~/.agents/skills/` symlink farm is retired
+  (see the top-level [README](../README.md#shared-skills--pi) for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `pi-skills.ts` (the workflow layer).
+  `pi-skills.ts` (the workflow layer **and** skill discovery for both trees).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
@@ -187,20 +189,24 @@ two backends that cost nothing and synthesize nothing:
   > `domainFilter` and `includeContent` are ignored whenever the fallback is
   > serving, though Exa honors all three.
 
-Plus the shared skill links and two Pi-specific symlinks — a per-file one for
-the global doctrine, and a whole-directory one for the agent definitions:
+`pi-mcp-adapter` reads a **third** config file, also outside `settings.json`:
+MCP servers live at `~/.pi/agent/mcp.json` (the adapter's "Pi global override"
+layer, or `$PI_CODING_AGENT_DIR/mcp.json` when that is set). The adapter also
+reads the tool-agnostic `~/.agents/mcp.json` at lower precedence — that is
+where this config used to live, and it moved here when `~/.agents/` was retired
+(2026-08-01). It holds a plaintext API key, so it stays out of this repo:
+untracked, machine-local, no example file.
+
+Plus two Pi-specific symlinks — a per-file one for the global doctrine, and a
+whole-directory one for the agent definitions (skills need none; `pi-skills.ts`
+registers them):
 
 ```sh
-mkdir -p ~/.agents/skills
-for skill in ~/Development/Projects/fiatcode/ai-stack/shared/skills/*; do
-  ln -sfn "$skill" "$HOME/.agents/skills/$(basename "$skill")"
-done
-
 ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
 ```
 
-The second command links the whole `agents/` directory, not a single file — the
+The second links the whole `agents/` directory, not a single file — the
 `-n` matters on re-runs: without it, `ln -sf` would dereference the existing
 `~/.pi/agent/agents` symlink and nest a new link _inside_ the target directory
 instead of replacing it.
@@ -216,9 +222,9 @@ dispatches those names, so pinning models there did nothing (Report I, §5).
 
 ## Not a pi package
 
-ai-stack stays a directory repo. Pi consumes skills through native
-`~/.agents/skills/` discovery and consumes extensions through settings, not a
-`pi install` manifest. See the top-level [README](../README.md).
+ai-stack stays a directory repo. Pi consumes skills through `pi-skills.ts`'s
+`resources_discover` registration and consumes extensions through settings, not
+a `pi install` manifest. See the top-level [README](../README.md).
 
 ## History
 
