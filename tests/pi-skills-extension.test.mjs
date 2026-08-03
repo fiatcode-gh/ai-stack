@@ -5,7 +5,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import piSkills, {
   getBootstrapContent,
-  sharedSkillsDir,
   skillsDir,
   stripFrontmatter,
 } from "../pi/extensions/pi-skills.ts";
@@ -69,20 +68,14 @@ check(
 );
 const resources = await handlers.resources_discover();
 check(
-  "resources_discover registers pi/skills",
-  Array.isArray(resources.skillPaths) && resources.skillPaths[0] === skillsDir,
+  "resources_discover registers only the pi-* tree",
+  Array.isArray(resources.skillPaths) &&
+    resources.skillPaths.length === 1 &&
+    resources.skillPaths[0] === skillsDir,
 );
 check(
-  "sharedSkillsDir points at shared/skills",
-  sharedSkillsDir === path.resolve(here, "../shared/skills"),
-);
-check(
-  "resources_discover also registers shared/skills",
-  resources.skillPaths.includes(sharedSkillsDir),
-);
-check(
-  "resources_discover registers exactly the two trees",
-  resources.skillPaths.length === 2,
+  "shared/skills stays out of the extension (settings.json owns it)",
+  !JSON.stringify(resources.skillPaths).includes("shared"),
 );
 
 const fresh = [{ role: "user", content: "hi" }];

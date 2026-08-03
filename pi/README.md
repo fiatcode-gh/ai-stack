@@ -146,14 +146,16 @@ expired`, `curl missing`), and a transient failure — including a Cloudflare
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **Skills** — nothing to install. `pi-skills.ts` registers both
-  `pi/skills/` (the `pi-*` workflow set) and the canonical `shared/skills/`
-  in place, so a new skill directory is live next session with no re-linking.
-  Claude Code reads the same `shared/skills/` sources through its local
-  marketplace instead. The former `~/.agents/skills/` symlink farm is retired
-  (see the top-level [README](../README.md#shared-skills--pi) for why).
+- **Skills** — the `skills` array registers the canonical `shared/skills/`
+  in place through pi's native discovery, so a new skill directory is live
+  next session with no re-linking. The `pi-*` workflow set ships with the
+  `pi-skills.ts` extension instead. Claude Code reads the same
+  `shared/skills/` sources through its local marketplace. The former
+  `~/.agents/skills/` symlink farm is retired (see the top-level
+  [README](../README.md#shared-skills--pi) for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `pi-skills.ts` (the workflow layer **and** skill discovery for both trees).
+  `pi-skills.ts` (the workflow layer: `pi-*` skill discovery **and** the
+  bootstrap injection).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).

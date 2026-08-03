@@ -97,17 +97,20 @@ Install:
 
 ### Shared skills — Pi
 
-No install step. `pi/extensions/pi-skills.ts` registers `shared/skills/` in
-place, next to the `pi-*` workflow set, so a new directory under
-`shared/skills/` is live on the next session with nothing to re-link.
+No install step. The `skills` array in `pi/settings.example.json` registers
+`shared/skills/` in place through pi's native discovery, so a new directory
+under `shared/skills/` is live on the next session with nothing to re-link.
+The `pi-*` workflow set stays with the `pi-skills.ts` extension, which also
+injects its bootstrap.
 
 > This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
 > That path is the [Agent Skills standard](https://agentskills.io/specification)
 > location, and it earned its keep while Codex and OpenCode read it too; once
 > both were dropped it served Pi alone, needed a manual re-link per new skill,
-> and left two unrelated skill trees on disk for an agent to confuse. The
-> trade is deliberate: discovery now has a single owner, so a broken
-> `pi-skills.ts` costs every skill rather than just the `pi-*` ones.
+> and left two unrelated skill trees on disk for an agent to confuse. Moving
+> shared discovery into plain settings (2026-08-03) reversed the consolidation
+> trade: a broken `pi-skills.ts` now costs the `pi-*` set and the bootstrap,
+> not every skill.
 
 Claude Code stays on the local marketplace below; it does not read
 `shared/skills/` directly.
@@ -124,8 +127,10 @@ for the full instructions.
 
 What it does:
 
-- **Skills** — `pi/extensions/pi-skills.ts` registers both trees ai-stack owns:
-  `pi/skills/` (the `pi-*` workflow set) and `shared/skills/`. Pi implements the
+- **Skills** — the two trees ai-stack owns register by different owners:
+  `pi/extensions/pi-skills.ts` registers `pi/skills/` (the `pi-*` workflow
+  set, with its bootstrap injection), and the settings.json `skills` array
+  registers `shared/skills/` through pi's native discovery. Pi implements the
   [Agent Skills standard](https://agentskills.io/specification), so the same
   SKILL.md files work across both harnesses with no per-harness edits. Two
   SKILL.md files lost their Claude-Code-specific tool names in favor of

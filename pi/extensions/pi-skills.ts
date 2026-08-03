@@ -1,10 +1,14 @@
-// Registers both skill trees ai-stack owns — the slim pi-* workflow set
-// (pi/skills/) and the harness-agnostic shared skills (shared/skills/) — and
-// injects the pi-using-skills bootstrap at session start and after compaction.
-// Registering here replaces the retired ~/.agents/skills/ symlink farm: that
-// path was the Agent Skills standard location shared with Codex and OpenCode,
-// and once both were dropped it was a single-consumer indirection that also had
-// to be re-linked by hand whenever shared/skills/ gained a directory.
+// Registers the slim pi-* workflow set (pi/skills/) and injects the
+// pi-using-skills bootstrap at session start and after compaction. The
+// harness-agnostic shared skills (shared/skills/) are deliberately NOT
+// registered here: they go through pi's native settings.json `skills`
+// array (see pi/settings.example.json), so they need no extension code
+// in the loop and a broken extension costs the pi-* set, not every
+// skill. Registering in-extension replaced the retired ~/.agents/skills/
+// symlink farm: that path was the Agent Skills standard location shared
+// with Codex and OpenCode, and once both were dropped it was a
+// single-consumer indirection that also had to be re-linked by hand
+// whenever a skill tree gained a directory.
 // Modeled on obra/superpowers' .pi extension, simplified.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -15,7 +19,6 @@ const BOOTSTRAP_MARKER = "pi-using-skills bootstrap";
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 export const skillsDir = resolve(extensionDir, "../skills");
-export const sharedSkillsDir = resolve(extensionDir, "../../shared/skills");
 const bootstrapSkillPath = resolve(skillsDir, "pi-using-skills", "SKILL.md");
 
 let cachedBootstrap: string | null | undefined;
@@ -28,9 +31,10 @@ export function stripFrontmatter(content: string): string {
 export function getBootstrapContent(): string | null {
   if (cachedBootstrap !== undefined) return cachedBootstrap;
   try {
-    // Substitute the placeholder with the real directory. Two registered trees
-    // sit side by side (pi/skills/ and shared/skills/), so a bootstrap that
-    // merely points at "its" directory gets resolved to the wrong one.
+    // Substitute the placeholder with the real directory. Other skill
+    // trees (shared/skills/ via settings.json) sit in the same session,
+    // so a bootstrap that merely points at "its" directory could be
+    // resolved to the wrong one.
     const body = stripFrontmatter(
       readFileSync(bootstrapSkillPath, "utf8"),
     ).replaceAll("<skills-dir>", skillsDir);
@@ -79,7 +83,7 @@ export default function piSkillsExtension(pi: ExtensionAPI) {
   let injectBootstrap = true;
 
   pi.on("resources_discover", async () => ({
-    skillPaths: [skillsDir, sharedSkillsDir],
+    skillPaths: [skillsDir],
   }));
   pi.on("session_start", async () => {
     injectBootstrap = true;

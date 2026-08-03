@@ -8,6 +8,9 @@
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/statusline.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-skills.ts"
   ],
+  "skills": [
+    "~/Development/Projects/fiatcode/ai-stack/shared/skills"
+  ],
   "packages": [
     "npm:@tintinweb/pi-subagents",
     "npm:@juicesharp/rpiv-todo",
