@@ -12,6 +12,9 @@ as reference.
 
 ## The cycle
 
+0. SAFETY NET - touching files with existing tests? Run them first,
+   record the baseline. Baseline red: stop and report as pre-existing
+   failure. Do not quietly fix unrelated failures.
 1. RED - write one minimal test for one behavior. Clear name. Test
    real code, not mocks, unless unavoidable.
 2. Run the test. Watch it fail. Confirm it fails because the feature
@@ -21,8 +24,10 @@ as reference.
    features, no options nobody asked for.
 4. Run the test. Watch it pass. Run the whole suite - everything else
    stays green. Output clean, no warnings.
-5. REFACTOR - remove duplication, improve names. Tests stay green.
-6. Repeat for the next behavior.
+5. Reached green by hardcoding or guessing? Add one test with
+   different data that forces the real logic.
+6. REFACTOR - remove duplication, improve names. Tests stay green.
+7. Repeat for the next behavior.
 
 ## Rules
 

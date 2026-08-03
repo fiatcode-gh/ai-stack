@@ -37,6 +37,7 @@ const EXPECTED = {
   "pi-tdd": [
     "NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST",
     "Watch it fail",
+    "SAFETY NET",
   ],
   "pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
   "pi-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
@@ -47,11 +48,17 @@ const EXPECTED = {
     "fix round",
     "no test framework",
     "not all review",
+    "dual review",
   ],
-  "pi-finishing": ["Merge back to", "discard", "full test suite"],
+  "pi-finishing": ["Merge back to", "discard", "full test suite", "400 changed lines"],
 };
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
+
+// Default weight budget per skill. Named exceptions carry the reason.
+// pi-executing-plans holds the dispatch protocol, direct mode, and the
+// dual-review rules; they do not compress further without losing meaning.
+const LINE_CAPS = { "pi-executing-plans": 85 };
 
 for (const [name, mustContain] of Object.entries(EXPECTED)) {
   const file = path.join(skillsDir, name, "SKILL.md");
@@ -59,7 +66,8 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
   check(`${name}: SKILL.md exists`, exists);
   if (!exists) continue;
   const text = readFileSync(file, "utf8");
-  check(`${name}: <= 80 lines`, text.split("\n").length <= 80);
+  const cap = LINE_CAPS[name] ?? 80;
+  check(`${name}: <= ${cap} lines`, text.split("\n").length <= cap);
   const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
   check(`${name}: has frontmatter`, Boolean(fm));
   check(

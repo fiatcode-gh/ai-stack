@@ -9,15 +9,23 @@ description: Use when implementation is complete and reviewed and the branch mus
 
 1. Run the full test suite now. Failures: stop, report them, fix
    before anything else. The menu comes only after a green suite.
-2. Confirm the base branch (usually main). Unsure? Ask: "This branch
+2. Spec file exists? Compare the final diff against it; update the
+   spec to what was actually built, commit it (`docs:`). A deliberate
+   divergence gets one sentence of reason.
+3. Measure the change: `git diff <base>...<branch> --stat`. More
+   than 400 changed lines: say so. Add a fourth menu option: split
+   into smaller branches first.
+4. Confirm the base branch (usually main). Unsure? Ask: "This branch
    split from <guess> - correct?".
-3. Present exactly these options and wait for the answer:
+5. Present exactly these options and wait for the answer:
 
    1. Merge back to <base> locally
    2. Push and create a Pull Request
    3. Keep the branch as-is
+   4. Split into smaller branches first (only offered when the diff
+      exceeds 400 changed lines)
 
-4. Execute the choice:
+6. Execute the choice:
    - Merge: `git checkout <base> && git pull && git merge <branch>`,
      then run the full test suite on the merged result. Green:
      `git branch -d <branch>`. Red: stop and investigate - nothing
@@ -25,6 +33,8 @@ description: Use when implementation is complete and reviewed and the branch mus
    - PR: `git push -u origin <branch>`, open the PR with the forge
      CLI (`tea` for git.fiatcode.dev, `gh` for GitHub), report the URL.
    - Keep: report the branch name and stop.
+   - Split: agree the split point with the user, branch the first
+     slice, then run pi-finishing again on the slice.
 
 ## Rules
 

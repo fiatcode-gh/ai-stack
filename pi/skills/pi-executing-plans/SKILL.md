@@ -11,9 +11,11 @@ implement and review; you dispatch, judge, and track progress.
 If the user asks for direct execution instead (no subagents, ceremony
 scaled to a small task), follow their choice: implement each task
 yourself under pi-tdd, then still dispatch ONE reviewer over the whole
-branch before pi-finishing. Direct mode drops per-task review,
-not all review. Build and lint gates are not a review - they say
-nothing about spec compliance or design.
+branch before pi-finishing (the dual-review step below applies).
+Direct mode drops per-task review, not all review. Build and lint
+gates are not a review - they say nothing about spec compliance or
+design. Commit per delivered behavior unit: one purpose per commit,
+tests with the code they verify, never by file type.
 
 ## Setup
 
@@ -57,7 +59,8 @@ nothing about spec compliance or design.
 
 ## Dispatch rules
 
-- One dispatch at a time, always sequential. Never parallel or batched.
+- One dispatch at a time, always sequential. Never parallel or
+  batched; the read-only dual review is the single exception.
 - Always pass `model` explicitly. The rung names map to concrete
   models in the model ladder in your context.
 - Replace `<skills-dir>` with the skills directory from your bootstrap.
@@ -67,9 +70,12 @@ nothing about spec compliance or design.
 
 ## After the last task
 
-1. Dispatch a final whole-branch review on the top ladder rung: same
-   reviewer prompt over MERGE_BASE..HEAD, plus the recorded Minor
-   findings for triage.
-2. One fix dispatch for all findings, one re-review. Residual findings
+1. High-risk branch (auth, payments, migrations, deletions, security)?
+   Suggest dual review: TWO top-rung reviewers in parallel, same
+   prompt, blind to each other; merge and deduplicate. Declined or
+   not high-risk: ONE reviewer. Fix rounds: ONE reviewer, never loop.
+2. Dispatch the final whole-branch review on the top rung: same prompt
+   over MERGE_BASE..HEAD, plus the recorded Minor findings for triage.
+3. One fix dispatch for all findings, one re-review. Residual findings
    go to the user.
-3. Read pi-finishing and follow it.
+4. Read pi-finishing and follow it.
