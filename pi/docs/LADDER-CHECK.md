@@ -86,8 +86,8 @@ the unit test instead, so nothing is left unverified.
 ## Reading the answer
 
 **A pass looks byte-exact in prose.** Em dashes survive as `—`, and the
-distinctive tails reproduce (`Thinking cannot be disabled on this model.`,
-`the flash tier: cheap and fast`). That exactness is the signal — a
+distinctive tails reproduce (`the flash tier: cheap and fast`). That
+exactness is the signal — a
 confabulating model gets the model *names* right and the wording wrong.
 
 **Missing backticks and renumbered rungs are rendering artifacts, not
@@ -112,3 +112,8 @@ the plan entitles. A manual `/model` pick will therefore stay inside the
 entitlement. The ladder's "Dispatch only models from this list" clause is the
 belt to those suspenders for *subagent dispatch*. See the Qwen Token Plan
 specifics note in [README.md](README.md).
+
+A non-rung session on a catalogued provider — e.g. `qwen-token-plan`'s default
+`deepseek-v4-flash-0731` — injects the single-model directive under a different
+heading, so this prompt's question 1 answers `ABSENT`. That is the correct
+result, not a failure.

@@ -40,7 +40,7 @@ Alongside the skills, pi/ carries the harness glue:
   keyed off `ctx.model.provider`: on an `openai-codex` model it lists GPT-5.6
   **Sol** (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
   **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on a
-  `qwen-token-plan` model, **qwen3.8-max-preview** (newest generation, `max`
+  `qwen-token-plan` model, **qwen3.8-max** (newest generation, `max`
   tier) → **qwen3.7-max** (the middle rung) → **qwen3.6-flash** (cheap
   mechanical-work floor); on any other provider it injects nothing at all,
   rather than naming models the session cannot spend on. Because `before_agent_start` fires
@@ -48,7 +48,11 @@ Alongside the skills, pi/ carries the harness glue:
   restart. Both providers have three rungs, so a skill's mid-tier floor maps to a
   named model — Terra on Codex, `qwen3.7-max` on the Qwen plan — with the cheap
   rung sitting below it; escalation to the top rung is for real risk, not every
-  review. No rung carries a capability claim its vendor has not published.
+  review. A session on a qwen-token-plan model that is not one of the three
+  rungs — the default `deepseek-v4-flash-0731`, plus `deepseek-v4-pro`,
+  `glm-5.2`, `qwen3.7-plus` — gets a single-model directive instead of the
+  ladder: the session model is the dispatch target. No rung carries a
+  capability claim its vendor has not published.
   Provider-specific knowledge, so it lives here — **not** in
   the shared `shared/agents/GLOBAL.md`, which Claude Code also reads on
   a different model.
@@ -62,8 +66,9 @@ Alongside the skills, pi/ carries the harness glue:
   > Token Plan is ordered on Qwen's own naming — generation
   > (3.8 > 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes
   > credit deduction coefficients only on the console subscription page and
-  > every `qwen-token-plan` entry reports `cost: 0`. Its `qwen3.8-max-preview`
-  > badges ("Limited-time 10x Boost", "Night 20% Off") are recorded here and in
+  > every `qwen-token-plan` entry reports `cost: 0`. The preview sibling
+  > `qwen3.8-max-preview` is entitled but unranked — its badges
+  > ("Limited-time 10x Boost", "Night 20% Off") are recorded here and in
   > the module comment, never in the injected rungs, so a temporary credit claim
   > cannot go stale inside a system prompt. The real currency is plan quota,
   > which the registry does not carry.
@@ -79,12 +84,11 @@ Alongside the skills, pi/ carries the harness glue:
   > carries the verification date and a re-verify probe command to run when the
   > plan changes. One trap remains documented rather than patched, because
   > patching it would mean the same `pi.registerProvider` override and no safe
-  > in-line fix exists. `qwen3.8-max-preview` rejects `enable_thinking: false`
-  > outright, yet pi advertises thinking level `off` for it — its
-  > `thinkingLevelMap` nulls `minimal`/`high`/`max` but leaves `off` absent, and
-  > `getSupportedThinkingLevels` only filters nulls — so `/thinking off` on that
-  > model is a hard `400 invalid_parameter_error`, while `high` is safe but
-  > resolves _up_ to `xhigh`. There is also **no usage gauge** on this provider:
+  > in-line fix exists. Both `qwen3.8-max` and its preview sibling accept
+  > `enable_thinking: false` (verified 2026-08-03; the earlier `/thinking off`
+  > `400` is no longer reproducible), while `high` maps _up_ to `xhigh`
+  > through the `thinkingLevelMap`. There is also **no usage gauge** on this
+  > provider:
   > every API-key-reachable quota path 404s, and the only endpoints serving the
   > 5-hour/7-day credit windows need console cookies or an account-level
   > AccessKey rather than the key `pi /login` stores.

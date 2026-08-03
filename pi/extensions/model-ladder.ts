@@ -50,23 +50,29 @@
  * 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes credit
  * deduction coefficients only on the console subscription page, and every
  * qwen-token-plan entry reports cost 0 (the Token Plan is a subscription).
- * qwen3.8-max-preview is a Preview model currently under a
- * limited-time 10x Boost and a night discount, which plausibly make the
- * strongest rung also the cheapest; that pricing is deliberately NOT encoded in
- * the rungs, because a limited-time credit claim injected into every system
- * prompt goes stale silently. While the boost lasts, an agent following the
- * doctrine sends bulk work to qwen3.6-flash rather than the discounted top rung
- * — a missed saving, never a wrong dispatch, and nothing to undo when the
- * promotion ends. The plan also grants glm-5.2 and deepseek-v4-pro, both
- * deliberately unlisted: neither can be ranked against the Qwen rungs from any
- * published source. glm-5.2 was additionally the zai top rung while zai was
- * authenticated here, keeping one model name out of two quota pools; that reason
- * expired with zai, the ranking one did not. The plan grants eight text models;
- * pi's bundled catalog is replaced by `qwen-token-plan-catalog.ts` (see that
- * file's header for the dated probe), so `/model` already lists only the
- * entitlement. The "Dispatch only models from this list" clause is the belt
- * to those suspenders. Verified 2026-07-30 against GET
- * /compatible-mode/v1/models on the live key.
+ * qwen3.8-max is the GA release of the preview generation; its preview sibling
+ * qwen3.8-max-preview is still entitled (verified 2026-08-03) and selectable
+ * via /model, but deliberately not ranked — the GA supersedes it as the
+ * dispatch flagship. The preview's limited-time 10x Boost and night discount
+ * stay unencoded in the rungs for the same reason as before: a limited-time
+ * credit claim injected into every system prompt goes stale silently. The plan
+ * also grants glm-5.2 and deepseek-v4-pro, both deliberately unlisted: neither
+ * can be ranked against the Qwen rungs from any published source. glm-5.2 was
+ * additionally the zai top rung while zai was authenticated here, keeping one
+ * model name out of two quota pools; that reason expired with zai, the ranking
+ * one did not. The plan grants eight text models; pi's bundled catalog is
+ * replaced by `qwen-token-plan-catalog.ts` (see that file's header for the
+ * dated probe), so `/model` already lists only the entitlement. The "Dispatch
+ * only models from this list" clause is the belt to those suspenders.
+ * Verified 2026-08-03 against GET /compatible-mode/v1/models on the live key.
+ *
+ * A session whose live model is not one of its provider's rungs gets a
+ * single-model directive instead of the ladder: the session model is the
+ * dispatch target, and the ladder does not apply. This covers
+ * qwen-token-plan's default `deepseek-v4-flash-0731` and the other entitled
+ * non-rungs (`deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`). The check runs
+ * against the live model every turn, so a mid-session `/model` switch swaps
+ * the injection with no restart and no cached state.
  *
  * Ordering aside, both providers' rung IDs are checked against pi-ai's bundled
  * provider data only by hand. There is deliberately no drift test: a stale ref
@@ -89,6 +95,11 @@ export interface Catalog {
 	 * two-rung provider — it needs the deleted doctrine branch, not a made-up mid.
 	 */
 	mid: string;
+	/**
+	 * Bare model ids the rungs name, one per rung. A session whose live model is
+	 * not in this list gets the single-model directive instead of the ladder.
+	 */
+	rungIds: string[];
 }
 
 /**
@@ -104,20 +115,28 @@ export const CATALOGS: Record<string, Catalog> = {
 		].join("\n"),
 		cheapest: "openai-codex/gpt-5.6-luna",
 		mid: "openai-codex/gpt-5.6-terra",
+		rungIds: ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"],
 	},
 	"qwen-token-plan": {
 		rungs: [
-			"1. `qwen-token-plan/qwen3.8-max-preview` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work. Thinking cannot be disabled on this model.",
+			"1. `qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
 			"2. `qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
 			"3. `qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
 		].join("\n"),
 		cheapest: "qwen-token-plan/qwen3.6-flash",
 		mid: "qwen-token-plan/qwen3.7-max",
+		rungIds: ["qwen3.8-max", "qwen3.7-max", "qwen3.6-flash"],
 	},
 };
 
 const HEADING =
 	"# Models on this harness (most capable / most expensive → cheapest)";
+
+const SINGLE_MODEL_HEADING =
+	"# Models on this harness (single-model session)";
+
+const singleModelDirective = (provider: string, modelId: string): string =>
+	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; the plan's other models are selectable via /model but not used for dispatch.`;
 
 const doctrine = (cheapest: string, mid: string): string =>
 	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
@@ -128,17 +147,25 @@ This includes the \`Explore\` search agent, which carries no model of its own: d
 
 /**
  * The catalog block for `provider`, or null when there is nothing trustworthy
- * to say. Null means the caller injects nothing at all.
+ * to say. A non-rung model id replaces the ladder with the single-model
+ * directive; null means the caller injects nothing at all.
  */
-export function buildLadder(provider: string | undefined): string | null {
-	const catalog = provider ? CATALOGS[provider] : undefined;
+export function buildLadder(
+	provider: string | undefined,
+	modelId?: string,
+): string | null {
+	if (!provider) return null;
+	const catalog = CATALOGS[provider];
 	if (!catalog) return null;
+	if (modelId && !catalog.rungIds.includes(modelId)) {
+		return singleModelDirective(provider, modelId);
+	}
 	return `${HEADING}\n\n${catalog.rungs}\n\n${doctrine(catalog.cheapest, catalog.mid)}`;
 }
 
 export default function (pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event, ctx) => {
-		const ladder = buildLadder(ctx.model?.provider);
+		const ladder = buildLadder(ctx.model?.provider, ctx.model?.id);
 		if (!ladder) return;
 		return { systemPrompt: event.systemPrompt + `\n\n${ladder}\n` };
 	});
