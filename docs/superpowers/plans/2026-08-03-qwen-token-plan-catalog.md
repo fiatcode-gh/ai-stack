@@ -21,7 +21,7 @@
 
 **Files:** `pi/extensions/qwen-token-plan-catalog.ts` (create), `tests/qwen-token-plan-catalog.test.mjs` (create), `tests/run.sh` (modify).
 
-- [ ] Write the failing test — `tests/qwen-token-plan-catalog.test.mjs`:
+- [x] Write the failing test — `tests/qwen-token-plan-catalog.test.mjs`:
 
 ```mjs
 // Tests for pi/extensions/qwen-token-plan-catalog.ts. Dependency-free: Node's
@@ -134,16 +134,16 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
 ```
 
-- [ ] Register the suite in `tests/run.sh` — insert after the model-ladder block (`node "$HERE/model-ladder.test.mjs"`):
+- [x] Register the suite in `tests/run.sh` — insert after the model-ladder block (`node "$HERE/model-ladder.test.mjs"`):
 
 ```sh
 printf '\n'
 node "$HERE/qwen-token-plan-catalog.test.mjs"
 ```
 
-- [ ] Run it, confirm it fails: `node tests/qwen-token-plan-catalog.test.mjs` → `ERR_MODULE_NOT_FOUND` (the extension does not exist yet).
+- [x] Run it, confirm it fails: `node tests/qwen-token-plan-catalog.test.mjs` → `ERR_MODULE_NOT_FOUND` (the extension does not exist yet).
 
-- [ ] Write the minimal implementation — `pi/extensions/qwen-token-plan-catalog.ts`:
+- [x] Write the minimal implementation — `pi/extensions/qwen-token-plan-catalog.ts`:
 
 ```ts
 /**
@@ -345,8 +345,8 @@ export default function (pi: ExtensionAPI) {
 }
 ```
 
-- [ ] Run the tests, confirm they pass: `node tests/qwen-token-plan-catalog.test.mjs` (all checks pass) and `node tests/model-ladder.test.mjs` (unchanged, still green). The repo working tree carries unrelated WIP in other suites, so do not gate on a full `tests/run.sh` run; note any pre-existing failures with `git status` context.
-- [ ] Commit: `git add pi/extensions/qwen-token-plan-catalog.ts tests/qwen-token-plan-catalog.test.mjs tests/run.sh && git commit -m "feat(pi): qwen-token-plan-catalog - entitlement snapshot replaces the bundled catalog"`
+- [x] Run the tests, confirm they pass: `node tests/qwen-token-plan-catalog.test.mjs` (all checks pass) and `node tests/model-ladder.test.mjs` (unchanged, still green). The repo working tree carries unrelated WIP in other suites, so do not gate on a full `tests/run.sh` run; note any pre-existing failures with `git status` context.
+- [x] Commit: `git add pi/extensions/qwen-token-plan-catalog.ts tests/qwen-token-plan-catalog.test.mjs tests/run.sh && git commit -m "feat(pi): qwen-token-plan-catalog - entitlement snapshot replaces the bundled catalog"`
 
 ### Task 2: Wire into pi, retire the models.json override, live verification, docs
 
@@ -354,13 +354,13 @@ export default function (pi: ExtensionAPI) {
 
 Machine config lives outside the repo; the committable artifact of this task is the README update.
 
-- [ ] Add the extension to `~/.pi/agent/settings.json` — append to the `extensions` array, after the `pi-skills.ts` entry:
+- [x] Add the extension to `~/.pi/agent/settings.json` — append to the `extensions` array, after the `pi-skills.ts` entry:
 
 ```json
 "~/Development/Projects/fiatcode/ai-stack/pi/extensions/qwen-token-plan-catalog.ts"
 ```
 
-- [ ] Retire the dead override in `~/.pi/agent/models.json` — remove `providers.qwen-token-plan.modelOverrides` entirely. The file becomes:
+- [x] Retire the dead override in `~/.pi/agent/models.json` — remove `providers.qwen-token-plan.modelOverrides` entirely. The file becomes:
 
 ```json
 {
@@ -379,10 +379,10 @@ Machine config lives outside the repo; the committable artifact of this task is 
 }
 ```
 
-- [ ] Verify the catalog replacement: `pi --list-models | grep '^qwen-token-plan'` shows EXACTLY eight lines — `qwen3.8-max`, `qwen3.8-max-preview`, `qwen3.7-max`, `qwen3.7-plus`, `qwen3.6-flash`, `glm-5.2`, `deepseek-v4-pro`, `deepseek-v4-flash-0731` — and none of `deepseek-v4-flash`, `deepseek-v3.2`, `qwen3.6-plus`, `glm-5`, `glm-5.1`, `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `MiniMax-M2.5`. Models listing at all also proves the stored `auth.json` credential still resolves (pi hides models without auth).
-- [ ] Live smoke on the new model (consumes a few plan credits; `--thinking high` maps to the `high` level in the entry's `thinkingLevelMap`): `pi --no-session --no-tools --thinking high -p --model 'qwen-token-plan/deepseek-v4-flash-0731' 'Reply with exactly: OK'` → output contains `OK`, no error. This proves entitlement plus the migrated `deepseek` thinking format end to end.
-- [ ] Live smoke on copied metadata: `pi --no-session --no-tools --thinking high -p --model 'qwen-token-plan/qwen3.6-flash' 'Reply with exactly: OK'` → output contains `OK`, no error.
-- [ ] Update `pi/README.md`: (a) add a bullet after the `extensions/model-ladder.ts` bullet:
+- [x] Verify the catalog replacement: `pi --list-models | grep '^qwen-token-plan'` shows EXACTLY eight lines — `qwen3.8-max`, `qwen3.8-max-preview`, `qwen3.7-max`, `qwen3.7-plus`, `qwen3.6-flash`, `glm-5.2`, `deepseek-v4-pro`, `deepseek-v4-flash-0731` — and none of `deepseek-v4-flash`, `deepseek-v3.2`, `qwen3.6-plus`, `glm-5`, `glm-5.1`, `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `MiniMax-M2.5`. Models listing at all also proves the stored `auth.json` credential still resolves (pi hides models without auth).
+- [x] Live smoke on the new model (consumes a few plan credits; `--thinking high` maps to the `high` level in the entry's `thinkingLevelMap`): `pi --no-session --no-tools --thinking high -p --model 'qwen-token-plan/deepseek-v4-flash-0731' 'Reply with exactly: OK'` → output contains `OK`, no error. This proves entitlement plus the migrated `deepseek` thinking format end to end.
+- [x] Live smoke on copied metadata: `pi --no-session --no-tools --thinking high -p --model 'qwen-token-plan/qwen3.6-flash' 'Reply with exactly: OK'` → output contains `OK`, no error.
+- [x] Update `pi/README.md`: (a) add a bullet after the `extensions/model-ladder.ts` bullet:
 
 ```md
 - **`extensions/qwen-token-plan-catalog.ts`** — replaces pi's bundled
@@ -403,4 +403,4 @@ Machine config lives outside the repo; the committable artifact of this task is 
   replacement).
 ```
 
-- [ ] Commit: `git add pi/README.md && git commit -m "feat(pi): wire qwen-token-plan-catalog into pi settings and docs"`
+- [x] Commit: `git add pi/README.md && git commit -m "feat(pi): wire qwen-token-plan-catalog into pi settings and docs"`

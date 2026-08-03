@@ -1,7 +1,7 @@
 # Qwen Token Plan catalog — replacing pi's bundled model list with the live entitlement
 
 **Date:** 2026-08-03
-**Status:** Approved, pending implementation
+**Status:** Implemented (branch `feat/qwen-token-plan-catalog`)
 **Location:** `pi/extensions/qwen-token-plan-catalog.ts`, `tests/qwen-token-plan-catalog.test.mjs`; plus machine-config edits outside the repo: `~/.pi/agent/settings.json`, `~/.pi/agent/models.json`
 
 ## Goal
@@ -142,3 +142,13 @@ cannot rank them).
   three Qwen rungs and `-0731` remains manually selectable.
 - No `qwen-token-plan-cn` wiring (Beijing rejects the stored key).
 - No audio/image model entries.
+
+## Post-review divergence
+
+Implementation matched this spec, with one addition found only by the
+whole-branch review: pre-existing doctrine prose elsewhere in the repo
+(`pi/README.md`, `pi/extensions/model-ladder.ts` header, `pi/docs/LADDER-CHECK.md`,
+`pi/settings.example.json`) still described the pre-catalog world ("no
+extension needed", six text models, nine unentitled extras in `/model`) and
+was synced to the new reality in the same branch. Prose-only; no rung or
+runtime change.

@@ -61,10 +61,12 @@
  * deliberately unlisted: neither can be ranked against the Qwen rungs from any
  * published source. glm-5.2 was additionally the zai top rung while zai was
  * authenticated here, keeping one model name out of two quota pools; that reason
- * expired with zai, the ranking one did not. The plan grants six text models while
- * pi's bundled catalog lists fifteen, so the "Dispatch only models from this
- * list" clause is what keeps dispatch inside the entitlement. Verified
- * 2026-07-30 against GET /compatible-mode/v1/models on the live key.
+ * expired with zai, the ranking one did not. The plan grants eight text models;
+ * pi's bundled catalog is replaced by `qwen-token-plan-catalog.ts` (see that
+ * file's header for the dated probe), so `/model` already lists only the
+ * entitlement. The "Dispatch only models from this list" clause is the belt
+ * to those suspenders. Verified 2026-07-30 against GET
+ * /compatible-mode/v1/models on the live key.
  *
  * Ordering aside, both providers' rung IDs are checked against pi-ai's bundled
  * provider data only by hand. There is deliberately no drift test: a stale ref

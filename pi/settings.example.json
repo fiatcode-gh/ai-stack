@@ -6,7 +6,8 @@
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",
     "~/Development/Projects/fiatcode/ai-stack/pi/extensions/statusline.ts",
-    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-skills.ts"
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/pi-skills.ts",
+    "~/Development/Projects/fiatcode/ai-stack/pi/extensions/qwen-token-plan-catalog.ts"
   ],
   "skills": [
     "~/Development/Projects/fiatcode/ai-stack/shared/skills"

@@ -16,6 +16,9 @@ printf '\n'
 node "$HERE/model-ladder.test.mjs"
 
 printf '\n'
+node "$HERE/qwen-token-plan-catalog.test.mjs"
+
+printf '\n'
 node "$HERE/srcery-theme.test.mjs"
 
 printf '\n'

@@ -71,16 +71,15 @@ Alongside the skills, pi/ carries the harness glue:
   > **Qwen Token Plan specifics.** pi 0.83.0 ships the `qwen-token-plan`
   > provider natively — its bundled `baseUrl` already points at
   > `token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1` and its
-  > auth prefers a stored credential over `$QWEN_TOKEN_PLAN_API_KEY` — so access
-  > needs only `pi /login qwen-token-plan` and **no** custom-provider extension.
-  > Two traps are documented rather than patched, because patching either means a
-  > `pi.registerProvider` override that restates pi's whole model list and earns
-  > a drift obligation. (1) The plan grants **six** text models
-  > (`qwen3.8-max-preview`, `qwen3.7-max`, `qwen3.7-plus`, `qwen3.6-flash`,
-  > `glm-5.2`, `deepseek-v4-pro`) while pi's bundled catalog lists **fifteen**;
-  > the nine extras appear in `/model` but fail at the API, and the ladder's
-  > "dispatch only models from this list" clause is what keeps subagents inside
-  > the entitlement. (2) `qwen3.8-max-preview` rejects `enable_thinking: false`
+  > auth prefers a stored credential over `$QWEN_TOKEN_PLAN_API_KEY`. Access
+  > requires `pi /login qwen-token-plan` plus the `qwen-token-plan-catalog.ts`
+  > extension (listed below), which replaces pi's bundled fifteen-model catalog
+  > with the subscription's eight-model entitlement via `pi.registerProvider`.
+  > That override deliberately accepts a drift obligation: the file header
+  > carries the verification date and a re-verify probe command to run when the
+  > plan changes. One trap remains documented rather than patched, because
+  > patching it would mean the same `pi.registerProvider` override and no safe
+  > in-line fix exists. `qwen3.8-max-preview` rejects `enable_thinking: false`
   > outright, yet pi advertises thinking level `off` for it — its
   > `thinkingLevelMap` nulls `minimal`/`high`/`max` but leaves `off` absent, and
   > `getSupportedThinkingLevels` only filters nulls — so `/thinking off` on that
@@ -89,6 +88,14 @@ Alongside the skills, pi/ carries the harness glue:
   > every API-key-reachable quota path 404s, and the only endpoints serving the
   > 5-hour/7-day credit windows need console cookies or an account-level
   > AccessKey rather than the key `pi /login` stores.
+
+- **`extensions/qwen-token-plan-catalog.ts`** — replaces pi's bundled
+  fifteen-model Team Edition catalog for `qwen-token-plan` with the
+  subscription's verified Personal Edition entitlement (eight text models),
+  so `/model` offers exactly what the plan grants — including
+  `deepseek-v4-flash-0731`, which pi does not bundle — and nothing it does
+  not. Hand-curated and dated in the file header; re-verify with the probe
+  command there when the plan changes.
 
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
@@ -154,8 +161,9 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   `~/.agents/skills/` symlink farm is retired (see the top-level
   [README](../README.md#shared-skills--pi) for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `pi-skills.ts` (the workflow layer: `pi-*` skill discovery **and** the
-  bootstrap injection).
+  `pi-skills.ts` + `qwen-token-plan-catalog.ts` (the workflow layer: `pi-*`
+  skill discovery **and** the bootstrap injection, plus the provider catalog
+  replacement).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).

@@ -106,9 +106,9 @@ not loaded, not that the catalog is wrong. Check `pi list`, then the
 
 ## Provider notes
 
-`qwen-token-plan` grants six text models while pi's bundled catalog lists
-fifteen, so a manual `/model` pick can land on a model the plan does not
-entitle and fail at the API. The ladder's "Dispatch only models from this list"
-clause is what keeps *subagent dispatch* inside the entitlement — it cannot
-constrain your own `/model` choice. See the Qwen Token Plan specifics note in
-[README.md](README.md).
+`qwen-token-plan` grants eight text models; the `qwen-token-plan-catalog.ts`
+extension replaces pi's bundled catalog so `/model` already lists only what
+the plan entitles. A manual `/model` pick will therefore stay inside the
+entitlement. The ladder's "Dispatch only models from this list" clause is the
+belt to those suspenders for *subagent dispatch*. See the Qwen Token Plan
+specifics note in [README.md](README.md).
