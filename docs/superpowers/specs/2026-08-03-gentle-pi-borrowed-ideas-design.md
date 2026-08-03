@@ -21,7 +21,14 @@ gates the user already closes by hand).
 - Total addition budget: ~25 lines across 3 files.
 - All gates stay advisory where the user is the decision point; no machine
   hard-gates.
-- Existing wording of untouched rules stays byte-identical.
+- Existing wording of untouched rules stays byte-identical. (Bent once,
+  with user approval: the line-cap resolution below required no untouched
+  rule changes; the final whole-branch review line in pi-executing-plans
+  was compressed while preserving its full meaning.)
+- Line budget: skills stay under 80 lines. Approved exception:
+  pi-executing-plans gets a named cap of 85 in tests/pi-skills.test.mjs,
+  because the dispatch protocol, direct mode, and dual-review rules do
+  not compress further without losing meaning.
 
 ## Change 1 — Commit units + size guardrail
 
@@ -79,16 +86,16 @@ to its whole-branch review.
 
 ## Change 4 — Spec-drift sync
 
-**pi-executing-plans**, new step in "After the last task" between review
-and pi-finishing:
+**Implemented in pi-finishing, not pi-executing-plans** (deviation,
+reason: the 80-line budget; pi-finishing also runs in direct mode, so
+the sync covers both execution modes automatically). New step before
+the menu:
 
-> If a spec file exists, compare the final diff against it. Where the
-> implementation diverged, update the spec to what was actually built
-> and commit the update (`docs:`). A deliberate divergence gets one
-> sentence of reason in the spec.
+> Spec file exists? Compare the final diff against it; update the
+> spec to what was actually built, commit it (`docs:`). A deliberate
+> divergence gets one sentence of reason.
 
-Conditional: applies only when a spec exists. Direct mode included under
-the same condition.
+Conditional: applies only when a spec exists.
 
 ## Out of scope
 
