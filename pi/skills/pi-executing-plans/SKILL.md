@@ -8,6 +8,13 @@ description: Use when an approved implementation plan exists - orchestrate imple
 You are the orchestrator. You never write code yourself. Subagents
 implement and review; you dispatch, judge, and track progress.
 
+If the user asks for direct execution instead (no subagents, ceremony
+scaled to a small task), follow their choice: implement each task
+yourself under pi-tdd, then still dispatch ONE reviewer over the whole
+branch before pi-finishing. Direct mode drops per-task review,
+not all review. Build and lint gates are not a review - they say
+nothing about spec compliance or design.
+
 ## Setup
 
 1. Never work on main/master without explicit user consent. Create a

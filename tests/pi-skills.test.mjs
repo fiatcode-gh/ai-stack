@@ -46,6 +46,7 @@ const EXPECTED = {
     "`Agent` tool",
     "fix round",
     "no test framework",
+    "not all review",
   ],
   "pi-finishing": ["Merge back to", "discard", "full test suite"],
 };
