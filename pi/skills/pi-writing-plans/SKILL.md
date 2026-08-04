@@ -6,7 +6,7 @@ description: Use when an approved spec exists for multi-step work and no plan ex
 # Writing plans
 
 Write a plan so complete that an engineer with zero context can execute
-it. Save it to `docs/superpowers/plans/YYYY-MM-DD-<name>.md` and commit.
+it. Save it to `docs/pi/plans/YYYY-MM-DD-<name>.md` and commit.
 
 ## Plan header (required)
 
