@@ -49,17 +49,26 @@ Alongside the skills, pi/ carries the harness glue:
   **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on a
   `qwen-token-plan` model, **qwen3.8-max** (newest generation, `max`
   tier) → **qwen3.7-max** (the middle rung) → **qwen3.6-flash** (cheap
-  mechanical-work floor); on any other provider it injects nothing at all,
+  mechanical-work floor); on any other provider it names no rungs at all,
   rather than naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. Both providers have three rungs, so a skill's mid-tier floor maps to a
+  restart. Both curated providers have three rungs, so a skill's mid-tier floor maps to a
   named model — Terra on Codex, `qwen3.7-max` on the Qwen plan — with the cheap
   rung sitting below it; escalation to the top rung is for real risk, not every
-  review. A session on a qwen-token-plan model that is not one of the three
-  rungs — the default `deepseek-v4-flash-0731`, plus `deepseek-v4-pro`,
-  `glm-5.2`, `qwen3.7-plus` — gets a single-model directive instead of the
-  ladder: the session model is the dispatch target. No rung carries a
-  capability claim its vendor has not published.
+  review. No rung carries a capability claim its vendor has not published.
+
+  Any session the ladder cannot rank gets a **single-model directive** instead —
+  "dispatch on this session's own model" — covering both a curated provider on a
+  non-rung model (qwen-token-plan's default `deepseek-v4-flash-0731`, plus
+  `deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`) and an uncurated provider such as
+  `deepseek`. The directive names only the live `provider/model`, which is the
+  account already being billed, so it makes no cross-provider spend claim. Only
+  one case still injects nothing: an uncurated provider whose live model id is
+  unknown, where there is no model to name. This fallback is not a substitute for
+  a catalog — it pins a session to one model, so a multi-rung provider loses its
+  upper tiers until its entry is added. It exists so the controller is never left
+  with no doctrine, which is when it improvises a ladder from whatever it can
+  discover and silently floors every dispatch, reviewers included.
   Provider-specific knowledge, so it lives here — **not** in
   the shared `shared/agents/GLOBAL.md`, which Claude Code also reads on
   a different model.

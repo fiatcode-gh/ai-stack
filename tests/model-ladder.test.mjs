@@ -113,12 +113,59 @@ check(
 	qwen.includes("not a ceiling"),
 );
 
-// buildLadder — an uncurated provider must inject nothing rather than name
-// models the session cannot spend on.
+// buildLadder — an uncurated provider whose live model id is unknown must
+// inject nothing: there is no model to name. A known model id gets the
+// single-model directive instead (see the uncurated-directive block below).
 check("undefined provider -> null", buildLadder(undefined) === null);
 check("empty provider -> null", buildLadder("") === null);
-check("openrouter -> null", buildLadder("openrouter") === null);
-check("anthropic -> null", buildLadder("anthropic") === null);
+check("openrouter, no model id -> null", buildLadder("openrouter") === null);
+check("anthropic, no model id -> null", buildLadder("anthropic") === null);
+check(
+	"no provider still wins over a known model id",
+	buildLadder(undefined, "some-model") === null,
+);
+
+// Uncurated provider WITH a live model id -> the single-model directive. The
+// directive names only the session's own provider/model, which is by definition
+// the account being billed, so it cannot leak spend onto a second provider —
+// that concern belongs to the rungs, not to this text. Injecting it beats
+// injecting nothing: with no doctrine at all the controller improvises a ladder
+// from whatever it can discover, which is what happened on a `deepseek` session
+// (2026-08-04) where every dispatch, reviewers included, silently went to the
+// cheapest model.
+const uncurated = buildLadder("deepseek", "deepseek-v4-flash");
+check(
+	"uncurated provider with a model id gets the directive",
+	uncurated?.includes("single-model session"),
+);
+check(
+	"uncurated directive names the session model",
+	uncurated.includes("`deepseek/deepseek-v4-flash`"),
+);
+check(
+	"uncurated directive says pass the session model on every dispatch",
+	uncurated.includes(
+		"pass `model: deepseek/deepseek-v4-flash` on every dispatch",
+	),
+);
+check(
+	"uncurated directive names no curated rung",
+	!uncurated.includes("gpt-5.6") && !uncurated.includes("qwen3."),
+);
+check(
+	"uncurated directive carries no ladder doctrine",
+	!uncurated.includes("cheapest tier") && !uncurated.includes("mid-tier floor"),
+);
+check(
+	"uncurated directive makes no plan-entitlement claim",
+	!uncurated.includes("plan's other models"),
+);
+check(
+	"an unknown provider is not special-cased to deepseek",
+	buildLadder("openrouter", "some-model").includes(
+		"`openrouter/some-model`",
+	),
+);
 
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
@@ -223,6 +270,32 @@ check(
 check(
 	"mid-session switch swaps the injection",
 	deepseekRun.result.systemPrompt !== rungRun.result.systemPrompt,
+);
+
+// Composed path for an uncurated provider. With a live model id the handler
+// injects the directive; with none it still injects nothing at all.
+const uncuratedRun = await runHandler({
+	provider: "deepseek",
+	id: "deepseek-v4-flash",
+});
+check(
+	"composed uncurated session preserves the original prompt",
+	uncuratedRun.result.systemPrompt.startsWith("BASE PROMPT"),
+);
+check(
+	"composed uncurated session injects the directive",
+	uncuratedRun.result.systemPrompt.includes("single-model session"),
+);
+check(
+	"composed uncurated session injects no catalog rung",
+	!uncuratedRun.result.systemPrompt.includes("gpt-5.6-sol") &&
+		!uncuratedRun.result.systemPrompt.includes("qwen3.8-max"),
+);
+
+const uncuratedNoIdRun = await runHandler({ provider: "deepseek" });
+check(
+	"composed uncurated session with no model id injects nothing",
+	uncuratedNoIdRun.result === undefined,
 );
 
 check(

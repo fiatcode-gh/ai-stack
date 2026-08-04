@@ -10,12 +10,25 @@
  *
  * The catalog follows the ACTIVE provider. `before_agent_start` fires once per
  * turn and its `ctx.model` is the live model, so a mid-session `/model` switch
- * changes the injected catalog with no restart and no cached state. A provider
- * with no curated catalog gets nothing injected at all — the same "say nothing
- * rather than something wrong" rule the statusline applies to its quota gauges.
- * Naming another provider's models here would silently dispatch subagents onto
- * a provider the session is not spending on, since every authenticated provider
- * resolves.
+ * changes the injected catalog with no restart and no cached state.
+ *
+ * A provider with no curated catalog gets the single-model directive, not a
+ * ladder: there are no rungs to rank, so the session's own model is the dispatch
+ * target. The "say nothing rather than something wrong" rule the statusline
+ * applies to its quota gauges still governs the RUNGS — naming another
+ * provider's models would silently dispatch subagents onto a provider the
+ * session is not spending on, since every authenticated provider resolves. It
+ * does not govern the directive, which names only `ctx.model`'s own
+ * provider/model: that is by definition the account being billed, so it cannot
+ * leak spend. Injecting nothing at all was the earlier behavior and it was
+ * worse, because a controller with no doctrine does not stay silent — it
+ * improvises a ladder from whatever it can discover. On a `deepseek` session
+ * (2026-08-04) that meant reading pi's models-store.json and then flooring all
+ * eleven dispatches, reviewers included, onto the cheapest model, with nothing
+ * in the transcript marking the ladder as absent.
+ *
+ * The one case that still injects nothing is an uncurated provider whose live
+ * model id is unknown: there is no model to name.
  *
  * Provider-specific knowledge, so it lives in a pi-only injector — NOT in the
  * shared/agents/GLOBAL.md doctrine, which Claude Code also reads on
@@ -66,13 +79,28 @@
  * only models from this list" clause is the belt to those suspenders.
  * Verified 2026-08-03 against GET /compatible-mode/v1/models on the live key.
  *
- * A session whose live model is not one of its provider's rungs gets a
- * single-model directive instead of the ladder: the session model is the
- * dispatch target, and the ladder does not apply. This covers
- * qwen-token-plan's default `deepseek-v4-flash-0731` and the other entitled
- * non-rungs (`deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`). The check runs
- * against the live model every turn, so a mid-session `/model` switch swaps
- * the injection with no restart and no cached state.
+ * The single-model directive therefore covers two distinct cases, and the text
+ * is deliberately identical for both — it asserts only "dispatch on this
+ * session's model", which needs no capability claim and no entitlement context:
+ *
+ *   1. A CURATED provider whose live model is not one of its rungs —
+ *      qwen-token-plan's default `deepseek-v4-flash-0731` and the other entitled
+ *      non-rungs (`deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`).
+ *   2. An UNCURATED provider with a live model id — e.g. the `deepseek`
+ *      provider, which has no catalog here.
+ *
+ * The directive says "this provider's other models", not "the plan's": case 2
+ * providers need not be subscriptions, so an entitlement-flavored word would be
+ * a claim the extension cannot make. Both checks run against the live model
+ * every turn, so a mid-session `/model` switch swaps the injection with no
+ * restart and no cached state.
+ *
+ * Case 2 is a fallback, NOT a substitute for a catalog. It pins a session to one
+ * model, so a provider that really does expose several rungs loses them until
+ * someone adds its entry — `deepseek` today ships flash and pro, and under the
+ * directive alone pro is unreachable for dispatch. Add the catalog when a
+ * provider becomes a daily driver; the directive only guarantees the controller
+ * is never left to invent a ladder.
  *
  * Ordering aside, both providers' rung IDs are checked against pi-ai's bundled
  * provider data only by hand. There is deliberately no drift test: a stale ref
@@ -135,7 +163,7 @@ const HEADING =
 const SINGLE_MODEL_HEADING = "# Models on this harness (single-model session)";
 
 const singleModelDirective = (provider: string, modelId: string): string =>
-	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; the plan's other models are selectable via /model but not used for dispatch.`;
+	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
 
 const doctrine = (cheapest: string, mid: string): string =>
 	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
@@ -155,7 +183,9 @@ export function buildLadder(
 ): string | null {
 	if (!provider) return null;
 	const catalog = CATALOGS[provider];
-	if (!catalog) return null;
+	if (!catalog) {
+		return modelId ? singleModelDirective(provider, modelId) : null;
+	}
 	if (modelId && !catalog.rungIds.includes(modelId)) {
 		return singleModelDirective(provider, modelId);
 	}

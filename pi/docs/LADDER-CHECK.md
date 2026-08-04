@@ -78,10 +78,15 @@ spending on, billing a second account.
 
 The negative case is worth running whenever you happen to be authenticated on a
 provider with no catalog: it must answer `ABSENT` rather than improvise a
-ladder, which is the "say nothing rather than something wrong" rule holding.
-With only the catalogued providers logged in there is nothing to point it at —
-`buildLadder` returning `null` for `openrouter` and `anthropic` is asserted by
-the unit test instead, so nothing is left unverified.
+ladder, which is the "say nothing rather than something wrong" rule holding for
+the rungs. `ABSENT` here does not mean nothing was injected — an uncurated
+provider with a live model id gets the single-model directive under a different
+heading, exactly like a non-rung session on a catalogued provider (see Provider
+notes). To see that text, ask for the
+`"# Models on this harness (single-model session)"` heading instead. Only an
+uncurated provider whose live model id is unknown injects nothing at all;
+`buildLadder` returning `null` for bare `openrouter` and `anthropic` is asserted
+by the unit test, so nothing is left unverified.
 
 ## Reading the answer
 
@@ -116,4 +121,5 @@ specifics note in [README.md](README.md).
 A non-rung session on a catalogued provider — e.g. `qwen-token-plan`'s default
 `deepseek-v4-flash-0731` — injects the single-model directive under a different
 heading, so this prompt's question 1 answers `ABSENT`. That is the correct
-result, not a failure.
+result, not a failure. A session on an uncurated provider such as `deepseek`
+answers `ABSENT` for the same reason and gets the same directive.
