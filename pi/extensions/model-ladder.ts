@@ -132,8 +132,7 @@ export const CATALOGS: Record<string, Catalog> = {
 const HEADING =
 	"# Models on this harness (most capable / most expensive → cheapest)";
 
-const SINGLE_MODEL_HEADING =
-	"# Models on this harness (single-model session)";
+const SINGLE_MODEL_HEADING = "# Models on this harness (single-model session)";
 
 const singleModelDirective = (provider: string, modelId: string): string =>
 	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; the plan's other models are selectable via /model but not used for dispatch.`;
