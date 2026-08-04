@@ -19,7 +19,7 @@ ai-stack/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
 │   └── hooks/               shared loader plus the Claude session-start adapter
-├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap (symlinked to ~/.reasonix/)
+├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap (managed copy in ~/.reasonix/)
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
     │   └── skills/          symlinks back into ../../../../../shared/skills/
@@ -109,7 +109,8 @@ No install step. The `skills` array in `pi/settings.example.json` and the
 session with nothing to re-link. The `flow-skills.ts` extension only injects
 its bootstrap (the always-on "check for a skill first" rule) at pi session
 start and after compaction; Reasonix gets the same rule from
-`reasonix/REASONIX.md`, symlinked to `~/.reasonix/REASONIX.md`.
+`reasonix/REASONIX.md`, deployed as a managed copy to
+`~/.reasonix/REASONIX.md`.
 
 > This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
 > That path is the [Agent Skills standard](https://agentskills.io/specification)
@@ -161,11 +162,17 @@ Bootstrap for the [Reasonix](https://github.com/esengine/DeepSeek-Reasonix)
 harness: `reasonix/REASONIX.md` is the always-on "check the `flow-*` skill set
 before any response; process order design → plan → execute" rule. It is
 Reasonix-only (Claude Code and Pi never read it), so it lives in `reasonix/`,
-not `shared/`. Like the doctrine file, it is symlinked into the harness's
-global instruction slot:
+not `shared/`.
+
+Deploy it as a **managed copy**, not a symlink — Reasonix rejects instruction
+docs whose symlink resolves outside its home boundary (`~/.reasonix`), a
+symlink-escape guard verified with `reasonix doctor capabilities`
+(`instruction.document_symlink_escape`). The GLOBAL.md-style symlink works for
+Claude and Pi; it does not for Reasonix:
 
 ```sh
-ln -sf ~/Development/Projects/fiatcode/ai-stack/reasonix/REASONIX.md ~/.reasonix/REASONIX.md
+cp ~/Development/Projects/fiatcode/ai-stack/reasonix/REASONIX.md ~/.reasonix/REASONIX.md
+# re-copy after every edit to reasonix/REASONIX.md
 ```
 
 Skills need no symlink: `shared/skills/` is registered through
