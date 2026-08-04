@@ -1,0 +1,249 @@
+#!/usr/bin/env sh
+# ai-stack — install/verify the ai-stack deployment into the pi and reasonix
+# harness config dirs. Idempotent and re-runnable. Linux (GNU readlink -f).
+# Repo root is derived from this script's location, so the checkout may move.
+#
+#   scripts/ai-stack install [--pi|--reasonix] [--dry-run]
+#   scripts/ai-stack verify  [--pi|--reasonix]
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+
+PI_DIR="$HOME/.pi/agent"
+PI_WEB_DIR="$HOME/.pi"
+RX_DIR="$HOME/.reasonix"
+
+GLOBAL_MD="$ROOT/shared/agents/GLOBAL.md"
+PI_AGENTS_SRC="$ROOT/pi/agents"
+PI_SETTINGS_EX="$ROOT/pi/settings.example.json"
+PI_WEB_EX="$ROOT/pi/web-search.example.json"
+RX_REASONIX_MD="$ROOT/reasonix/REASONIX.md"
+RX_SETTINGS_EX="$ROOT/reasonix/settings.example.json"
+RX_CONFIG="$RX_DIR/config.toml"
+
+info() { printf '%s\n' "$*"; }
+badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
+
+usage() {
+  cat <<'EOF'
+usage: ai-stack {install|verify} [--pi|--reasonix] [--dry-run]
+
+  install    symlink/copy/merge the repo into the harness config dirs (idempotent)
+  verify     check the deployment matches the repo; exit 1 on any failure
+  --pi       only the pi harness (~/.pi)
+  --reasonix only the reasonix harness (~/.reasonix)
+  --dry-run  install only: print what would be done without writing
+EOF
+}
+
+install_pi() {
+  dry=$1
+  if [ "$dry" = 1 ]; then
+    info "mkdir -p $PI_DIR"
+    info "ln -sfn $GLOBAL_MD $PI_DIR/AGENTS.md"
+    info "ln -sfn $PI_AGENTS_SRC $PI_DIR/agents"
+    info "merge $PI_SETTINGS_EX into $PI_DIR/settings.json (non-destructive union)"
+  else
+    mkdir -p "$PI_DIR"
+    ln -sfn "$GLOBAL_MD" "$PI_DIR/AGENTS.md"
+    ln -sfn "$PI_AGENTS_SRC" "$PI_DIR/agents"
+    info "linked $PI_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
+    info "linked $PI_DIR/agents -> pi/agents"
+    merge_pi_settings
+    info "merged $PI_DIR/settings.json (union)"
+  fi
+  if [ ! -e "$PI_WEB_DIR/web-search.json" ]; then
+    if [ "$dry" = 1 ]; then
+      info "cp $PI_WEB_EX $PI_WEB_DIR/web-search.json"
+    else
+      cp "$PI_WEB_EX" "$PI_WEB_DIR/web-search.json"
+      info "copied $PI_WEB_DIR/web-search.json"
+    fi
+  elif cmp -s "$PI_WEB_DIR/web-search.json" "$PI_WEB_EX"; then
+    info "web-search.json up-to-date"
+  else
+    info "left $PI_WEB_DIR/web-search.json as-is (differs from example — pi's /curator may have rewritten it; not clobbered)"
+  fi
+}
+
+copy_if_differs() { # $1 dry  $2 source  $3 dest
+  if [ -f "$3" ] && cmp -s "$2" "$3"; then
+    info "up-to-date: $3"
+  elif [ "$1" = 1 ]; then
+    info "cp $2 $3"
+  else
+    cp "$2" "$3"
+    info "copied $2 -> $3"
+  fi
+}
+
+install_reasonix() {
+  dry=$1
+  if [ "$dry" = 1 ]; then
+    info "mkdir -p $RX_DIR"
+  else
+    mkdir -p "$RX_DIR"
+  fi
+  copy_if_differs "$dry" "$RX_REASONIX_MD" "$RX_DIR/REASONIX.md"
+  copy_if_differs "$dry" "$RX_SETTINGS_EX" "$RX_DIR/settings.json"
+  copy_if_differs "$dry" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
+}
+
+merge_pi_settings() {
+  # Non-destructive union: add missing top-level keys and array entries; keep
+  # every personal key and live-only entry; normalize path entries to ROOT.
+  if [ ! -f "$PI_DIR/settings.json" ]; then cp "$PI_SETTINGS_EX" "$PI_DIR/settings.json"; fi
+  node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
+const fs = require('fs');
+const [exPath, livePath, root] = process.argv.slice(2);
+const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+let live;
+try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
+catch { live = {}; }
+const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
+const base = p => p.split('/').pop();
+for (const key of ['extensions', 'skills', 'packages']) {
+  const exArr = (ex[key] || []).map(atRoot);
+  const byBase = new Map(exArr.map(e => [base(e), e]));
+  const liveArr = live[key] || [];
+  const seen = new Set();
+  const out = liveArr.map(e => {
+    const c = atRoot(e);
+    const canonical = byBase.has(base(c)) ? byBase.get(base(c)) : c;
+    seen.add(canonical);
+    return canonical;
+  });
+  for (const e of exArr) if (!seen.has(e)) { out.push(e); seen.add(e); }
+  live[key] = out;
+}
+for (const k of Object.keys(ex)) if (!(k in live)) live[k] = ex[k];
+fs.writeFileSync(livePath, JSON.stringify(live, null, 2) + '\n');
+JS
+}
+
+CHECKS=0; FAILS=0
+ok()  { CHECKS=$((CHECKS+1)); printf '  ok:   %s\n' "$*"; }
+fail() { CHECKS=$((CHECKS+1)); FAILS=$((FAILS+1)); printf '  FAIL: %s\n' "$*"; }
+warncheck() { CHECKS=$((CHECKS+1)); printf '  warn: %s\n' "$*"; }
+
+check_symlink() { # $1 label  $2 link  $3 expected resolved target
+  if [ -L "$2" ]; then
+    real=$(readlink -f "$2" 2>/dev/null || true)
+    if [ "$real" = "$3" ]; then ok "$1"; else fail "$1 (points at ${real:-<broken>}, want $3)"; fi
+  else
+    fail "$1 ($2 is not a symlink)"
+  fi
+}
+
+check_pi_settings() {
+  if node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
+const fs = require('fs');
+const [exPath, livePath, root] = process.argv.slice(2);
+const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+let live;
+try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
+catch { console.error('  (settings.json missing or invalid)'); process.exit(1); }
+const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
+const missing = [];
+for (const k of Object.keys(ex)) if (!(k in live)) missing.push('key ' + k);
+for (const key of ['extensions', 'skills', 'packages']) {
+  const want = new Set((ex[key] || []).map(atRoot));
+  for (const e of (live[key] || [])) want.delete(atRoot(e));
+  for (const w of want) missing.push(key + ': ' + w);
+}
+if (missing.length) {
+  console.error('  missing from settings.json:');
+  for (const m of missing) console.error('    ' + m);
+  process.exit(1);
+}
+JS
+  then ok "pi settings.json has every example key and entry"; else fail "pi settings.json missing example content"; fi
+}
+
+check_pi_websearch() {
+  if [ -f "$PI_WEB_DIR/web-search.json" ]; then
+    if cmp -s "$PI_WEB_DIR/web-search.json" "$PI_WEB_EX"; then
+      ok "pi web-search.json matches example"
+    else
+      warncheck "pi web-search.json differs from example (may be a deliberate /curator rewrite)"
+    fi
+  else
+    fail "pi web-search.json missing"
+  fi
+}
+
+verify_pi() {
+  check_symlink "pi AGENTS.md -> shared/agents/GLOBAL.md" "$PI_DIR/AGENTS.md" "$GLOBAL_MD"
+  check_symlink "pi agents/ -> pi/agents" "$PI_DIR/agents" "$PI_AGENTS_SRC"
+  check_pi_settings
+  check_pi_websearch
+}
+
+check_copy() { # $1 label  $2 source  $3 deployed
+  if [ -f "$3" ]; then
+    if cmp -s "$2" "$3"; then ok "$1"; else fail "$1 (differs — run install)"; fi
+  else
+    fail "$1 (missing — run install)"
+  fi
+}
+
+check_rx_config() {
+  # Accept both the absolute and the ~/ form of the skills path.
+  want1="$ROOT/shared/skills"
+  want2="~/$(printf '%s' "$want1" | sed "s#^$HOME/##")"
+  if awk -v w1="$want1" -v w2="$want2" '
+    /^\[skills\]/ { insec=1; next }
+    /^\[/ { insec=0; next }
+    insec && /paths[[:space:]]*=/ && (index($0, w1) || index($0, w2)) { found=1 }
+    END { exit found ? 0 : 1 }
+  ' "$RX_CONFIG" 2>/dev/null; then
+    ok "reasonix config.toml [skills].paths registers shared/skills"
+  else
+    fail "reasonix config.toml missing [skills].paths for shared/skills"
+    info "  fix: under a [skills] section in $RX_CONFIG, set:"
+    info "  paths = [\"$ROOT/shared/skills\"]"
+  fi
+}
+
+verify_reasonix() {
+  check_copy "reasonix REASONIX.md" "$RX_REASONIX_MD" "$RX_DIR/REASONIX.md"
+  check_copy "reasonix settings.json" "$RX_SETTINGS_EX" "$RX_DIR/settings.json"
+  check_copy "reasonix AGENTS.md (copy of shared/agents/GLOBAL.md)" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
+  check_rx_config
+}
+
+verify() {
+  CHECKS=0; FAILS=0
+  [ "$PI" = 1 ] && verify_pi
+  [ "$RX" = 1 ] && verify_reasonix
+  if [ "$RX" = 1 ]; then
+    info "note: reasonix hooks load at boot — copied settings.json takes effect on next launch"
+  fi
+  printf '%s checks, %s failed\n' "$CHECKS" "$FAILS"
+  [ "$FAILS" -eq 0 ]
+}
+
+MODE=""; PI=0; RX=0; DRY=0
+for arg in "$@"; do
+  case "$arg" in
+    install) MODE=install ;;
+    verify)  MODE=verify ;;
+    --pi) PI=1 ;;
+    --reasonix) RX=1 ;;
+    --dry-run) DRY=1 ;;
+    *) badusage "unknown argument: $arg" ;;
+  esac
+done
+[ -n "$MODE" ] || badusage "no subcommand given"
+if [ "$MODE" = verify ] && [ "$DRY" = 1 ]; then badusage "--dry-run applies to install only"; fi
+[ "$PI" = 0 ] && [ "$RX" = 0 ] && { PI=1; RX=1; }
+case "$MODE" in
+  install)
+    [ "$PI" = 1 ] && install_pi "$DRY"
+    [ "$RX" = 1 ] && install_reasonix "$DRY"
+    ;;
+  verify)
+    verify
+    ;;
+esac

@@ -2,6 +2,15 @@
 
 > Execute with flow-executing-plans, task by task.
 
+## Progress
+
+- [x] Task 1: CLI skeleton — `58393f7`, reviewer APPROVED (2 Minor, see bottom)
+- [x] Task 2: pi settings union merge + web-search config — `e309e40` + fix `1c0ff67` (reviewer Important: stale-path dedup, fixed + re-reviewed APPROVED)
+- [x] Task 3: reasonix three managed copies — `f9a197b`, reviewer APPROVED (0 findings)
+- [x] Task 4: config.toml verify + boot note — `91ff7e6` + fix `8afb5b9` (test-order coupling + suite exit guard, re-reviewed APPROVED)
+- [x] Task 5: docs — `f4b3eab`, reviewer APPROVED (1 Minor: README "both symlinks" overclaim + Claude symlink doc gap, fix in final round)
+- [x] Final whole-branch review + flow-finishing — final review APPROVED (1 Important: README overclaim, 1 Minor: unused die(), 1 Informational: user-commit settings.json hardcoded path); fixes in `a31b023`, re-review APPROVED, 0 residual
+
 **Goal:** one idempotent `scripts/ai-stack` CLI that installs and verifies the ai-stack deployment into the pi and reasonix harness config dirs, replacing the manual symlink/copy steps.
 **Spec:** `docs/superpowers/specs/2026-08-04-ai-stack-install-verify-script-design.md`
 
@@ -218,6 +227,7 @@ git commit -m "feat(ai-stack): scaffold install/verify CLI with scratch-HOME tes
 ```sh
 # --- Task 2: settings merge + web-search ---
 printf '%s\n' '{"defaultProvider":"deepseek","packages":["npm:pi-mcp-adapter"]}' > "$TMP/.pi/agent/settings.json"
+run install
 expect_rc 0 "merge adds example keys and entries, keeps personal key and live package" \
   node -e '
 const fs = require("fs");
@@ -244,6 +254,18 @@ run install
 assert "web-search.json left as-is when differing" \
   sh -c "grep -q summary-review \"$TMP/.pi/web-search.json\""
 expect_rc 0 "verify tolerates differing web-search.json (warning only)" run verify
+
+# --- Task 2 fix round (reviewer Important): stale-path entry dedup ---
+printf '%s\n' '{"extensions":["/tmp/elsewhere/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
+run install
+expect_rc 0 "stale-path extension entry deduped to a single canonical entry" \
+  node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const ext = (s.extensions || []).filter(e => e.split("/").pop() === "ai-memory.ts");
+if (ext.length !== 1) { console.error("expected 1 ai-memory.ts entry, got " + ext.length + ": " + JSON.stringify(ext)); process.exit(1); }
+if (ext[0] !== process.argv[2] + "/pi/extensions/ai-memory.ts") { console.error("entry not canonical: " + ext[0]); process.exit(1); }
+' "$TMP/.pi/agent/settings.json" "$ROOT"
 ```
 
 Note: this block runs *before* a fresh `run install` for the normalization checks — the plant after the first `expect_rc` overwrites `settings.json`, then `run install` re-merges.
@@ -398,6 +420,11 @@ assert "reasonix settings.json is a copy of settings.example.json" \
   cmp -s "$ROOT/reasonix/settings.example.json" "$TMP/.reasonix/settings.json"
 assert "reasonix AGENTS.md is a copy of shared/agents/GLOBAL.md" \
   cmp -s "$ROOT/shared/agents/GLOBAL.md" "$TMP/.reasonix/AGENTS.md"
+# The full reasonix deployment includes the config.toml skills registration;
+# plant it here so "verify green with reasonix installed" is a true statement.
+# (Added in the Task 4 fix round: without it, Task 4's check_rx_config made
+# this earlier assertion fail — test-order coupling.)
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
 expect_rc 0 "verify green with reasonix installed" run verify
 printf '%s\n' 'corrupted' > "$TMP/.reasonix/REASONIX.md"
 expect_rc 1 "verify fails when reasonix REASONIX.md differs" run verify
@@ -589,3 +616,38 @@ git commit -m "docs(ai-stack): point install docs at the script; document reason
 - §10 docs → Task 5.
 
 No gaps; every spec requirement maps to a task.
+
+## Minor findings (recorded, not looped)
+
+- Task 1 (review `58393f7`): `tests/run.sh` wiring order — `sh install.test.sh`
+  before its new `printf '\n'` instead of after; functionally identical, every
+  suite still blank-line separated. No action.
+- Task 1 (review `58393f7`): `tests/install.test.sh` never exits non-zero on
+  failure. **RESOLVED in the Task 4 fix round (1c0ff67+...):** the missing
+  config.toml check made a Task 3 assertion fail while `tests/run.sh` still
+  exited 0 — silent-failure hazard confirmed live. Added a final
+  `if [ "$fail" -eq 0 ] … else exit 1` summary guard.
+
+- Task 5 (review `f4b3eab`): README.md Global doctrine — the replacement
+  "Run `scripts/ai-stack install` to create both symlinks" overclaims (the
+  script creates only the Pi symlinks, not `~/.claude/CLAUDE.md`), and the old
+  `ln -sf … ~/.claude/CLAUDE.md` line was dropped, so nothing documents the
+  Claude symlink anymore. Fix in the final round: qualify the sentence and
+  restore the Claude symlink as a manual step note.
+
+## Fix rounds
+
+- Task 2 (reviewer Important): `merge_pi_settings` stale-path dedup — fixed in
+  `1c0ff67`, regression test added, re-reviewed APPROVED.
+- Task 4 (orchestrator, gate failure): Task 3's "verify green with reasonix
+  installed" assertion failed once `check_rx_config` landed, because the test
+  sequence reached it before any config.toml existed (test-order coupling).
+  Fix: Task 3's block now plants a valid `[skills]` config.toml before that
+  assertion. Same round: added the test-suite exit guard (see Minor #2).
+  Companion fix (implementer, same round): the exit guard revealed the same
+  coupling in THREE earlier assertions (`verify green after install`, `verify
+  green after merge`, `verify tolerates differing web-search.json`) — all ran
+  before any config.toml existed. A single valid `[skills]` config.toml plant
+  right after the first `run install` in the Task 1 block covers the whole
+  suite; Task 4's negative test (rm config → verify fails) still passes.
+  Fixed in commit `8afb5b9`.

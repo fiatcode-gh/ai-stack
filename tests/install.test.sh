@@ -1,0 +1,118 @@
+#!/usr/bin/env sh
+# tests/install.test.sh — exercises scripts/ai-stack against a scratch $HOME.
+# The real ~/.pi and ~/.reasonix are never touched: every run uses HOME=<tmp>.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+SCRIPT="$ROOT/scripts/ai-stack"
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+pass=0; fail=0
+expect_rc() { # $1 expected rc  $2 name  rest = command
+  want=$1; name=$2; shift 2
+  set +e; "$@"; got=$?; set -e
+  if [ "$got" -eq "$want" ]; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name (rc=$got, want $want)"; fi
+}
+assert() { # $1 name, rest = condition command
+  name=$1; shift
+  if "$@"; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name"; fi
+}
+run() { HOME="$TMP" "$SCRIPT" "$@"; }
+
+# --- Task 1: skeleton ---
+expect_rc 2 "no subcommand exits 2" run
+expect_rc 2 "unknown subcommand exits 2" run bogus
+expect_rc 2 "verify --dry-run rejected" run verify --dry-run
+expect_rc 1 "verify on empty HOME fails" run verify
+run install --dry-run
+assert "dry-run creates nothing" sh -c "test ! -e \"$TMP/.pi\" && test ! -e \"$TMP/.reasonix\""
+run install
+# Task 4's check_rx_config runs on every verify; install never writes
+# config.toml, so plant a valid [skills] one here for the earlier
+# "verify green" assertions (test-order coupling fix).
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
+assert "AGENTS.md is a symlink to GLOBAL.md" sh -c "test -L \"$TMP/.pi/agent/AGENTS.md\" && [ \"\$(readlink -f \"$TMP/.pi/agent/AGENTS.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
+assert "agents/ symlinks to pi/agents" sh -c "test -L \"$TMP/.pi/agent/agents\" && [ \"\$(readlink -f \"$TMP/.pi/agent/agents\")\" = \"$ROOT/pi/agents\" ]"
+expect_rc 0 "verify green after install" run verify
+
+# --- Task 2: settings merge + web-search ---
+printf '%s\n' '{"defaultProvider":"deepseek","packages":["npm:pi-mcp-adapter"]}' > "$TMP/.pi/agent/settings.json"
+run install
+expect_rc 0 "merge adds example keys and entries, keeps personal key and live package" \
+  node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const ex = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const miss = [];
+if (s.defaultProvider !== "deepseek") miss.push("defaultProvider overwritten");
+if (!(s.packages || []).includes("npm:pi-mcp-adapter")) miss.push("pi-mcp-adapter dropped");
+for (const k of ["extensions","skills","packages"]) {
+  const have = new Set((s[k] || []).map(e => e.split("/").pop()));
+  for (const e of (ex[k] || [])) if (!have.has(e.split("/").pop())) miss.push(k + ": " + e);
+}
+if (miss.length) { console.error(miss.join("\n")); process.exit(1); }
+' "$TMP/.pi/agent/settings.json" "$ROOT/pi/settings.example.json"
+printf '%s\n' '{"extensions":["~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
+run install
+assert "stale ~/… extension entry normalized to derived root" \
+  grep -q "$ROOT/pi/extensions/ai-memory.ts" "$TMP/.pi/agent/settings.json"
+assert "stale ~/… form removed" \
+  sh -c "! grep -q '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.pi/agent/settings.json\""
+expect_rc 0 "verify green after merge" run verify
+printf '%s\n' '{"workflow":"summary-review"}' > "$TMP/.pi/web-search.json"
+run install
+assert "web-search.json left as-is when differing" \
+  sh -c "grep -q summary-review \"$TMP/.pi/web-search.json\""
+expect_rc 0 "verify tolerates differing web-search.json (warning only)" run verify
+# --- Task 2 fix round (reviewer Important): stale-path entry dedup ---
+printf '%s\n' '{"extensions":["/tmp/elsewhere/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
+run install
+expect_rc 0 "stale-path extension entry deduped to a single canonical entry" \
+  node -e '
+const fs = require("fs");
+const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const ext = (s.extensions || []).filter(e => e.split("/").pop() === "ai-memory.ts");
+if (ext.length !== 1) { console.error("expected 1 ai-memory.ts entry, got " + ext.length + ": " + JSON.stringify(ext)); process.exit(1); }
+if (ext[0] !== process.argv[2] + "/pi/extensions/ai-memory.ts") { console.error("entry not canonical: " + ext[0]); process.exit(1); }
+' "$TMP/.pi/agent/settings.json" "$ROOT"
+
+# --- Task 3: reasonix copies ---
+run install
+assert "reasonix REASONIX.md is a copy of reasonix/REASONIX.md" \
+  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+assert "reasonix settings.json is a copy of settings.example.json" \
+  cmp -s "$ROOT/reasonix/settings.example.json" "$TMP/.reasonix/settings.json"
+assert "reasonix AGENTS.md is a copy of shared/agents/GLOBAL.md" \
+  cmp -s "$ROOT/shared/agents/GLOBAL.md" "$TMP/.reasonix/AGENTS.md"
+# The full reasonix deployment includes the config.toml skills registration;
+# plant it here so "verify green with reasonix installed" is a true statement.
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
+expect_rc 0 "verify green with reasonix installed" run verify
+printf '%s\n' 'corrupted' > "$TMP/.reasonix/REASONIX.md"
+expect_rc 1 "verify fails when reasonix REASONIX.md differs" run verify
+run install
+assert "install restores corrupted REASONIX.md" \
+  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+
+# --- Task 4: config.toml verify ---
+rm -f "$TMP/.reasonix/config.toml"
+set +e
+run verify > "$TMP/verify.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -q 'paths = ' "$TMP/verify.out"; then
+  pass=$((pass+1)); echo "ok: verify fails and prints the paths fix without config.toml"
+else
+  fail=$((fail+1)); echo "FAIL: verify without config.toml (rc=$rc, fix line missing)"
+fi
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
+expect_rc 0 "verify green with correct config.toml" run verify
+
+if [ "$fail" -eq 0 ]; then
+  echo "install.test: all $pass assertions passed"
+else
+  echo "install.test: $fail assertion(s) failed"
+  exit 1
+fi

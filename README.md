@@ -18,8 +18,8 @@ ai-stack/
 │   │   ├── frontend-design/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
-│   └── hooks/               shared loader plus the Claude session-start adapter
-├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap (managed copy in ~/.reasonix/)
+│   └── hooks/               shared loader plus the Claude session-start adapter (Reasonix wires the loader in via a SessionStart hook too)
+├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap + settings.example.json SessionStart hook (managed copies in ~/.reasonix/)
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
     │   └── skills/          symlinks back into ../../../../../shared/skills/
@@ -46,10 +46,9 @@ use bare names (`journal-update`, not `weft:journal-update`).
 
 `shared/agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, Context7 usage, the Flutter/Dart CI ritual). Each harness reads its own native instruction file, so both paths symlink back to this one:
 
-```sh
-ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md
-ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
-```
+Run `scripts/ai-stack install` to create the Pi symlinks (and the Reasonix managed
+copies); `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
+`ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md`
 
 This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`~/Documents/fiat-codex/pages/AI Memory.md`, written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
 
@@ -112,6 +111,9 @@ start and after compaction; Reasonix gets the same rule from
 `reasonix/REASONIX.md`, deployed as a managed copy to
 `~/.reasonix/REASONIX.md`.
 
+The whole deployment (symlinks, managed copies, config merge) is installed by
+`scripts/ai-stack install` and checked by `scripts/ai-stack verify`.
+
 > This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
 > That path is the [Agent Skills standard](https://agentskills.io/specification)
 > location, and it earned its keep while Codex and OpenCode read it too; once
@@ -170,14 +172,34 @@ symlink-escape guard verified with `reasonix doctor capabilities`
 (`instruction.document_symlink_escape`). The GLOBAL.md-style symlink works for
 Claude and Pi; it does not for Reasonix:
 
-```sh
-cp ~/Development/Projects/fiatcode/ai-stack/reasonix/REASONIX.md ~/.reasonix/REASONIX.md
-# re-copy after every edit to reasonix/REASONIX.md
-```
+Both are installed as managed copies by `scripts/ai-stack install` (re-copy
+after every edit is then just re-running install). `shared/agents/GLOBAL.md` is
+also deployed as a managed copy to `~/.reasonix/AGENTS.md` (Reasonix reads it
+natively every session); the script keeps it in sync too.
 
 Skills need no symlink: `shared/skills/` is registered through
 `[skills].paths` in `~/.reasonix/config.toml` and appears in the pinned skill
 index on the next launch.
+
+**Memory hub** — `reasonix/settings.example.json` is the Reasonix port of
+`pi/extensions/ai-memory.ts` (pi) and `shared/hooks/load-ai-memory.sh` (Claude
+Code). Reasonix is a Go binary with no extension API, so instead of an
+extension it runs the **shared loader as a `SessionStart` hook**: on session
+start the hook's plain stdout — the `# Stored AI memory` header plus the
+`## Global` section and the one `## [[Project]]` section matching the current
+repo — is injected into the next user turn as
+`<hook-context event="SessionStart">`, with the same silent no-op when
+`$WEFT_GRAPH` is unset/missing/empty. Hooks live in **settings.json, not
+`config.toml`** — per the shipped `reasonix.example.toml` ("They are NOT
+configured here"); the desktop Settings → Hooks editor reads/writes the same
+file. Deploy the example as a managed copy to `~/.reasonix/settings.json`
+(global, always loaded; a project copy would go in
+`<workspace>/.reasonix/settings.json`). Hooks load at boot, so the copy only
+takes effect on the next Reasonix launch — `/new` starts a new conversation but
+does not re-read hooks:
+
+Both are installed as managed copies by `scripts/ai-stack install` (re-copy
+after every edit is then just re-running install).
 
 ## Identity
 

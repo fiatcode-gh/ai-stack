@@ -104,8 +104,12 @@ Pi:
 - `~/.pi/agent/agents` is a symlink whose resolved target is
   `<root>/pi/agents` and is a directory.
 - `~/.pi/agent/settings.json` exists and contains every top-level key from the
-  example and every example array entry. Path comparison expands `~` on both
-  sides first, so pre-existing `~/…`-style entries do not false-fail.
+  example and every example array entry. Path comparison normalizes both sides
+  to the derived repo root before comparing, so pre-existing `~/…`-style
+  entries and stale absolute paths (a moved checkout) do not false-fail.
+  Implemented via a HOME-independent rewrite
+  (`p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root)`) — chosen over plain `~`
+  expansion so verify also works under the scratch `$HOME` the tests use.
 - `~/.pi/web-search.json` exists. A content diff against the example is a
   warning, not a failure (machine-mutable file).
 
@@ -161,3 +165,13 @@ fake `~/.pi` and `~/.reasonix`); because the script derives everything from
 - config.toml verify-only with exact fix command (user choice).
 - `~/.reasonix/AGENTS.md` managed as a third copy and documented (user choice).
 - Specs/plans live under `docs/superpowers/{specs,plans}/` per repo convention.
+
+## 12. Known limitation (informational, deferred)
+
+`reasonix/settings.example.json` hardcodes the repo path
+(`~/Development/Projects/fiatcode/ai-stack`) in its SessionStart hook command,
+and install copies that file verbatim. On this machine the path is correct, but
+a relocated checkout would install a stale hook path. Fixing it means
+normalizing the hook path during the copy (breaking byte-identical verify) or
+making the example path-agnostic — deferred; the pi settings merge already
+normalizes, this file does not.

@@ -222,6 +222,10 @@ Plus two Pi-specific symlinks — a per-file one for the global doctrine, and a
 whole-directory one for the agent definitions (skills need none; the
 settings.json `skills` array registers `shared/skills/`):
 
+Both symlinks, the settings merge and the web-search copy are applied by
+`scripts/ai-stack install` (idempotent) and checked by `scripts/ai-stack
+verify`; the raw commands below are the reasoning reference:
+
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
 ln -sfn ~/Development/Projects/fiatcode/ai-stack/pi/agents ~/.pi/agent/agents
