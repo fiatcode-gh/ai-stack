@@ -63,7 +63,8 @@ tests with the code they verify, never by file type.
   batched; the read-only dual review is the single exception.
 - Always pass `model` explicitly. Map intent to concrete models:
   cheapest capable = implementation, stronger = review, strongest =
-  top-risk work. On pi the injected model ladder names them.
+  top-risk work. Use your harness's model ladder when one is injected;
+  otherwise resolve the tiers from your own configured models.
 - Replace `<skills-dir>` with the skills directory your harness names.
 - Never paste session history into a dispatch.
 - Reviewer findings are claims, not facts. A finding that contradicts

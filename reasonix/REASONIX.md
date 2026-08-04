@@ -16,7 +16,5 @@ finishing). These rules apply to every session, every project:
 - Subagents are bound too: name the skill file path in every dispatch prompt.
 - Dispatch subagents with `task`/`fleet` and an explicit `model:`. Map
   "cheapest capable" to the model you would use for bulk mechanical work,
-  "stronger" to review, "strongest" to top-risk work. (pi names these from
-  its injected model ladder; this harness has none, so choose from your own
-  configured models.)
+  "stronger" to review, "strongest" to top-risk work.
 - Direct user instructions override skills.
