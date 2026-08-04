@@ -1,5 +1,5 @@
 ---
-name: pi-tdd
+name: flow-tdd
 description: Use when about to write any implementation code, before writing it - red, green, refactor with mandatory verification
 ---
 

@@ -1,18 +1,18 @@
 ---
-name: pi-writing-plans
+name: flow-writing-plans
 description: Use when an approved spec exists for multi-step work and no plan exists - produces a task-by-task implementation plan
 ---
 
 # Writing plans
 
 Write a plan so complete that an engineer with zero context can execute
-it. Save it to `docs/pi/plans/YYYY-MM-DD-<name>.md` and commit.
+it. Save it to `docs/flow/plans/YYYY-MM-DD-<name>.md` and commit.
 
 ## Plan header (required)
 
     # <Feature> Implementation Plan
 
-    > Execute with pi-executing-plans, task by task.
+    > Execute with flow-executing-plans, task by task.
 
     **Goal:** <one sentence>
     **Spec:** <path to the spec>
@@ -42,4 +42,4 @@ it. Save it to `docs/pi/plans/YYYY-MM-DD-<name>.md` and commit.
 - After writing, check the plan against the spec section by section.
   Every requirement needs a task. Fix gaps before showing the user.
 - Stop after saving the plan. Ask the user to approve it, then read
-  pi-executing-plans and follow it.
+  flow-executing-plans and follow it.

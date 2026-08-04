@@ -1,11 +1,11 @@
-// Structural tests for the slim pi-* skill set under pi/skills/.
-// Dependency-free. Run: node tests/pi-skills.test.mjs
+// Structural tests for the slim flow-* skill set under shared/skills/.
+// Dependency-free. Run: node tests/flow-skills.test.mjs
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const skillsDir = path.resolve(here, "../pi/skills");
+const skillsDir = path.resolve(here, "../shared/skills");
 
 let n = 0;
 let fails = 0;
@@ -20,37 +20,37 @@ function check(name, cond) {
 
 // Skill name -> phrases its SKILL.md must contain. Tasks append entries here.
 const EXPECTED = {
-	"pi-using-skills": [
+	"flow-using-skills": [
 		"BEFORE any response or action",
 		"trivial, it is not - use the full flow",
 		"prove the edit with fresh evidence",
-		"pi-brainstorming",
-		"pi-writing-plans",
-		"pi-executing-plans",
-		"pi-tdd",
-		"pi-debugging",
-		"pi-verification",
-		"pi-finishing",
+		"flow-brainstorming",
+		"flow-writing-plans",
+		"flow-executing-plans",
+		"flow-tdd",
+		"flow-debugging",
+		"flow-verification",
+		"flow-finishing",
 	],
-	"pi-brainstorming": ["HARD GATE", "ONE at a time", "docs/superpowers/specs/"],
-	"pi-writing-plans": ["No placeholders", "docs/superpowers/plans/", "- [ ]"],
-	"pi-tdd": [
+	"flow-brainstorming": ["HARD GATE", "ONE at a time", "docs/flow/specs/"],
+	"flow-writing-plans": ["No placeholders", "docs/flow/plans/", "- [ ]"],
+	"flow-tdd": [
 		"NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST",
 		"Watch it fail",
 		"SAFETY NET",
 	],
-	"pi-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
-	"pi-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
-	"pi-executing-plans": [
+	"flow-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
+	"flow-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
+	"flow-executing-plans": [
 		"never write code yourself",
 		"One dispatch at a time",
-		"`Agent` tool",
+		"cheapest capable model",
 		"fix round",
 		"no test framework",
 		"not all review",
 		"dual review",
 	],
-	"pi-finishing": [
+	"flow-finishing": [
 		"Merge back to",
 		"discard",
 		"full test suite",
@@ -61,9 +61,9 @@ const EXPECTED = {
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
 
 // Default weight budget per skill. Named exceptions carry the reason.
-// pi-executing-plans holds the dispatch protocol, direct mode, and the
+// flow-executing-plans holds the dispatch protocol, direct mode, and the
 // dual-review rules; they do not compress further without losing meaning.
-const LINE_CAPS = { "pi-executing-plans": 85 };
+const LINE_CAPS = { "flow-executing-plans": 85 };
 
 for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	const file = path.join(skillsDir, name, "SKILL.md");

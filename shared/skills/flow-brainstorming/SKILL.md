@@ -1,5 +1,5 @@
 ---
-name: pi-brainstorming
+name: flow-brainstorming
 description: Use when the user wants to create or change features or behavior and no approved design exists - turns an idea into an approved spec
 ---
 
@@ -21,11 +21,11 @@ approves the design. This applies to every project, however simple.
    handling, testing.
 5. Cut everything not needed now.
 6. On approval, write the spec to
-   `docs/pi/specs/YYYY-MM-DD-<topic>-design.md` and commit it.
+   `docs/flow/specs/YYYY-MM-DD-<topic>-design.md` and commit it.
 7. Self-check the spec: no TBD or TODO, no contradictions, no requirement
    that can be read two ways. Fix problems inline.
 8. Ask the user to review the spec file. Wait for approval.
-9. Then read pi-writing-plans and follow it.
+9. Then read flow-writing-plans and follow it.
 
 ## Rules
 

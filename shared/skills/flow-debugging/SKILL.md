@@ -1,5 +1,5 @@
 ---
-name: pi-debugging
+name: flow-debugging
 description: Use when hitting any bug, test failure, or unexpected behavior, before proposing any fix - root cause first
 ---
 
@@ -30,9 +30,9 @@ new hypothesis. Do not stack fixes.
 
 ## Phase 4 - fix
 
-1. Write a failing test that reproduces the bug (read pi-tdd).
+1. Write a failing test that reproduces the bug (read flow-tdd).
 2. One fix, at the root cause. No "while I am here" changes.
-3. Verify: the test passes and nothing else broke (read pi-verification).
+3. Verify: the test passes and nothing else broke (read flow-verification).
 
 ## Stop rules
 

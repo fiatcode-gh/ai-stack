@@ -47,19 +47,27 @@ else
 	pass "README consumes shared/skills/ in place, no per-harness copies"
 fi
 
-# Discovery is split by ownership: shared/skills/ is plain pi config (the
-# settings.json skills array), while the pi-* workflow set stays with the
-# extension that also injects its bootstrap. Assert both halves — without
-# these, a refactor could silently take the weft/forgejo/blog-post skills
-# off pi entirely, or fold the shared tree back into extension code.
+# Discovery collapsed into one owner: shared/skills/ holds both the
+# harness-agnostic skills and the flow-* workflow set, and pi registers the
+# whole tree through the settings.json skills array — the flow-skills
+# extension is bootstrap-only, and no harness keeps a private copy of the
+# workflow set. Assert both halves — without these, a refactor could
+# silently take the weft/forgejo/blog-post skills off pi entirely, fold the
+# shared tree back into extension code, or move the flow-* set back to a
+# harness-private pi/skills copy.
 if node -e '
 const src = require("fs").readFileSync(process.argv[1], "utf8");
-if (/sharedSkillsDir/.test(src)) process.exit(1);
-if (!/skillPaths:\s*\[\s*skillsDir\s*\]/.test(src)) process.exit(1);
-' "$ROOT/pi/extensions/pi-skills.ts"; then
-	pass "pi-skills.ts registers only the pi-* skill tree"
+if (/resources_discover/.test(src)) process.exit(1);
+if (/skillPaths/.test(src)) process.exit(1);
+' "$ROOT/pi/extensions/flow-skills.ts"; then
+	pass "flow-skills.ts registers no skill tree (bootstrap only)"
 else
-	fail "pi-skills.ts does not register exactly the pi-* tree"
+	fail "flow-skills.ts registers a skill tree via the extension"
+fi
+if [ -f "$ROOT/shared/skills/flow-using-skills/SKILL.md" ] && [ ! -d "$ROOT/pi/skills" ]; then
+	pass "flow-* workflow set lives in shared/skills, not pi/skills"
+else
+	fail "flow-* workflow set is not in shared/skills (or pi/skills remains)"
 fi
 
 printf '\n'

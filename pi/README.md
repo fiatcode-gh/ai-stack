@@ -7,12 +7,18 @@ on Claude Code.
 
 ## What runs the workflow
 
-The pi workflow layer is the **slim `pi-*` skill set** in [`skills/`](skills/):
-eight skills (~500 lines total) distilled from
+The pi workflow layer is the **slim `flow-*` skill set**, the shared
+canonical set in [`shared/skills/`](../shared/skills/) (eight skills ~500
+lines total) distilled from
 [obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
 small models pi runs on — short imperative rules, no Claude Code tool
 assumptions, subagent dispatch through `@tintinweb/pi-subagents` with one
 implementer plus one combined reviewer per task, always sequential.
+
+> The set used to be `pi-*` under `pi/skills/`, registered by the extension;
+> promoting it to `shared/skills/flow-*` (2026-08-04) made it the one
+> canonical copy consumed by Pi and Reasonix alike — see the top-level
+> [README](../README.md#shared-skills--pi-and-reasonix).
 
 > This reverses the earlier "just run upstream superpowers" decision (see
 > History). Upstream on pi had three problems in daily use: ~3,200 lines of
@@ -22,9 +28,10 @@ implementer plus one combined reviewer per task, always sequential.
 
 Alongside the skills, pi/ carries the harness glue:
 
-- **`extensions/pi-skills.ts`** — registers `skills/` with pi's native skill
-  system and injects the `pi-using-skills` bootstrap at session start and
-  after compaction, so the skill-dispatch rule survives the whole session.
+- **`extensions/flow-skills.ts`** — injects the `flow-using-skills` bootstrap
+  at session start and after compaction, so the skill-dispatch rule survives
+  the whole session. It registers no skill tree: `shared/skills/` is
+  discovered through the settings.json `skills` array instead.
 
 - **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
   prompt each turn, sliced to the current project (the `## Global` section plus
@@ -158,15 +165,15 @@ expired`, `curl missing`), and a transient failure — including a Cloudflare
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
 - **Skills** — the `skills` array registers the canonical `shared/skills/`
-  in place through pi's native discovery, so a new skill directory is live
-  next session with no re-linking. The `pi-*` workflow set ships with the
-  `pi-skills.ts` extension instead. Claude Code reads the same
-  `shared/skills/` sources through its local marketplace. The former
-  `~/.agents/skills/` symlink farm is retired (see the top-level
-  [README](../README.md#shared-skills--pi) for why).
+  in place through pi's native discovery, so a new skill directory —
+  including the `flow-*` workflow set — is live next session with no
+  re-linking. Claude Code reads the same `shared/skills/` sources through
+  its local marketplace. The former `~/.agents/skills/` symlink farm is
+  retired (see the top-level [README](../README.md#shared-skills--pi-and-reasonix)
+  for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `pi-skills.ts` + `qwen-token-plan-catalog.ts` (the workflow layer: `pi-*`
-  skill discovery **and** the bootstrap injection, plus the provider catalog
+  `flow-skills.ts` + `qwen-token-plan-catalog.ts` (the workflow layer: the
+  `flow-using-skills` bootstrap injection, plus the provider catalog
   replacement).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
@@ -212,8 +219,8 @@ where this config used to live, and it moved here when `~/.agents/` was retired
 untracked, machine-local, no example file.
 
 Plus two Pi-specific symlinks — a per-file one for the global doctrine, and a
-whole-directory one for the agent definitions (skills need none; `pi-skills.ts`
-registers them):
+whole-directory one for the agent definitions (skills need none; the
+settings.json `skills` array registers `shared/skills/`):
 
 ```sh
 ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.pi/agent/AGENTS.md
@@ -225,7 +232,7 @@ The second links the whole `agents/` directory, not a single file — the
 `~/.pi/agent/agents` symlink and nest a new link _inside_ the target directory
 instead of replacing it.
 
-**Subagents:** `pi-executing-plans` dispatches the built-in `general-purpose`
+**Subagents:** `flow-executing-plans` dispatches the built-in `general-purpose`
 agent with a per-call `model:`; the `model-ladder` extension is what tells it
 which model is the cheap tier and which is the strong one, for implementation
 vs. review, on whichever provider the session is running. The only custom agent
@@ -236,9 +243,9 @@ dispatches those names, so pinning models there did nothing (Report I, §5).
 
 ## Not a pi package
 
-ai-stack stays a directory repo. Pi consumes skills through `pi-skills.ts`'s
-`resources_discover` registration and consumes extensions through settings, not
-a `pi install` manifest. See the top-level [README](../README.md).
+ai-stack stays a directory repo. Pi consumes skills through the settings.json
+`skills` array and consumes extensions through settings, not a `pi install`
+manifest. See the top-level [README](../README.md).
 
 ## History
 
@@ -252,10 +259,11 @@ times the size of the live adapter.
 One report is kept, deliberately:
 
 - **`docs/FIELD-TEST-REPORT-I.md`** — the head-to-head that retired the native set
-  for upstream superpowers. The slim `pi-*` set at the top of this file reverses
-  that decision on new grounds (weight, small-model compliance, harness fit) —
-  the report stays as the evidence of what the earlier heavyweight native set
-  got wrong, so the slim set does not drift back toward it.
+  for upstream superpowers. The slim `flow-*` set at the top of this file
+  reverses that decision on new grounds (weight, small-model compliance,
+  harness fit) — the report stays as the evidence of what the earlier
+  heavyweight native set got wrong, so the slim set does not drift back toward
+  it.
 
 Design and plan records for everything still shipping live in
 `docs/superpowers/{specs,plans}/`, which is where new work is recorded.

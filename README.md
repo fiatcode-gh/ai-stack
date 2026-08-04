@@ -9,15 +9,17 @@ ai-stack/
 ├── shared/                  canonical sources (harness-agnostic single source of truth)
 │   ├── agents/
 │   │   └── GLOBAL.md        doctrine, symlinked to Claude and Pi native instruction files
-│   ├── skills/              canonical SKILL.md sources
+│   ├── skills/              canonical SKILL.md sources (incl. the flow-* workflow set)
 │   │   ├── journal-update/
 │   │   ├── find-todo/
 │   │   ├── retrofit/
 │   │   ├── memory-update/
 │   │   ├── recall-memory/
 │   │   ├── frontend-design/
-│   │   └── blog-post/
+│   │   ├── blog-post/
+│   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
 │   └── hooks/               shared loader plus the Claude session-start adapter
+├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap (symlinked to ~/.reasonix/)
 └── claude/marketplace/      Claude Code local marketplace
     ├── plugins/weft/
     │   └── skills/          symlinks back into ../../../../../shared/skills/
@@ -27,11 +29,14 @@ ai-stack/
         └── skills/          symlinks back into ../../../../../shared/skills/
 ```
 
-`shared/skills/` is the single source of truth. Claude Code's marketplace paths inside
-this repo (`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to
-them, while Pi reads the directory in place — `pi/extensions/pi-skills.ts`
-registers it alongside the `pi-*` workflow set. Edits happen in
-`shared/skills/`; both harnesses pick up the change.
+`shared/skills/` is the single source of truth — including the `flow-*`
+workflow set (slim superpowers-derived skills for cheap models, used by Pi
+and Reasonix; Claude Code keeps its full superpowers plugin instead). Claude
+Code's marketplace paths inside this repo
+(`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to them,
+while Pi reads the whole directory in place through the settings.json `skills`
+array and Reasonix through `[skills].paths`. Edits happen in
+`shared/skills/`; every harness picks up the change.
 
 Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
 refers to the harness's native skill mechanism, and sibling-skill references
@@ -95,13 +100,16 @@ Install:
 /plugin install blog-post@fiatcode
 ```
 
-### Shared skills — Pi
+### Shared skills — Pi and Reasonix
 
-No install step. The `skills` array in `pi/settings.example.json` registers
-`shared/skills/` in place through pi's native discovery, so a new directory
-under `shared/skills/` is live on the next session with nothing to re-link.
-The `pi-*` workflow set stays with the `pi-skills.ts` extension, which also
-injects its bootstrap.
+No install step. The `skills` array in `pi/settings.example.json` and the
+`[skills].paths` entry in `~/.reasonix/config.toml` both register
+`shared/skills/` in place through native discovery, so a new directory under
+`shared/skills/` — including the `flow-*` workflow set — is live on the next
+session with nothing to re-link. The `flow-skills.ts` extension only injects
+its bootstrap (the always-on "check for a skill first" rule) at pi session
+start and after compaction; Reasonix gets the same rule from
+`reasonix/REASONIX.md`, symlinked to `~/.reasonix/REASONIX.md`.
 
 > This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
 > That path is the [Agent Skills standard](https://agentskills.io/specification)
@@ -109,8 +117,7 @@ injects its bootstrap.
 > both were dropped it served Pi alone, needed a manual re-link per new skill,
 > and left two unrelated skill trees on disk for an agent to confuse. Moving
 > shared discovery into plain settings (2026-08-03) reversed the consolidation
-> trade: a broken `pi-skills.ts` now costs the `pi-*` set and the bootstrap,
-> not every skill.
+> trade: a broken `flow-skills.ts` now costs only the bootstrap, not the skills.
 
 Claude Code stays on the local marketplace below; it does not read
 `shared/skills/` directly.
@@ -127,10 +134,11 @@ for the full instructions.
 
 What it does:
 
-- **Skills** — the two trees ai-stack owns register by different owners:
-  `pi/extensions/pi-skills.ts` registers `pi/skills/` (the `pi-*` workflow
-  set, with its bootstrap injection), and the settings.json `skills` array
-  registers `shared/skills/` through pi's native discovery. Pi implements the
+- **Skills** — `shared/skills/` is registered wholesale through the
+  settings.json `skills` array (pi's native discovery), covering both the
+  harness-agnostic skills and the `flow-*` workflow set; the
+  `pi/extensions/flow-skills.ts` extension contributes only the
+  `flow-using-skills` bootstrap injection. Pi implements the
   [Agent Skills standard](https://agentskills.io/specification), so the same
   SKILL.md files work across both harnesses with no per-harness edits. Two
   SKILL.md files lost their Claude-Code-specific tool names in favor of
@@ -146,6 +154,23 @@ What it does:
   on-demand depth layer, same as on the other harnesses.
 - **Not** a `pi install`-able package. ai-stack stays a directory repo so both
   harnesses share one artifact.
+
+### Reasonix
+
+Bootstrap for the [Reasonix](https://github.com/esengine/DeepSeek-Reasonix)
+harness: `reasonix/REASONIX.md` is the always-on "check the `flow-*` skill set
+before any response; process order design → plan → execute" rule. It is
+Reasonix-only (Claude Code and Pi never read it), so it lives in `reasonix/`,
+not `shared/`. Like the doctrine file, it is symlinked into the harness's
+global instruction slot:
+
+```sh
+ln -sf ~/Development/Projects/fiatcode/ai-stack/reasonix/REASONIX.md ~/.reasonix/REASONIX.md
+```
+
+Skills need no symlink: `shared/skills/` is registered through
+`[skills].paths` in `~/.reasonix/config.toml` and appears in the pinned skill
+index on the next launch.
 
 ## Identity
 

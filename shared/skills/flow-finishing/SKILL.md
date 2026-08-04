@@ -1,5 +1,5 @@
 ---
-name: pi-finishing
+name: flow-finishing
 description: Use when implementation is complete and reviewed and the branch must be integrated - verify, present options, execute, clean up
 ---
 
@@ -34,7 +34,7 @@ description: Use when implementation is complete and reviewed and the branch mus
      CLI (`tea` for git.fiatcode.dev, `gh` for GitHub), report the URL.
    - Keep: report the branch name and stop.
    - Split: agree the split point with the user, branch the first
-     slice, then run pi-finishing again on the slice.
+     slice, then run flow-finishing again on the slice.
 
 ## Rules
 

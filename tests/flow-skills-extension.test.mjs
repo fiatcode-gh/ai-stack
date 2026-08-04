@@ -1,13 +1,13 @@
-// Tests for pi/extensions/pi-skills.ts. Dependency-free: Node's native TS
+// Tests for pi/extensions/flow-skills.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
-// Run: node tests/pi-skills-extension.test.mjs
+// Run: node tests/flow-skills-extension.test.mjs
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import piSkills, {
+import flowSkills, {
 	getBootstrapContent,
 	skillsDir,
 	stripFrontmatter,
-} from "../pi/extensions/pi-skills.ts";
+} from "../pi/extensions/flow-skills.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,10 +22,10 @@ function check(name, cond) {
 	}
 }
 
-check("default export is a function", typeof piSkills === "function");
+check("default export is a function", typeof flowSkills === "function");
 check(
-	"skillsDir points at pi/skills",
-	skillsDir === path.resolve(here, "../pi/skills"),
+	"skillsDir points at shared/skills",
+	skillsDir === path.resolve(here, "../shared/skills"),
 );
 check(
 	"stripFrontmatter drops frontmatter",
@@ -38,7 +38,7 @@ check(
 
 const bootstrap = getBootstrapContent();
 check("bootstrap loads", typeof bootstrap === "string");
-check("bootstrap has marker", bootstrap.includes("pi-using-skills bootstrap"));
+check("bootstrap has marker", bootstrap.includes("flow-using-skills bootstrap"));
 check(
 	"bootstrap names the skills directory",
 	bootstrap.includes(`Skills directory: ${skillsDir}`),
@@ -49,7 +49,7 @@ check(
 );
 check(
 	"bootstrap has no frontmatter",
-	!bootstrap.includes("name: pi-using-skills"),
+	!bootstrap.includes("name: flow-using-skills"),
 );
 check(
 	"bootstrap resolves the <skills-dir> placeholder",
@@ -61,21 +61,10 @@ check(
 );
 
 const handlers = {};
-piSkills({ on: (event, fn) => (handlers[event] = fn) });
+flowSkills({ on: (event, fn) => (handlers[event] = fn) });
 check(
-	"registers resources_discover",
-	typeof handlers.resources_discover === "function",
-);
-const resources = await handlers.resources_discover();
-check(
-	"resources_discover registers only the pi-* tree",
-	Array.isArray(resources.skillPaths) &&
-		resources.skillPaths.length === 1 &&
-		resources.skillPaths[0] === skillsDir,
-);
-check(
-	"shared/skills stays out of the extension (settings.json owns it)",
-	!JSON.stringify(resources.skillPaths).includes("shared"),
+	"registers no skill tree (settings.json owns shared/skills)",
+	typeof handlers.resources_discover === "undefined",
 );
 
 const fresh = [{ role: "user", content: "hi" }];
@@ -83,7 +72,7 @@ const injected = await handlers.context({ messages: fresh });
 check(
 	"context injects the bootstrap",
 	injected.messages.length === 2 &&
-		injected.messages[0].content[0].text.includes("pi-using-skills bootstrap"),
+		injected.messages[0].content[0].text.includes("flow-using-skills bootstrap"),
 );
 check("original message preserved", injected.messages[1] === fresh[0]);
 const again = await handlers.context({ messages: injected.messages });

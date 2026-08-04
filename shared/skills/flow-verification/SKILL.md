@@ -1,5 +1,5 @@
 ---
-name: pi-verification
+name: flow-verification
 description: Use when about to claim work is complete, fixed, or passing, before committing or reporting - evidence before claims
 ---
 

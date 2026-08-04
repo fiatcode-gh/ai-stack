@@ -1,0 +1,42 @@
+---
+name: flow-using-skills
+description: Use when starting any conversation or task - how to find and follow the flow skill set before any response or action
+---
+
+# Using the flow skill set
+
+Check for a relevant skill BEFORE any response or action - including
+clarifying questions. If a skill might apply, read it and follow it.
+
+## How to use a skill
+
+1. Open the skill: read `<skills-dir>/<skill-name>/SKILL.md`, or by
+   name where your harness indexes skills. Use that exact directory -
+   unrelated skills live elsewhere.
+2. Announce: "Using <skill-name> to <purpose>".
+3. Follow every step in order. Do not skip steps.
+
+## The skill set
+
+| Skill                | Read it when                                                              |
+| -------------------- | ------------------------------------------------------------------------- |
+| flow-brainstorming   | The user wants to build or change something and no approved design exists |
+| flow-writing-plans   | An approved design (spec) exists and no plan exists                       |
+| flow-executing-plans | An approved plan exists and you must implement it                         |
+| flow-tdd             | You (or a subagent) are about to write implementation code                |
+| flow-debugging       | A bug, test failure, or unexpected behavior appears                       |
+| flow-verification    | You are about to claim work is done, fixed, or passing                    |
+| flow-finishing       | All tasks are complete and the branch must be integrated                  |
+
+## Rules
+
+- Process order: design, then plan, then execute. Never skip ahead to code.
+- Exception - trivial change: a mechanical edit with no design decision
+  (typo, rename, config value, dependency bump, one-file fix under ~10
+  lines). Make the edit directly in this session. Before claiming done,
+  read flow-verification and prove the edit with fresh evidence - the
+  edit tool's success line is not proof. If you are unsure whether it is
+  trivial, it is not - use the full flow.
+- Questions are tasks too. Check for a skill before answering.
+- Direct instructions from the user override skills.
+- Skills bind subagents too: name the skill file path in every dispatch prompt.
