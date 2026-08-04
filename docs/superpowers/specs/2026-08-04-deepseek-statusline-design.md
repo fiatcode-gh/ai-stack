@@ -219,3 +219,9 @@ line shows `T87%`; a narrow terminal still truncates rather than breaking.
 - No per-turn token totals or cost — only the CH rate.
 - No poll-cadence change (60s stands).
 - No quota work for `qwen-token-plan` — a zero-cost subscription.
+
+> **Post-implementation note (2026-08-04):** `buildStatsLine`'s `turn`
+> parameter was implemented with a default (`turn: TokenStats | null = null`)
+> rather than required, so the signature change lands in one commit and the
+> real state is wired in a later one — no intermediate commit regresses the
+> live footer. Behavior at the tip is identical to the spec's required form.

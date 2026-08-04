@@ -119,7 +119,10 @@ Alongside the skills, pi/ carries the harness glue:
   from `chatgpt.com/backend-api/codex/usage` — fetched through a `curl` child
   process because Cloudflare accepts curl's TLS fingerprint but challenges
   Node's, with the auth headers fed over stdin so the token never reaches
-  argv, env, or disk. Credentials come from `auth.json` under `$PI_AUTH_DIR`,
+  argv, env, or disk. On a `deepseek` model, the account's remaining credit
+  from `api.deepseek.com/user/balance` — a dollar balance (`$4.28`), keyed
+  from the same `auth.json` store. Credentials come from `auth.json` under
+  `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
   environment variable. On any other provider — including `qwen-token-plan`,
   which has no API-key-reachable quota endpoint — no usage segments at all.
@@ -128,16 +131,21 @@ Alongside the skills, pi/ carries the harness glue:
   reader boundary (and Codex's reset epoch converts seconds → ms). Faults
   name their own fix instead of rendering an empty gap (`minimax key missing`,
   `minimax auth failed`, `zai key missing`, `codex login missing`, `codex token
-expired`, `curl missing`), and a transient failure — including a Cloudflare
+expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
+  and a transient failure — including a Cloudflare
   challenge — keeps the last known values behind a `~`. Degrades full →
-  compact → two lines as the terminal narrows, never dropping a segment.
-  pi-specific because all three quota sources are, so it lives here — not in
+  compact → two lines as the terminal narrows, never dropping a segment. The
+  stats row shows session token totals with the cache-hit rate as a session
+  average plus the current turn — `CH72.0% (turn 90.0%)`, compact `CH72% T90%`;
+  the turn rate accumulates per user request and resets on the next one.
+  pi-specific because all four quota sources are, so it lives here — not in
   the shared doctrine.
 
-  > **Two of those three gauges are currently dead code.** `minimax` and `zai`
-  > are no longer authenticated on this harness, and the other live provider,
-  > `qwen-token-plan`, has no gauge — so in practice the right-hand group renders
-  > on `openai-codex` only. The MiniMax and Z.ai fetchers, key readers and fault
+  > **Two of those four gauges are currently dead code.** `minimax` and `zai`
+  > are no longer authenticated on this harness, and `qwen-token-plan` has no
+  > gauge — so in practice the right-hand group renders on `openai-codex` and on
+  > `deepseek` (the default provider). The MiniMax and Z.ai fetchers, key
+  > readers and fault
   > labels are described above because they are still in the file; they are kept
   > deliberately until the provider set settles, then removed in one pass. See
   > `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.

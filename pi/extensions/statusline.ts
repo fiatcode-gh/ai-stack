@@ -8,9 +8,12 @@
  * usage quotas that follow the active model: MiniMax Token Plan block + weekly
  * gauges via HTTP on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
  * `zai` model, Codex Plus plan usage via a `curl` poll of the usage endpoint
- * on an `openai-codex` model, and no right-hand group on any other provider.
+ * on an `openai-codex` model, DeepSeek credit balance via HTTP on a `deepseek`
+ * model, and no right-hand group on any other provider.
  * Single line, left/right justified; degrades full -> compact -> two lines as
- * the terminal narrows, never dropping a segment.
+ * the terminal narrows, never dropping a segment. The stats row shows session
+ * token totals plus the cache-hit rate as a session average and per current
+ * turn (CH … (turn …)).
  *
  * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
  * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
@@ -27,7 +30,7 @@
  * runs, which the pure-export unit tests never trigger.
  */
 import type { ExtensionAPI, ExtensionContext, SessionMessageEntry, ThemeColor } from "@earendil-works/pi-coding-agent";
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 
 /** A footer segment's semantic role — what it means, not what colour it is. */
 export type ColorRole =
@@ -107,6 +110,15 @@ export function formatUsage(remainingPercent: number, compact = false): string {
 	return compact ? `${Math.round(remainingPercent)}%` : `${remainingPercent.toFixed(1)}%`;
 }
 
+/** Currency symbol for the codes DeepSeek reports; anything else renders its raw code. */
+const CURRENCY_SYMBOLS: Record<string, string> = { USD: "$", CNY: "¥", EUR: "€", GBP: "£" };
+
+/** Dollar amount: $4.28, ¥30.00; unknown currencies render `JPY 500.00`. */
+export function formatCredit(b: CreditBalance): string {
+	const symbol = CURRENCY_SYMBOLS[b.currency] ?? `${b.currency} `;
+	return `${symbol}${b.amount.toFixed(2)}`;
+}
+
 /** Display model name: name, else id without provider prefix, else "no model". */
 export function prettyModel(model: { id?: string; name?: string } | undefined): string {
 	if (model?.name) return model.name;
@@ -140,15 +152,23 @@ export interface QuotaWindow {
 	endMs: number | null;
 }
 
-/**
- * A provider's usage windows (1–2, soonest-reset first). MiniMax and Z.ai
- * report [rolling-interval, weekly]; the Codex Plus plan reports a single
- * weekly window. The renderer joins windows with " | " and renders one gauge
- * per window, so providers with different window counts share one path.
- */
-export interface Quota {
-	windows: QuotaWindow[];
+/** One currency's remaining balance, as reported by the provider. */
+export interface CreditBalance {
+	currency: string;
+	amount: number;
 }
+
+/**
+ * A provider's usage/entitlement payload, provider-shaped:
+ * - `windows` — percent-remaining gauges with optional reset countdowns
+ *   (MiniMax, Z.ai, Codex).
+ * - `credit` — one or more dollar-amount balances (DeepSeek).
+ * The renderer switches on `kind`; `QuotaState`, `QuotaFetch` and
+ * `applyFetch` carry it opaquely.
+ */
+export type Quota =
+	| { kind: "windows"; windows: QuotaWindow[] }
+	| { kind: "credit"; balances: CreditBalance[] };
 
 /** Parse MiniMax Token Plan remains JSON; null on any fault. */
 export function parseMinimaxQuota(json: string): Quota | null {
@@ -164,6 +184,7 @@ export function parseMinimaxQuota(json: string): Quota | null {
 		];
 		if (fields.some((v) => typeof v !== "number")) return null;
 		return {
+			kind: "windows",
 			windows: [
 				{ remainingPct: row.current_interval_remaining_percent, endMs: row.end_time },
 				{ remainingPct: row.current_weekly_remaining_percent, endMs: row.weekly_end_time },
@@ -283,6 +304,7 @@ export function parseZaiQuota(json: string): Quota | null {
 		if (ip === null || wp === null) return null;
 		// absent/garbage nextResetTime -> null (unknown), not a parse failure
 		return {
+			kind: "windows",
 			windows: [
 				{ remainingPct: 100 - ip, endMs: finiteNumber(interval.nextResetTime) },
 				{ remainingPct: 100 - wp, endMs: finiteNumber(weekly.nextResetTime) },
@@ -322,7 +344,35 @@ export function parseCodexUsage(json: string): Quota | null {
 		const primary = window(rl.primary_window);
 		if (!primary) return null;
 		const secondary = window(rl.secondary_window);
-		return { windows: secondary ? [primary, secondary] : [primary] };
+		return { kind: "windows", windows: secondary ? [primary, secondary] : [primary] };
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Parse `GET /user/balance`; null on any fault.
+ *
+ * DeepSeek is credit-based: there is no percent window and no reset time —
+ * just a remaining balance per currency, with `total_balance` as a STRING
+ * (verified live 2026-08-04: `"4.28"`). `is_available: false` is NOT a
+ * parse fault: it means the account is out of credit, which renders as the
+ * parsed amount (typically `$0.00`) — a real state, not a fetch failure.
+ * Multiple `balance_infos` entries (multi-currency) are kept in order.
+ */
+export function parseDeepseekBalance(json: string): Quota | null {
+	try {
+		const infos = JSON.parse(json)?.balance_infos;
+		if (!Array.isArray(infos) || infos.length === 0) return null;
+		const balances: CreditBalance[] = [];
+		for (const info of infos) {
+			const currency = info?.currency;
+			const raw = info?.total_balance;
+			const amount = typeof raw === "string" && raw.trim().length > 0 ? Number(raw) : NaN;
+			if (typeof currency !== "string" || currency.length === 0 || !Number.isFinite(amount)) return null;
+			balances.push({ currency, amount });
+		}
+		return { kind: "credit", balances };
 	} catch {
 		return null;
 	}
@@ -343,6 +393,37 @@ export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => s
 	} catch {
 		return null;
 	}
+}
+
+/** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
+export const DEEPSEEK_NO_KEY: QuotaFetch = { kind: "fatal", full: "deepseek key missing", compact: "no key" };
+
+/**
+ * The deepseek API key from pi's own credential store — same file and
+ * conventions as `readZaiKey` (`$PI_AUTH_DIR/auth.json`, else
+ * `~/.pi/agent/auth.json`). Null on any fault.
+ */
+export function readDeepseekKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	if (!dir) return null;
+	try {
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.deepseek?.key;
+		return typeof key === "string" && key.length > 0 ? key : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Classify a deepseek balance HTTP attempt. Only 401/403 are permanent
+ * (wrong key); every other non-200 — including 402, not observed on this
+ * endpoint — may recover on the next poll.
+ */
+export function readDeepseekFetch(status: number | null, body: string): QuotaFetch {
+	if (status === 401 || status === 403) return { kind: "fatal", full: "deepseek auth failed", compact: "deepseek auth" };
+	if (status !== 200) return { kind: "transient" };
+	const quota = parseDeepseekBalance(body);
+	return quota ? { kind: "ok", quota } : { kind: "transient" };
 }
 
 /** No usable openai-codex credential in pi's auth store — fix: `pi /login`. */
@@ -484,13 +565,16 @@ export function sumTokenStats(
 	return t;
 }
 
-export function buildStatsLine(s: TokenStats, compact = false): string {
+export function buildStatsLine(s: TokenStats, turn: TokenStats | null = null, compact = false): string {
 	const parts = [`↑${formatTokens(s.input, compact)}`];
 	if (s.output) parts.push(`↓${formatTokens(s.output, compact)}`);
 	if (s.cacheRead) parts.push(`R${formatTokens(s.cacheRead, compact)}`);
 	if (s.cacheWrite) parts.push(`W${formatTokens(s.cacheWrite, compact)}`);
 	if ((s.cacheRead > 0 || s.cacheWrite > 0) && s.hitRate !== null) {
 		parts.push(`CH${compact ? Math.round(s.hitRate) : s.hitRate.toFixed(1)}%`);
+	}
+	if (turn && turn.hitRate !== null) {
+		parts.push(compact ? `T${Math.round(turn.hitRate)}%` : `(turn ${turn.hitRate.toFixed(1)}%)`);
 	}
 	return parts.join(" ");
 }
@@ -549,11 +633,19 @@ export function buildGroups(s: Snapshot): {
 		if (st.kind === "none") return [];
 		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.unavailable }];
 		const q = st.quota;
-		// An "ok" with ANY known reset already passed is provably out of date —
-		// mark it stale even though no fetch failed. Expiry happens between
-		// polls, so it can only be detected here, at render. A null reset is
-		// UNKNOWN, not expired: it must not trigger the downgrade.
-		const stale = st.kind === "stale" || q.windows.some((w) => w.endMs !== null && s.now > w.endMs);
+		// A credit balance has no reset time, so it can never trip the
+		// expiry downgrade — only windows can go stale by the clock.
+		const stale =
+			st.kind === "stale" ||
+			(q.kind === "windows" && q.windows.some((w) => w.endMs !== null && s.now > w.endMs));
+		if (q.kind === "credit") {
+			const balances: Token[] = q.balances.flatMap((b, i) =>
+				i > 0
+					? [sep(compact ? "|" : " | "), { text: formatCredit(b), color: COLORS.usage }]
+					: [{ text: formatCredit(b), color: COLORS.usage }],
+			);
+			return stale ? [{ text: "~", color: COLORS.stale }, ...balances] : balances;
+		}
 		// A window with no known reset renders its percentage and drops the
 		// countdown — the gauge is still true, only the timer is unknown.
 		const window = (w: QuotaWindow): Token[] =>
@@ -625,6 +717,7 @@ const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
 const MINIMAX_QUOTA_URL = "https://www.minimax.io/v1/token_plan/remains";
 const FETCH_TIMEOUT_MS = 8_000;
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage";
+const DEEPSEEK_BALANCE_URL = "https://api.deepseek.com/user/balance";
 const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
 const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
@@ -639,6 +732,8 @@ export default async function (pi: ExtensionAPI) {
 	let requestRender: (() => void) | null = null;
 	let changes: { added: number; removed: number } | null = null;
 	let tokenStats: TokenStats = sumTokenStats([]);
+	let turnUsages: Usage[] = [];
+	let turnStats: TokenStats | null = null;
 
 	pi.on("thinking_level_select", async (event) => {
 		thinkingLevel = event.level;
@@ -654,6 +749,10 @@ export default async function (pi: ExtensionAPI) {
 		quotaState = { kind: "none" };
 		await refreshQuota();
 		requestRender?.();
+	});
+
+	pi.on("message_start", async (event) => {
+		if (event.message.role === "user") turnUsages = [];
 	});
 
 	const fetchMinimax = async (): Promise<QuotaFetch> => {
@@ -684,6 +783,20 @@ export default async function (pi: ExtensionAPI) {
 			return readZaiFetch(res.status, await res.text());
 		} catch {
 			return readZaiFetch(null, "");
+		}
+	};
+
+	const fetchDeepseek = async (): Promise<QuotaFetch> => {
+		const key = readDeepseekKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return DEEPSEEK_NO_KEY;
+		try {
+			const res = await fetch(DEEPSEEK_BALANCE_URL, {
+				headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			});
+			return readDeepseekFetch(res.status, await res.text());
+		} catch {
+			return readDeepseekFetch(null, "");
 		}
 	};
 
@@ -745,11 +858,11 @@ export default async function (pi: ExtensionAPI) {
 	const refreshQuota = async () => {
 		const token = quotaGuard.begin();
 		const p = provider;
-		if (p !== "minimax" && p !== "zai" && p !== "openai-codex") {
+		if (p !== "minimax" && p !== "zai" && p !== "openai-codex" && p !== "deepseek") {
 			quotaState = { kind: "none" };
 			return;
 		}
-		const fetched = await (p === "minimax" ? fetchMinimax() : p === "zai" ? fetchZai() : fetchCodex()).catch(
+		const fetched = await (p === "minimax" ? fetchMinimax() : p === "zai" ? fetchZai() : p === "deepseek" ? fetchDeepseek() : fetchCodex()).catch(
 			(): QuotaFetch => ({ kind: "transient" }),
 		);
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
@@ -777,6 +890,7 @@ export default async function (pi: ExtensionAPI) {
 	};
 
 	pi.on("session_start", async (_event, ctx) => {
+		turnUsages = [];
 		thinkingLevel = pi.getThinkingLevel();
 		provider = ctx.model?.provider;
 		await Promise.all([refreshQuota(), refreshChanges()]);
@@ -819,8 +933,8 @@ export default async function (pi: ExtensionAPI) {
 					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0) {
 						return mainLines.map(pad);
 					}
-					let statsText = buildStatsLine(tokenStats);
-					if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, true);
+					let statsText = buildStatsLine(tokenStats, turnStats);
+					if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, turnStats, true);
 					if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
 					return [...mainLines, paint(COLORS.stats, statsText)].map(pad);
 				},
@@ -828,8 +942,11 @@ export default async function (pi: ExtensionAPI) {
 		});
 	});
 
-	pi.on("turn_end", async (_event, ctx) => {
+	pi.on("turn_end", async (event, ctx) => {
 		await refreshChanges();
 		refreshTokenStats(ctx);
+		const usage = event.message?.usage;
+		if (usage) turnUsages.push(usage);
+		turnStats = sumTokenStats(turnUsages);
 	});
 }

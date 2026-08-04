@@ -9,17 +9,22 @@ import {
 	compactDuration,
 	formatTokens,
 	formatUsage,
+	formatCredit,
 	prettyModel,
 	parseNumstat,
 	parseMinimaxQuota,
 	readMinimaxFetch,
 	readMinimaxKey,
 	MINIMAX_NO_KEY,
+	DEEPSEEK_NO_KEY,
 	parseZaiQuota,
+	parseDeepseekBalance,
 	parseCodexUsage,
 	readZaiKey,
+	readDeepseekKey,
 	readCodexToken,
 	readZaiFetch,
+	readDeepseekFetch,
 	ZAI_NO_KEY,
 	CODEX_NO_LOGIN,
 	CODEX_TOKEN_EXPIRED,
@@ -90,6 +95,14 @@ check("usage full remaining, one decimal", formatUsage(66) === "66.0%");
 check("usage compact remaining, no decimal", formatUsage(66, true) === "66%");
 check("usage full remaining 100%", formatUsage(100) === "100.0%");
 
+// formatCredit — currency codes from the balance response to display symbols.
+check("formatCredit USD dollar", formatCredit({ currency: "USD", amount: 4.28 }) === "$4.28");
+check("formatCredit CNY yen", formatCredit({ currency: "CNY", amount: 30 }) === "¥30.00");
+check("formatCredit EUR euro", formatCredit({ currency: "EUR", amount: 9.99 }) === "€9.99");
+check("formatCredit GBP pound", formatCredit({ currency: "GBP", amount: 12.5 }) === "£12.50");
+check("formatCredit unknown code renders raw", formatCredit({ currency: "JPY", amount: 500 }) === "JPY 500.00");
+check("formatCredit zero", formatCredit({ currency: "USD", amount: 0 }) === "$0.00");
+
 // prettyModel
 check("model prefers name", prettyModel({ name: "Opus 4.8", id: "x" }) === "Opus 4.8");
 check("model strips provider prefix", prettyModel({ id: "minimax/MiniMax-M3" }) === "MiniMax-M3");
@@ -108,9 +121,9 @@ const QUOTA_JSON = JSON.stringify({
 	],
 });
 
-let q = parseMinimaxQuota(QUOTA_JSON);
-check("quota picks general row", q && q.windows.length === 2 && q.windows[0].remainingPct === 66 && q.windows[1].remainingPct === 23);
-check("quota end epochs", q && q.windows[0].endMs === 1784091600000 && q.windows[1].endMs === 1784505600000);
+const q = parseMinimaxQuota(QUOTA_JSON);
+check("quota picks general row", q && q.kind === "windows" && q.windows.length === 2 && q.windows[0].remainingPct === 66 && q.windows[1].remainingPct === 23);
+check("quota end epochs", q && q.kind === "windows" && q.windows[0].endMs === 1784091600000 && q.windows[1].endMs === 1784505600000);
 check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
 check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
 
@@ -118,11 +131,11 @@ const minimaxAuth = (entry) => () => JSON.stringify({ minimax: entry, zai: { typ
 
 check("minimax direct fixture parses to two windows", (() => {
 	const q = parseMinimaxQuota(minimaxMid);
-	return q && q.windows.length === 2;
+	return q?.kind === "windows" && q.windows.length === 2;
 })());
 check("minimax direct fixture keeps remaining percentages and epoch-ms resets", (() => {
 	const q = parseMinimaxQuota(minimaxMid);
-	return q && q.windows[0].remainingPct === 98 && q.windows[0].endMs === 1785319200000 &&
+	return q && q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[0].endMs === 1785319200000 &&
 		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
 })());
 
@@ -143,7 +156,7 @@ check("minimax key rejects unset HOME, unreadable JSON, missing, non-string, and
 
 check("minimax HTTP 200 + captured payload -> ok", (() => {
 	const f = readMinimaxFetch(200, minimaxMid);
-	return f.kind === "ok" && f.quota.windows[0].remainingPct === 98 && f.quota.windows[1].endMs === 1785715200000;
+	return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 98 && f.quota.windows[1].endMs === 1785715200000;
 })());
 check("minimax HTTP 401 -> fatal auth failed", (() => {
 	const f = readMinimaxFetch(401, "");
@@ -169,10 +182,10 @@ const snap = {
 	effort: "high",
 	contextTokens: 241_400,
 	contextWindow: 1_000_000,
-	quota: { kind: "ok", quota: { windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] } },
+	quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] } },
 	now: 0,
 };
-let g = buildGroups(snap);
+const g = buildGroups(snap);
 check("left full has branch+symbol", plain(g.leftFull).startsWith(`${BRANCH_SYMBOL} main`));
 check("left full has changes", plain(g.leftFull).includes("(+4,-5)"));
 check("left full has model+effort+tokens", plain(g.leftFull).includes("Opus 4.8, high - 241.4k/1.0M"));
@@ -181,13 +194,13 @@ check("left compact keeps separators tight", plain(g.leftCompact).includes("Opus
 check("right compact tightens percent", plain(g.rightCompact).includes("66%"));
 
 // hidden segments omitted
-let g2 = buildGroups({ ...snap, changes: null, contextTokens: null, quota: { kind: "none" } });
+const g2 = buildGroups({ ...snap, changes: null, contextTokens: null, quota: { kind: "none" } });
 check("no changes segment when null", !plain(g2.leftFull).includes("(+"));
 check("no tokens segment when null", !plain(g2.leftFull).includes("241"));
 check("no context separator when tokens null", !plain(g2.leftFull).includes("high-"));
 check("empty right group when quota none", g2.rightFull.length === 0);
 
-let g3 = buildGroups({ ...snap, branch: null, changes: null });
+const g3 = buildGroups({ ...snap, branch: null, changes: null });
 check("no leading separator when git group empty", plain(g3.leftFull).startsWith("Opus 4.8"));
 
 // layout: colorless tokens + an identity painter so painted == plain; the theme
@@ -208,24 +221,24 @@ const markPaint = (color, text) => {
 	return color === null ? text : `<${color}>${text}</${color}>`;
 };
 
-let full = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 30, meas, trunc, plainPaint);
+const full = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 30, meas, trunc, plainPaint);
 check("layout full fits -> one line width 30", full.length === 1 && full[0].length === 30);
 check("layout full keeps full text", full[0].startsWith("BRANCH") && full[0].endsWith("USAGE"));
 
-let comp = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 8, meas, trunc, plainPaint);
+const comp = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 8, meas, trunc, plainPaint);
 check("layout compact one line width 8", comp.length === 1 && comp[0].length === 8);
 check("layout compact left before right", comp[0].indexOf("br") < comp[0].indexOf("us"));
 
-let wrap = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 3, meas, trunc, plainPaint);
+const wrap = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 3, meas, trunc, plainPaint);
 check("layout wraps to two lines", wrap.length === 2 && wrap[0] === "br" && wrap[1] === "us");
 
-let tr = layout({ leftFull: L, leftCompact: [{ text: "brnch", color: null }], rightFull: R, rightCompact: [{ text: "usg", color: null }] }, 3, meas, trunc, plainPaint);
+const tr = layout({ leftFull: L, leftCompact: [{ text: "brnch", color: null }], rightFull: R, rightCompact: [{ text: "usg", color: null }] }, 3, meas, trunc, plainPaint);
 check("layout truncates group past terminal", tr.length === 2 && tr[0] === "brn" && tr[1] === "usg");
 
-let empty = layout({ leftFull: L, leftCompact: Lc, rightFull: [], rightCompact: [] }, 30, meas, trunc, plainPaint);
+const empty = layout({ leftFull: L, leftCompact: Lc, rightFull: [], rightCompact: [] }, 30, meas, trunc, plainPaint);
 check("layout empty right group: no trailing pad", empty.length === 1 && empty[0] === "BRANCH");
 
-let gap1 = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 12, meas, trunc, plainPaint);
+const gap1 = layout({ leftFull: L, leftCompact: Lc, rightFull: R, rightCompact: Rc }, 12, meas, trunc, plainPaint);
 check("layout gap==1 boundary stays full one line", gap1.length === 1 && gap1[0] === "BRANCH USAGE");
 
 // layout: an `unavailable` quota state's label goes through the actual full ->
@@ -236,10 +249,10 @@ const unavailFull = [{ text: "minimax auth failed", color: null }];
 const unavailCompact = [{ text: "minimax auth", color: null }];
 const unavailGroups = { leftFull: unavailLeft, leftCompact: unavailLeft, rightFull: unavailFull, rightCompact: unavailCompact };
 
-let unavailWide = layout(unavailGroups, 25, meas, trunc, plainPaint);
+const unavailWide = layout(unavailGroups, 25, meas, trunc, plainPaint);
 check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("minimax auth failed")));
 
-let unavailNarrow = layout(unavailGroups, 14, meas, trunc, plainPaint);
+const unavailNarrow = layout(unavailGroups, 14, meas, trunc, plainPaint);
 check(
 	"layout unavailable: compact label rendered on a narrow line",
 	unavailNarrow.some((l) => l.includes("minimax auth")) && !unavailNarrow.some((l) => l.includes("minimax auth failed")),
@@ -260,11 +273,17 @@ check("stats trailing zero-prompt message does not null the session rate", sumTo
 	{ input: 0, output: 5, cacheRead: 0, cacheWrite: 0 },
 ]).hitRate === 75); // 300/(100+300)*100
 
-check("statsline full", buildStatsLine(st) === "↑300 ↓60 R900 W50 CH72.0%");
-check("statsline compact hitrate no decimal", buildStatsLine(st, true) === "↑300 ↓60 R900 W50 CH72%");
-check("statsline omits zero parts", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 0, hitRate: null }) === "↑100");
-check("statsline suppresses CH when hitRate null despite cache", buildStatsLine({ input: 100, output: 0, cacheRead: 50, cacheWrite: 0, hitRate: null }) === "↑100 R50");
-check("statsline compact scales tokens", buildStatsLine({ input: 48200, output: 6100, cacheRead: 112700, cacheWrite: 0, hitRate: 89 }, true) === "↑48k ↓6k R113k CH89%");
+check("statsline full", buildStatsLine(st, null) === "↑300 ↓60 R900 W50 CH72.0%");
+check("statsline compact hitrate no decimal", buildStatsLine(st, null, true) === "↑300 ↓60 R900 W50 CH72%");
+check("statsline omits zero parts", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 0, hitRate: null }, null) === "↑100");
+check("statsline suppresses CH when hitRate null despite cache", buildStatsLine({ input: 100, output: 0, cacheRead: 50, cacheWrite: 0, hitRate: null }, null) === "↑100 R50");
+check("statsline compact scales tokens", buildStatsLine({ input: 48200, output: 6100, cacheRead: 112700, cacheWrite: 0, hitRate: 89 }, null, true) === "↑48k ↓6k R113k CH89%");
+
+const turnSt = sumTokenStats([{ input: 100, output: 10, cacheRead: 900, cacheWrite: 0 }]); // hitRate 90
+check("statsline full adds turn CH in parens", buildStatsLine(st, turnSt) === "↑300 ↓60 R900 W50 CH72.0% (turn 90.0%)");
+check("statsline compact adds terse turn CH", buildStatsLine(st, turnSt, true) === "↑300 ↓60 R900 W50 CH72% T90%");
+check("statsline turn with null hitRate adds no turn part", buildStatsLine(st, { input: 0, output: 5, cacheRead: 0, cacheWrite: 0, hitRate: null }) === "↑300 ↓60 R900 W50 CH72.0%");
+check("statsline turn CH shows even when session CH is absent", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 50, hitRate: null }, turnSt) === "↑100 W50 (turn 90.0%)");
 
 // parseZaiQuota — note Z.ai reports percent CONSUMED; we store REMAINING.
 const ZAI_JSON = JSON.stringify({
@@ -280,10 +299,10 @@ const ZAI_JSON = JSON.stringify({
 	},
 });
 
-let z = parseZaiQuota(ZAI_JSON);
-check("zai interval consumed 3 -> 97 remaining", z && z.windows[0].remainingPct === 97);
-check("zai weekly consumed 30 -> 70 remaining", z && z.windows[1].remainingPct === 70);
-check("zai reset epochs", z && z.windows[0].endMs === 1785218214275 && z.windows[1].endMs === 1785519184998);
+const z = parseZaiQuota(ZAI_JSON);
+check("zai interval consumed 3 -> 97 remaining", z && z.kind === "windows" && z.windows[0].remainingPct === 97);
+check("zai weekly consumed 30 -> 70 remaining", z && z.kind === "windows" && z.windows[1].remainingPct === 70);
+check("zai reset epochs", z && z.kind === "windows" && z.windows[0].endMs === 1785218214275 && z.windows[1].endMs === 1785519184998);
 
 const zaiWith = (limits) => JSON.stringify({ data: { limits } });
 check(
@@ -318,7 +337,7 @@ check(
 				{ type: "TOKENS_LIMIT", unit: 6, percentage: 100, nextResetTime: 2 },
 			]),
 		);
-		return b && b.windows[0].remainingPct === 100 && b.windows[1].remainingPct === 0;
+		return b && b.kind === "windows" && b.windows[0].remainingPct === 100 && b.windows[1].remainingPct === 0;
 	})(),
 );
 
@@ -329,15 +348,15 @@ const codexFixtures = path.join(here, "fixtures/codex");
 const codexMid = readFileSync(path.join(codexFixtures, "usage-plus-midwindow.json"), "utf8");
 const codexFresh = readFileSync(path.join(codexFixtures, "usage-plus-fresh-window.json"), "utf8");
 
-let c = parseCodexUsage(codexMid);
-check("codex real fixture parses to one window", c !== null && c.windows.length === 1);
-check("codex used 18 -> 82 remaining (consumed->remaining flip)", c && c.windows[0].remainingPct === 82);
-check("codex reset_at epoch seconds -> endMs milliseconds", c && c.windows[0].endMs === 1785832022000);
+const c = parseCodexUsage(codexMid);
+check("codex real fixture parses to one window", c?.kind === "windows" && c.windows.length === 1);
+check("codex used 18 -> 82 remaining (consumed->remaining flip)", c && c.kind === "windows" && c.windows[0].remainingPct === 82);
+check("codex reset_at epoch seconds -> endMs milliseconds", c && c.kind === "windows" && c.windows[0].endMs === 1785832022000);
 
-let cf = parseCodexUsage(codexFresh);
-check("codex fresh window parses", cf !== null && cf.windows.length === 1);
-check("codex fresh window: 0 used -> 100 remaining", cf && cf.windows[0].remainingPct === 100);
-check("codex fresh window: missing reset_at -> endMs null", cf && cf.windows[0].endMs === null);
+const cf = parseCodexUsage(codexFresh);
+check("codex fresh window parses", cf?.kind === "windows" && cf.windows.length === 1);
+check("codex fresh window: 0 used -> 100 remaining", cf && cf.kind === "windows" && cf.windows[0].remainingPct === 100);
+check("codex fresh window: missing reset_at -> endMs null", cf && cf.kind === "windows" && cf.windows[0].endMs === null);
 
 const codexWith = (rate_limit) => JSON.stringify({ plan_type: "plus", rate_limit });
 check("codex secondary window present -> two windows", (() => {
@@ -345,22 +364,22 @@ check("codex secondary window present -> two windows", (() => {
 		primary_window: { used_percent: 40, reset_at: 100 },
 		secondary_window: { used_percent: 10, reset_at: 200 },
 	}));
-	return q && q.windows.length === 2 && q.windows[0].remainingPct === 60 && q.windows[0].endMs === 100_000 && q.windows[1].remainingPct === 90 && q.windows[1].endMs === 200_000;
+	return q && q.kind === "windows" && q.windows.length === 2 && q.windows[0].remainingPct === 60 && q.windows[0].endMs === 100_000 && q.windows[1].remainingPct === 90 && q.windows[1].endMs === 200_000;
 })());
 check("codex malformed secondary dropped, primary kept", (() => {
 	const q = parseCodexUsage(codexWith({ primary_window: { used_percent: 40, reset_at: 100 }, secondary_window: { reset_at: 200 } }));
-	return q && q.windows.length === 1;
+	return q && q.kind === "windows" && q.windows.length === 1;
 })());
 check("codex missing used_percent -> null", parseCodexUsage(codexWith({ primary_window: { reset_at: 100 } })) === null);
 check("codex string used_percent -> null (no arithmetic on digit strings)", parseCodexUsage(codexWith({ primary_window: { used_percent: "18", reset_at: 100 } })) === null);
 check("codex string reset_at -> endMs null, parse still ok", (() => {
 	const q = parseCodexUsage(codexWith({ primary_window: { used_percent: 18, reset_at: "soon" } }));
-	return q && q.windows[0].endMs === null;
+	return q && q.kind === "windows" && q.windows[0].endMs === null;
 })());
 check("codex boundary 0 used -> 100 remaining, 100 used -> 0 remaining", (() => {
 	const a = parseCodexUsage(codexWith({ primary_window: { used_percent: 0, reset_at: 1 } }));
 	const b = parseCodexUsage(codexWith({ primary_window: { used_percent: 100, reset_at: 1 } }));
-	return a && a.windows[0].remainingPct === 100 && b && b.windows[0].remainingPct === 0;
+	return a && a.kind === "windows" && a.windows[0].remainingPct === 100 && b && b.kind === "windows" && b.windows[0].remainingPct === 0;
 })());
 check("codex malformed json -> null", parseCodexUsage("{not json") === null);
 check("codex missing rate_limit -> null", parseCodexUsage(JSON.stringify({ plan_type: "plus" })) === null);
@@ -388,7 +407,7 @@ check("zai key non-string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: {
 check("zai key empty string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: "" } })) === null);
 
 // readZaiFetch
-check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.windows[0].remainingPct === 97; })());
+check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 97; })());
 check("zai 401 -> fatal auth failed", (() => { const f = readZaiFetch(401, ""); return f.kind === "fatal" && f.full === "zai auth failed" && f.compact === "zai auth"; })());
 check("zai 403 -> fatal auth failed", readZaiFetch(403, "").kind === "fatal");
 check("zai null status (threw/timeout) -> transient", readZaiFetch(null, "").kind === "transient");
@@ -396,9 +415,86 @@ check("zai 500 -> transient", readZaiFetch(500, "").kind === "transient");
 check("zai 200 unparseable -> transient", readZaiFetch(200, "{not json").kind === "transient");
 check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
 
+// parseDeepseekBalance / readDeepseekFetch / readDeepseekKey — DeepSeek is
+// credit-based: GET /user/balance returns one entry per currency, total as a
+// STRING. Verified live 2026-08-04: {"is_available":true,"balance_infos":[
+// {"currency":"USD","total_balance":"4.28",...}]}.
+const DS_BALANCE = JSON.stringify({
+	is_available: true,
+	balance_infos: [
+		{ currency: "USD", total_balance: "4.28", granted_balance: "0.00", topped_up_balance: "4.28" },
+	],
+});
+
+const ds = parseDeepseekBalance(DS_BALANCE);
+check("deepseek live-shaped payload parses", ds && ds.kind === "credit" && ds.balances.length === 1 &&
+	ds.balances[0].currency === "USD" && ds.balances[0].amount === 4.28);
+check("deepseek multi-currency keeps order", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ balance_infos: [
+		{ currency: "USD", total_balance: "4.28" },
+		{ currency: "CNY", total_balance: "30.00" },
+	] }));
+	return q && q.kind === "credit" && q.balances.length === 2 &&
+		q.balances[0].amount === 4.28 && q.balances[1].currency === "CNY";
+})());
+check("deepseek is_available false still parses (renders $0.00)", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ is_available: false, balance_infos: [
+		{ currency: "USD", total_balance: "0.00" },
+	] }));
+	return q !== null && q.kind === "credit" && q.balances[0].amount === 0;
+})());
+check("deepseek non-numeric total_balance -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: "USD", total_balance: "abc" }],
+})) === null);
+check("deepseek missing total_balance -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: "USD" }],
+})) === null);
+check("deepseek non-string currency -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: 42, total_balance: "1" }],
+})) === null);
+check("deepseek empty currency -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: "", total_balance: "1" }],
+})) === null);
+check("deepseek empty balance_infos -> null", parseDeepseekBalance(JSON.stringify({
+	is_available: true, balance_infos: [],
+})) === null);
+check("deepseek missing balance_infos -> null", parseDeepseekBalance(JSON.stringify({ is_available: true })) === null);
+check("deepseek malformed json -> null", parseDeepseekBalance("{not json") === null);
+
+check("deepseek 200 valid -> ok with credit", (() => {
+	const f = readDeepseekFetch(200, DS_BALANCE);
+	return f.kind === "ok" && f.quota.kind === "credit" && f.quota.balances[0].amount === 4.28;
+})());
+check("deepseek 401 -> fatal auth failed", (() => {
+	const f = readDeepseekFetch(401, "");
+	return f.kind === "fatal" && f.full === "deepseek auth failed" && f.compact === "deepseek auth";
+})());
+check("deepseek 403 -> fatal auth failed", readDeepseekFetch(403, "").kind === "fatal");
+check("deepseek null status (threw/timeout) -> transient", readDeepseekFetch(null, "").kind === "transient");
+check("deepseek 402 -> transient", readDeepseekFetch(402, "").kind === "transient");
+check("deepseek 500 -> transient", readDeepseekFetch(500, "").kind === "transient");
+check("deepseek 200 unparseable -> transient", readDeepseekFetch(200, "{not json").kind === "transient");
+check("DEEPSEEK_NO_KEY marker shape", DEEPSEEK_NO_KEY.kind === "fatal" &&
+	DEEPSEEK_NO_KEY.full === "deepseek key missing" && DEEPSEEK_NO_KEY.compact === "no key");
+
+const dsAuth = (entry) => () => JSON.stringify({ deepseek: entry, zai: { type: "api_key", key: "zk" } });
+check("deepseek key from HOME default path", readDeepseekKey({ HOME: "/h" }, dsAuth({ type: "api_key", key: "ds-abc" })) === "ds-abc");
+check("deepseek key reads auth.json under HOME/.pi/agent", readDeepseekKey({ HOME: "/h" }, (p) =>
+	p === "/h/.pi/agent/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
+) === "ds-abc");
+check("deepseek key honors PI_AUTH_DIR override", readDeepseekKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
+	p === "/custom/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
+) === "ds-abc");
+check("deepseek key unset HOME and no PI_AUTH_DIR -> null", readDeepseekKey({}, dsAuth({ key: "ds" })) === null);
+check("deepseek key unreadable file -> null", readDeepseekKey({ HOME: "/h" }, throws) === null);
+check("deepseek key bad json -> null", readDeepseekKey({ HOME: "/h" }, () => "{not json") === null);
+check("deepseek key no deepseek entry -> null", readDeepseekKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } })) === null);
+check("deepseek key non-string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: 42 })) === null);
+check("deepseek key empty string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: "" })) === null);
+
 // applyFetch
-const Q1 = { windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] };
-const Q2 = { windows: [{ remainingPct: 10, endMs: 2_000_000 }, { remainingPct: 5, endMs: 200_000_000 }] };
+const Q1 = { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] };
+const Q2 = { kind: "windows", windows: [{ remainingPct: 10, endMs: 2_000_000 }, { remainingPct: 5, endMs: 200_000_000 }] };
 const OK1 = { kind: "ok", quota: Q1 };
 const TRANSIENT = { kind: "transient" };
 const FATAL = { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
@@ -427,11 +523,21 @@ check("ok exactly at first-window reset is not yet stale", withQuota(OKQ, Q1.win
 check("ok past SECOND window reset also downgrades (any window)", withQuota(OKQ, Q1.windows[1].endMs + 1).startsWith("~"));
 
 // A one-window quota (codex Plus shape) renders a single gauge, no separator.
-const ONE_WINDOW = { kind: "ok", quota: { windows: [{ remainingPct: 82, endMs: 1_000_000 }] } };
+const ONE_WINDOW = { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 82, endMs: 1_000_000 }] } };
 check("single-window quota renders one gauge, no separator", withQuota(ONE_WINDOW) === "82.0% 16m");
 check("single-window compact", withQuotaCompact(ONE_WINDOW) === "82% 16m");
 check("single-window stale prefixes tilde", withQuota({ kind: "stale", quota: ONE_WINDOW.quota }).startsWith("~82.0%"));
-check("single-window with null reset renders bare percentage", withQuota({ kind: "ok", quota: { windows: [{ remainingPct: 82, endMs: null }] } }) === "82.0%");
+check("single-window with null reset renders bare percentage", withQuota({ kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 82, endMs: null }] } }) === "82.0%");
+
+// DeepSeek credit: a dollar balance, no reset time.
+const CREDIT = { kind: "credit", balances: [{ currency: "USD", amount: 4.28 }] };
+check("credit renders dollar amount", withQuota({ kind: "ok", quota: CREDIT }) === "$4.28");
+check("credit compact keeps the amount", withQuotaCompact({ kind: "ok", quota: CREDIT }) === "$4.28");
+check("credit stale prefixes tilde", withQuota({ kind: "stale", quota: CREDIT }).startsWith("~$4.28"));
+check("credit multi-balance joins with the window separator", withQuota({ kind: "ok", quota: {
+	kind: "credit", balances: [{ currency: "USD", amount: 4.28 }, { currency: "CNY", amount: 30 }],
+} }) === "$4.28 | ¥30.00");
+check("credit has no reset: never expires regardless of now", withQuota({ kind: "ok", quota: CREDIT }, 9_999_999_999) === "$4.28");
 
 // makeGenerationGuard
 check("guard: a single generation is current immediately after begin()", (() => {
@@ -501,10 +607,10 @@ check("guard: interleaved async — only the later-started operation's token is 
 const zaiFreshWindow = readFileSync(path.join(here, "fixtures/zai/quota-fresh-window.json"), "utf8");
 
 const zf = parseZaiQuota(zaiFreshWindow);
-check("zai fresh window parses despite the missing nextResetTime", zf !== null);
-check("zai fresh window: 0 consumed -> 100 remaining", zf && zf.windows[0].remainingPct === 100);
-check("zai fresh window: interval reset unknown -> null", zf && zf.windows[0].endMs === null);
-check("zai fresh window: weekly still fully populated", zf && zf.windows[1].remainingPct === 51 && zf.windows[1].endMs === 1785519184998);
+check("zai fresh window parses despite the missing nextResetTime", zf?.kind === "windows");
+check("zai fresh window: 0 consumed -> 100 remaining", zf && zf.kind === "windows" && zf.windows[0].remainingPct === 100);
+check("zai fresh window: interval reset unknown -> null", zf && zf.kind === "windows" && zf.windows[0].endMs === null);
+check("zai fresh window: weekly still fully populated", zf && zf.kind === "windows" && zf.windows[1].remainingPct === 51 && zf.windows[1].endMs === 1785519184998);
 check("zai fresh window classifies ok, not transient", readZaiFetch(200, zaiFreshWindow).kind === "ok");
 
 // a bucket missing `percentage` is genuinely unusable — still null
@@ -517,22 +623,22 @@ check(
 );
 
 // rendering with an unknown reset: percentage stays, the countdown drops out
-const unknownReset = { windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: 200_000_000 }] };
+const unknownReset = { kind: "windows", windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: 200_000_000 }] };
 const rNull = plain(buildGroups({ ...snap, quota: { kind: "ok", quota: unknownReset }, now: 0 }).rightFull);
 check("unknown interval reset still renders the percentage", rNull.includes("100.0%"));
 check("unknown interval reset renders no interval timer", rNull === "100.0% | 51.0% 2d7h33m");
 check("unknown interval reset does NOT force stale", !rNull.startsWith("~"));
 check(
 	"unknown weekly reset drops only the weekly timer",
-	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { windows: [{ remainingPct: 100, endMs: 1_000_000 }, { remainingPct: 51, endMs: null }] } }, now: 0 }).rightFull) === "100.0% 16m | 51.0%",
+	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 100, endMs: 1_000_000 }, { remainingPct: 51, endMs: null }] } }, now: 0 }).rightFull) === "100.0% 16m | 51.0%",
 );
 check(
 	"both resets unknown renders percentages only",
-	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: null }] } }, now: 0 }).rightFull) === "100.0% | 51.0%",
+	plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: null }] } }, now: 0 }).rightFull) === "100.0% | 51.0%",
 );
 check(
 	"a null reset never triggers the expiry downgrade",
-	!plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: null }] } }, now: 9_999_999_999 }).rightFull).startsWith("~"),
+	!plain(buildGroups({ ...snap, quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: null }] } }, now: 9_999_999_999 }).rightFull).startsWith("~"),
 );
 check(
 	"stale still marks a null-reset quota when the fetch actually failed",
@@ -624,7 +730,7 @@ check("splitCurlOutput empty stdout -> null status, empty body", (() => {
 const cfChallenge = readFileSync(path.join(codexFixtures, "cf-challenge.html"), "utf8");
 check("codex 200 + real fixture -> ok", (() => {
 	const f = readCodexFetch(200, codexMid);
-	return f.kind === "ok" && f.quota.windows[0].remainingPct === 82;
+	return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 82;
 })());
 check("codex 200 unparseable -> transient", readCodexFetch(200, "{not json").kind === "transient");
 check("codex 401 -> fatal auth failed", (() => {
@@ -678,6 +784,8 @@ check(
 	"reset countdown is quieter than the gauge it follows",
 	gTheme.rightFull.some((t) => t.text === "16m" && t.color === COLORS.resetTimer),
 );
+const gCredit = buildGroups({ ...snap, quota: { kind: "ok", quota: CREDIT } });
+check("credit token uses the usage slot", gCredit.rightFull.some((t) => t.text === "$4.28" && t.color === COLORS.usage));
 const gUnavail = buildGroups({ ...snap, quota: { kind: "unavailable", full: "zai auth failed", compact: "zai auth" } });
 check("unavailable label uses the unavailable slot", gUnavail.rightFull[0].color === COLORS.unavailable);
 const gStale = buildGroups({ ...snap, quota: { kind: "stale", quota: snap.quota.quota } });

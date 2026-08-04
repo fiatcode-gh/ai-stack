@@ -9,6 +9,16 @@ stats row (`CH72.0% (turn 90.0%)` full / `CH72% T90%` compact).
 
 **Spec:** `docs/superpowers/specs/2026-08-04-deepseek-statusline-design.md`
 
+## Progress
+
+- [x] Task 1: Make `Quota` a discriminated union — commit `425a3a0`
+- [x] Task 2: DeepSeek pure logic — parser, readers, formatter — commit `f64a64b`
+- [x] Task 3: Render credit in the right-hand group — commit `f5f115e`
+- [x] Task 4: `buildStatsLine` gains a turn parameter — commit `5ef0a90`
+- [x] Task 5: Wire the deepseek balance fetch — commit `f19f082`
+- [x] Task 6: Wire per-turn usage tracking — commit `515f2ed`
+- [x] Task 7: Docs — header comment and README — commit `2569ac3`
+
 ## Global constraints
 
 - `QuotaState` / `QuotaFetch` / `applyFetch` / the 60s poll / the generation
@@ -710,3 +720,29 @@ git commit -m "docs(pi): document deepseek credit and per-turn CH in statusline"
   Tasks 5–6
 - Non-goals (no conversion, no granted/topped-up split, no per-turn tokens,
   60s poll, no qwen-token-plan) → deliberately absent from every task
+
+## Corrections (post-hoc, recorded during execution)
+
+- **Task 2:** the plan's `formatCredit` code block rendered unknown currencies
+  as `JPY500.00` (no space), contradicting its own test and the spec
+  (`JPY 500.00`). Implemented per the test: the fallback is
+  `` `${b.currency} ` `` (trailing space). The spec governs.
+- **Task 4:** the plan claimed the `turn = null` default keeps the existing
+  render call sites valid. That is false: `buildStatsLine(tokenStats, true)`
+  would pass `true` into the `turn` slot, pass `turn && turn.hitRate !== null`
+  (`undefined !== null`), and throw `TypeError` on `toFixed` when the compact
+  fallback path ran. The approved spec §3 mandates the call-site migration;
+  the render line became `buildStatsLine(tokenStats, null, true)` inside
+  Task 4's commit. Task 6 still swaps `null` → `turnStats`.
+
+## Recorded findings (never loop)
+
+- **Minor (final whole-branch review):** between a user `message_start` and
+  that turn's first `turn_end`, the footer still renders the previous turn's
+  CH (`turnStats` is only recomputed at `turn_end`) — exactly what the plan
+  prescribes, so not a deviation. Optional one-line improvement: null
+  `turnStats` in the `message_start` handler to make the display strictly
+  honest during that sub-second window.
+- **Minor (pre-existing, outside branch):** `CODEX_AUTH_FAILED` is imported
+  but unused in `tests/statusline.test.mjs` (used in the module itself).
+  Deserves a one-line follow-up cleanup.
