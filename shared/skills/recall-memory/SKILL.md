@@ -74,8 +74,10 @@ HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 # pull one section (its header through the line before the next "## ").
 # The (- )? tolerates the legacy Logseq bulleted-heading form ("- ## …")
 # alongside the live bare form ("## …"), same as the injector's regex.
+# Global's ([^[:alnum:]]|$) boundary stops it from also matching an
+# unrelated "## Globalization" heading.
 awk '/^(- )?## \[\[Fruit Tracker/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
-awk '/^(- )?## Global/{on=1;print;next} /^(- )?## /{on=0} on'            "$HUB"
+awk '/^(- )?## Global([^[:alnum:]]|$)/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
 
 # or just search the text
 grep -in '<topic>' "$HUB"
