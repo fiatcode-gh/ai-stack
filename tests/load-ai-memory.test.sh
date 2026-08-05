@@ -207,6 +207,24 @@ expect_omit "bulleted headings: fruit tracker absent" FRUIT_MARK "$out"
 out=$(WEFT_GRAPH="$tmp/empty-graph" WEFT_PROJECT="weft" sh "$HOOK")
 expect_omit "missing hub: no output" GLOBAL_MARK "$out"
 
+# non-empty hub, but NO section matches (no Global, unknown project): the hook
+# must emit NOTHING — not a header-only block that defeats the adapter's
+# empty-content guard
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HOOK")
+if [ -z "$out" ]; then
+	pass "unmatched-only hub: hook emits nothing"
+else
+	fail "unmatched-only hub: hook emits nothing" "  output was: $out"
+fi
+
+# and the Claude Code adapter therefore emits no JSON at all
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../shared/hooks/claude-session-start.sh")
+if [ -z "$out" ]; then
+	pass "unmatched-only hub: claude-session-start emits no JSON"
+else
+	fail "unmatched-only hub: claude-session-start emits no JSON" "  output was: $out"
+fi
+
 printf '\n'
 if [ "$fails" -eq 0 ]; then
 	printf 'PASS — all checks green\n'

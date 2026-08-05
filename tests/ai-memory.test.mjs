@@ -188,6 +188,14 @@ check(
 	memoryBlock({ WEFT_GRAPH: graph }, here).includes("GLOBAL_MARK"),
 );
 
+// Peer pin for the shell hook's header-only fix: when the hub is non-empty
+// but NO section matches (no Global, unknown project), the slice trims to ""
+// and memoryBlock must return null — never a header-only block.
+check(
+	"memoryBlock: null when nothing matches (no Global, unknown project)",
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-unmatched"), WEFT_PROJECT: "nonesuch" }, here) === null,
+);
+
 console.log("");
 if (fails === 0) console.log(`PASS — ${n} checks green`);
 else {
