@@ -217,12 +217,32 @@ else
 	fail "unmatched-only hub: hook emits nothing" "  output was: $out"
 fi
 
-# and the Claude Code adapter therefore emits no JSON at all
-out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../shared/hooks/claude-session-start.sh")
-if [ -z "$out" ]; then
-	pass "unmatched-only hub: claude-session-start emits no JSON"
+# and the Claude Code adapter therefore emits no JSON at all — meaningful only
+# when jq is on PATH: claude-session-start.sh exits 0 silently without it, which
+# would make this check vacuously green regardless of whether the fix is
+# correct. Skip loudly rather than counting a silent pass, so a green suite is
+# never mistaken for coverage it does not have.
+if command -v jq >/dev/null 2>&1; then
+	out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../shared/hooks/claude-session-start.sh")
+	if [ -z "$out" ]; then
+		pass "unmatched-only hub: claude-session-start emits no JSON"
+	else
+		fail "unmatched-only hub: claude-session-start emits no JSON" "  output was: $out"
+	fi
 else
-	fail "unmatched-only hub: claude-session-start emits no JSON" "  output was: $out"
+	printf 'SKIP - unmatched-only hub: claude-session-start emits no JSON (no jq on PATH)\n'
+fi
+
+# non-empty hub whose only emitted content is whitespace (blank intro above a
+# heading that never matches): the raw awk slice is a non-empty string of
+# spaces/tabs, so a naive `[ -n "$body" ]` guard would let it through. The
+# TypeScript peer's memoryBlock .trim()s the same shape to null (pinned in
+# tests/ai-memory.test.mjs) — the hook must match.
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-whitespace-only" WEFT_PROJECT="nonesuch" sh "$HOOK")
+if [ -z "$out" ]; then
+	pass "whitespace-only hub: hook emits nothing"
+else
+	fail "whitespace-only hub: hook emits nothing" "  output was: $out"
 fi
 
 printf '\n'

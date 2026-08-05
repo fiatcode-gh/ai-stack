@@ -54,12 +54,15 @@ if [ -z "$key" ]; then
 	fi
 fi
 
-# Slice first, print after: the header must only appear above a non-empty
-# body. A header-only block would defeat claude-session-start.sh's
-# empty-content guard and inject a pointless one-line context block. Command
-# substitution strips trailing newlines, so a body of only blank lines also
-# collapses to empty — matching the TypeScript peer, whose memoryBlock trims
-# the slice and returns null. (printf re-adds the final newline.)
+# Slice first, print after: the header must only appear above a body with
+# real content. A header-only block would defeat claude-session-start.sh's
+# empty-content guard and inject a pointless context block. Command
+# substitution only strips trailing newlines, so a body made of nothing but
+# blank lines survives as a string of spaces/tabs, not "" — the case guard
+# below catches that explicitly. This is what makes the shell match the
+# TypeScript peer's memoryBlock, which .trim()s the slice before comparing it
+# to null: a bare `[ -n "$body" ]` test would not have caught that shape.
+# (printf re-adds the final newline.)
 body=$(awk -v key="$key" '
 	function norm(s) { gsub(/[^a-zA-Z0-9]/, "", s); return tolower(s) }
 	function isglobal(s, i) { i = index(s, "—"); if (i) s = substr(s, 1, i - 1); return norm(s) == "global" }
@@ -70,6 +73,18 @@ body=$(awk -v key="$key" '
 	}
 	{ if (emit) print }
 ' "$HUB")
-[ -n "$body" ] || exit 0
+
+# Empty, or made only of blank characters (space/tab) -> nothing to inject.
+# Spelled out literally rather than a [[:space:]] class: POSIX character
+# classes inside case bracket expressions are not reliably portable across sh
+# implementations, while literal space/tab always work. Both must stay
+# backslash-escaped: unescaped, they are still word-separators to the shell's
+# own tokenizer, which splits the pattern into two words before pattern
+# matching ever runs -- that is a syntax error, not a silent miss, but it is
+# why this line looks over-quoted for a bracket expression.
+case "$body" in
+	*[!\ \	]*) ;;
+	*) exit 0 ;;
+esac
 
 printf '%s\n\n%s\n' '# Stored AI memory (from the weft AI memory hub — recall-memory skill for depth)' "$body"
