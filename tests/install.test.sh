@@ -159,6 +159,23 @@ assert "deployed REASONIX.md carries no literal example checkout path" \
   sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/REASONIX.md\""
 expect_rc 0 "verify --reasonix green on a rendered deployment" run verify --reasonix
 
+# --- Sweep 01 Task 4: unparseable pi settings.json must not be clobbered ---
+printf '%s\n' '{"defaultProvider": "deepseek",}' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/settings.before"
+set +e
+run install --pi > "$TMP/merge-err.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -q 'cannot parse' "$TMP/merge-err.out"; then
+  pass=$((pass+1)); echo "ok: install --pi fails loudly on unparseable settings.json"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on unparseable settings.json (rc=$rc, or error line missing)"
+fi
+assert "unparseable settings.json left byte-identical" \
+  cmp -s "$TMP/settings.before" "$TMP/.pi/agent/settings.json"
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

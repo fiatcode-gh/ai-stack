@@ -128,7 +128,11 @@ const [exPath, livePath, root] = process.argv.slice(2);
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
 let live;
 try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
-catch { live = {}; }
+catch (e) {
+  console.error('error: cannot parse ' + livePath + ' — fix or remove it, then re-run install');
+  console.error('  ' + e.message);
+  process.exit(1);
+}
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const base = p => p.split('/').pop();
 for (const key of ['extensions', 'skills', 'packages']) {
