@@ -20,6 +20,18 @@ assert() { # $1 name, rest = condition command
   if "$@"; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name"; fi
 }
 run() { HOME="$TMP" "$SCRIPT" "$@"; }
+render_expected() { # $1 source  $2 dest — mirror the install-time checkout-path rendering
+  LIT='~/Development/Projects/fiatcode/ai-stack' SUB="$ROOT" awk '
+    {
+      line = $0; out = ""
+      while ((i = index(line, ENVIRON["LIT"])) > 0) {
+        out = out substr(line, 1, i - 1) ENVIRON["SUB"]
+        line = substr(line, i + length(ENVIRON["LIT"]))
+      }
+      print out line
+    }
+  ' "$1" > "$2"
+}
 
 # --- Task 1: skeleton ---
 expect_rc 2 "no subcommand exits 2" run
@@ -80,10 +92,12 @@ if (ext[0] !== process.argv[2] + "/pi/extensions/ai-memory.ts") { console.error(
 
 # --- Task 3: reasonix copies ---
 run install
-assert "reasonix REASONIX.md is a copy of reasonix/REASONIX.md" \
-  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
-assert "reasonix settings.json is a copy of settings.example.json" \
-  cmp -s "$ROOT/reasonix/settings.example.json" "$TMP/.reasonix/settings.json"
+render_expected "$ROOT/reasonix/REASONIX.md" "$TMP/expected-REASONIX.md"
+render_expected "$ROOT/reasonix/settings.example.json" "$TMP/expected-settings.json"
+assert "reasonix REASONIX.md is the rendered copy of reasonix/REASONIX.md" \
+  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+assert "reasonix settings.json is the rendered copy of settings.example.json" \
+  cmp -s "$TMP/expected-settings.json" "$TMP/.reasonix/settings.json"
 assert "reasonix AGENTS.md is a copy of shared/agents/GLOBAL.md" \
   cmp -s "$ROOT/shared/agents/GLOBAL.md" "$TMP/.reasonix/AGENTS.md"
 # The full reasonix deployment includes the config.toml skills registration;
@@ -94,7 +108,7 @@ printf '%s\n' 'corrupted' > "$TMP/.reasonix/REASONIX.md"
 expect_rc 1 "verify fails when reasonix REASONIX.md differs" run verify
 run install
 assert "install restores corrupted REASONIX.md" \
-  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
 
 # --- Task 4: config.toml verify ---
 rm -f "$TMP/.reasonix/config.toml"
@@ -134,6 +148,16 @@ assert "dry-run prints the would-be backup" \
 assert "dry-run does not overwrite the customized file" \
   grep -q 'my-custom-key-2' "$TMP/.reasonix/settings.json"
 run install --reasonix
+
+# --- Sweep 01 Task 3: derived repo root rendered into deployed reasonix files ---
+run install --reasonix
+assert "deployed settings.json points the hook at the derived root" \
+  grep -qF "$ROOT/shared/hooks/load-ai-memory.sh" "$TMP/.reasonix/settings.json"
+assert "deployed settings.json carries no literal example checkout path" \
+  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/settings.json\""
+assert "deployed REASONIX.md carries no literal example checkout path" \
+  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/REASONIX.md\""
+expect_rc 0 "verify --reasonix green on a rendered deployment" run verify --reasonix
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"

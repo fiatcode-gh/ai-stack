@@ -22,6 +22,10 @@ RX_REASONIX_MD="$ROOT/reasonix/REASONIX.md"
 RX_SETTINGS_EX="$ROOT/reasonix/settings.example.json"
 RX_CONFIG="$RX_DIR/config.toml"
 
+# Literal checkout path used inside the reasonix example files; rendered to
+# the derived $ROOT at install/verify time so a moved checkout keeps working.
+RX_PATH_LITERAL='~/Development/Projects/fiatcode/ai-stack'
+
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
 
@@ -67,20 +71,34 @@ install_pi() {
   fi
 }
 
-copy_if_differs() { # $1 dry  $2 source  $3 dest
+copy_if_differs() { # $1 dry  $2 source  $3 dest  $4 display name for source (optional)
+  src_label=${4:-$2}
   if [ -f "$3" ] && cmp -s "$2" "$3"; then
     info "up-to-date: $3"
   elif [ "$1" = 1 ]; then
     if [ -f "$3" ]; then info "cp $3 $3.bak"; fi
-    info "cp $2 $3"
+    info "cp $src_label $3"
   else
     if [ -f "$3" ]; then
       cp "$3" "$3.bak"
       info "backed up $3 -> $3.bak"
     fi
     cp "$2" "$3"
-    info "copied $2 -> $3"
+    info "copied $src_label -> $3"
   fi
+}
+
+render_rx() { # $1 source file — print its content with RX_PATH_LITERAL replaced by $ROOT
+  LIT="$RX_PATH_LITERAL" SUB="$ROOT" awk '
+    {
+      line = $0; out = ""
+      while ((i = index(line, ENVIRON["LIT"])) > 0) {
+        out = out substr(line, 1, i - 1) ENVIRON["SUB"]
+        line = substr(line, i + length(ENVIRON["LIT"]))
+      }
+      print out line
+    }
+  ' "$1"
 }
 
 install_reasonix() {
@@ -90,9 +108,14 @@ install_reasonix() {
   else
     mkdir -p "$RX_DIR"
   fi
-  copy_if_differs "$dry" "$RX_REASONIX_MD" "$RX_DIR/REASONIX.md"
-  copy_if_differs "$dry" "$RX_SETTINGS_EX" "$RX_DIR/settings.json"
+  rendered_md=$(mktemp)
+  rendered_settings=$(mktemp)
+  render_rx "$RX_REASONIX_MD" > "$rendered_md"
+  render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
+  copy_if_differs "$dry" "$rendered_md" "$RX_DIR/REASONIX.md" "$RX_REASONIX_MD (rendered)"
+  copy_if_differs "$dry" "$rendered_settings" "$RX_DIR/settings.json" "$RX_SETTINGS_EX (rendered)"
   copy_if_differs "$dry" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
+  rm -f "$rendered_md" "$rendered_settings"
 }
 
 merge_pi_settings() {
@@ -212,10 +235,15 @@ check_rx_config() {
 }
 
 verify_reasonix() {
-  check_copy "reasonix REASONIX.md" "$RX_REASONIX_MD" "$RX_DIR/REASONIX.md"
-  check_copy "reasonix settings.json" "$RX_SETTINGS_EX" "$RX_DIR/settings.json"
+  rendered_md=$(mktemp)
+  rendered_settings=$(mktemp)
+  render_rx "$RX_REASONIX_MD" > "$rendered_md"
+  render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
+  check_copy "reasonix REASONIX.md (rendered)" "$rendered_md" "$RX_DIR/REASONIX.md"
+  check_copy "reasonix settings.json (rendered)" "$rendered_settings" "$RX_DIR/settings.json"
   check_copy "reasonix AGENTS.md (copy of shared/agents/GLOBAL.md)" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
   check_rx_config
+  rm -f "$rendered_md" "$rendered_settings"
 }
 
 verify() {
