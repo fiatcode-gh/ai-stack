@@ -39,8 +39,7 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 ```
 ${WEFT_GRAPH}/
 ├── journals/yyyy_MM_dd.md   ← daily entry, your main target
-├── pages/Page Name.md        ← wiki-link targets; filenames keep spaces
-└── logseq/config.edn
+└── pages/Page Name.md        ← wiki-link targets; filenames keep spaces
 ```
 
 Journal page title (what weft displays, not the filename): `EEE, dd.MM.yyyy` — e.g. `Sun, 17.05.2026`. You only ever touch the filename form (`yyyy_MM_dd.md`); weft derives the title.

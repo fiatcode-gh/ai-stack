@@ -28,3 +28,6 @@ node "$HERE/flow-skills.test.mjs"
 
 printf '\n'
 node "$HERE/flow-skills-extension.test.mjs"
+
+printf '\n'
+node "$HERE/skills-content-guard.test.mjs"

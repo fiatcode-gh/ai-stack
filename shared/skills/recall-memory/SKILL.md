@@ -34,8 +34,8 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start adapter (Claude Code) and the Pi
-extension inject a
+Every harness's session-start memory injection (the Claude hook adapter, the
+Pi extension, the Reasonix hook) delivers a
 **scope-sliced** baseline each session — the `## Global` section plus the one
 `## [[Project]]` section matching the current working directory. So you normally
 have global memory and *this* project's memory without this skill, but **not**

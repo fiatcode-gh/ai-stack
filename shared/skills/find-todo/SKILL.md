@@ -43,7 +43,7 @@ ${WEFT_GRAPH}/
 - `TODO ...` — open work the user intends to do.
 - `LATER ...` — open work, lower urgency / less committed.
 - `DONE ...` — completed; *not* a target for this skill, but useful as a "this got handled" signal when grading staleness.
-- `DOING` is not in active use (see `logseq/config.edn` → `:preferred-workflow :todo`). If you encounter one, treat it as `TODO`.
+- `DOING` is not in active use — the graph's TODO workflow uses `TODO`/`DONE` only. If you encounter one, treat it as `TODO`.
 
 Markers appear at the start of a bullet's text, after the `- ` dash: `- TODO foo`. They are case-sensitive. Sub-bullets under a TODO carry context (the why, the approach, related links) and should be surfaced *with* their parent so the user can act on it.
 

@@ -51,9 +51,9 @@ Each memory is one top-level bullet, one line, in the user's terse register (see
 
 ## Scope-sliced injection
 
-The session-start adapter (Claude Code) and the Pi
-extension don't inject the whole hub — they
-slice it to the **current project**: always the intro + `## Global` section, plus
+Every harness's session-start memory injection (the Claude hook adapter, the
+Pi extension, the Reasonix hook) doesn't inject the whole hub — it
+slices it to the **current project**: always the intro + `## Global` section, plus
 the one `## [[Project]]` section matching the working directory (`$WEFT_PROJECT`,
 else the git repo directory name; normalised match, so `fruit-tracker` resolves
 `## [[Fruit Tracker]]`). Other projects' sections load on demand via
