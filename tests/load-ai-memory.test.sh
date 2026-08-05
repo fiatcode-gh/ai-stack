@@ -233,9 +233,11 @@ else
 	printf 'SKIP - unmatched-only hub: claude-session-start emits no JSON (no jq on PATH)\n'
 fi
 
-# non-empty hub whose only emitted content is whitespace (blank intro above a
-# heading that never matches): the raw awk slice is a non-empty string of
-# spaces/tabs, so a naive `[ -n "$body" ]` guard would let it through. The
+# non-empty hub whose only emitted content is whitespace, spanning TWO blank
+# lines (blank intro above a heading that never matches): the raw awk slice
+# is a non-empty string joined by an interior newline that command
+# substitution does not strip, so a guard that only excludes space/tab (and
+# not the newline joining the lines) would still let it through. The
 # TypeScript peer's memoryBlock .trim()s the same shape to null (pinned in
 # tests/ai-memory.test.mjs) — the hook must match.
 out=$(WEFT_GRAPH="$HERE/fixtures/graph-whitespace-only" WEFT_PROJECT="nonesuch" sh "$HOOK")

@@ -74,17 +74,18 @@ body=$(awk -v key="$key" '
 	{ if (emit) print }
 ' "$HUB")
 
-# Empty, or made only of blank characters (space/tab) -> nothing to inject.
-# Spelled out literally rather than a [[:space:]] class: POSIX character
-# classes inside case bracket expressions are not reliably portable across sh
-# implementations, while literal space/tab always work. Both must stay
-# backslash-escaped: unescaped, they are still word-separators to the shell's
-# own tokenizer, which splits the pattern into two words before pattern
-# matching ever runs -- that is a syntax error, not a silent miss, but it is
-# why this line looks over-quoted for a bracket expression.
-case "$body" in
-	*[!\ \	]*) ;;
-	*) exit 0 ;;
+# Empty, or made only of whitespace (spaces, tabs, and/or newlines between
+# sliced lines) -> nothing to inject. Stripping every whitespace character and
+# testing what remains for emptiness agrees with the TypeScript peer's
+# .trim() on the only question this guard has to answer -- whether anything
+# survives -- even though trim() only strips the ends and this strips
+# everywhere; a guard that only checked the two ends (or only space/tab, with
+# no way to reach a newline) would still pass a body of several blank lines
+# through, since the newlines joining them are neither trimmed by $( ) nor
+# excluded by a space/tab-only test. POSIX `tr`'s [:space:] class, unlike a
+# `case` bracket expression, is well-specified for this.
+case "$(printf '%s' "$body" | tr -d '[:space:]')" in
+	"") exit 0 ;;
 esac
 
 printf '%s\n\n%s\n' '# Stored AI memory (from the weft AI memory hub — recall-memory skill for depth)' "$body"

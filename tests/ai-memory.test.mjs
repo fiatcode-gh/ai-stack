@@ -196,11 +196,12 @@ check(
 	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-unmatched"), WEFT_PROJECT: "nonesuch" }, here) === null,
 );
 
-// Peer pin, fix round 1: a whitespace-only intro (blank text above a heading
-// that never matches) trims to "" via sliceHubForProject's .trim(), so
-// memoryBlock must return null — never a header carrying a blank body. The
-// shell hook's raw slice does NOT trim, so this is what its case guard exists
-// to catch.
+// Peer pin: a whitespace-only intro (blank text, spanning more than one line,
+// above a heading that never matches) trims to "" via sliceHubForProject's
+// .trim(), so memoryBlock must return null — never a header carrying a blank
+// body. The shell hook's raw slice does NOT trim on its own; this is what its
+// whitespace-stripping guard exists to catch, for whitespace of any shape
+// (single line, multiple lines joined by a newline the slice didn't strip).
 check(
 	"memoryBlock: null when the only emitted content is whitespace",
 	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-whitespace-only"), WEFT_PROJECT: "nonesuch" }, here) ===
