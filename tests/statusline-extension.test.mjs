@@ -152,5 +152,20 @@ check("default export is a function", typeof statusline === "function");
 	h.dispose();
 }
 
+// ---- Defect 2: stats-row visibility guard ignored cacheWrite ----
+// A session whose only usage is cache-write tokens has a stats line
+// buildStatsLine renders as "↑0 W500 CH0.0%" (prompt = 500 > 0, so the
+// hit rate is a real 0), but the render() guard checked only
+// input/cacheRead/output and hid the whole row.
+{
+	const h = await makeHarness();
+	h.setEntries([assistantEntry({ input: 0, output: 0, cacheRead: 0, cacheWrite: 500 })]);
+	const footer = await h.startSession();
+	const lines = footer.render(120);
+	check("cacheWrite-only usage still shows the stats row", lines.some((l) => l.includes("W500"))); // RED
+	check("cacheWrite-only stats row renders the full line", lines.some((l) => l.includes("↑0 W500 CH0.0%"))); // RED
+	h.dispose();
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

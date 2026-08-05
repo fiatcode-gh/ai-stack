@@ -949,7 +949,7 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 					const inner = Math.max(0, width - 2);
 					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth, paint);
 					const pad = (s: string) => ` ${s} `;
-					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0) {
+					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0 && tokenStats.cacheWrite === 0) {
 						return mainLines.map(pad);
 					}
 					let statsText = buildStatsLine(tokenStats, turnStats);
