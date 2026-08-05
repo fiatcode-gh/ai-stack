@@ -31,9 +31,25 @@ check("weft: global present", s.includes("GLOBAL_MARK"));
 check("weft: weft section present", s.includes("WEFT_MARK"));
 check("weft: fruit tracker absent", !s.includes("FRUIT_MARK"));
 check("weft: Other never injected", !s.includes("OTHER_MARK"));
+check("weft: Global Fruit leak fixture absent", !s.includes("GLOBALFRUIT_MARK"));
+check("weft: Globalization leak fixture absent", !s.includes("GLOBALIZATION_MARK"));
 
 check("spaced override: fruit present", sliceHubForProject(hub, "Fruit Tracker").includes("FRUIT_MARK"));
 check("kebab override: fruit present", sliceHubForProject(hub, "fruit-tracker").includes("FRUIT_MARK"));
+
+// The exact-Global rule must not orphan Global-prefixed PROJECT sections:
+// they stay reachable by their own key, they just stop leaking everywhere.
+check(
+	"global-fruit key: Global-prefixed project reachable",
+	sliceHubForProject(hub, "global-fruit").includes("GLOBALFRUIT_MARK"),
+);
+
+// A bare "## Global" heading (no em-dash descriptor) must still inject —
+// pins the fix against a naive literal-equality-on-the-raw-name change.
+const bareHub = fs.readFileSync(path.join(here, "fixtures/graph-bare-global/pages/AI Memory.md"), "utf8");
+s = sliceHubForProject(bareHub, "nonesuch");
+check("bare Global heading: still injected", s.includes("BAREGLOBAL_MARK"));
+check("bare Global heading: weft absent", !s.includes("WEFT_MARK"));
 
 s = sliceHubForProject(hub, "nonesuch");
 check("unknown: global present", s.includes("GLOBAL_MARK"));

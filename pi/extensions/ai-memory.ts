@@ -43,6 +43,18 @@ function norm(s: string): string {
 }
 
 /**
+ * True only for the hub's Global section: the heading name (brackets already
+ * stripped by the caller), cut at the first em-dash descriptor, must
+ * normalise to exactly "global". So "Global" and
+ * "Global — workflow & preferences (…)" match; "Global Fruit" and
+ * "Globalization" do not — those leaked under the old ^Global prefix test.
+ * Peer: awk isglobal() in shared/hooks/load-ai-memory.sh.
+ */
+function isGlobalSection(name: string): boolean {
+	return norm(name.split("—")[0]) === "global";
+}
+
+/**
  * Main-repository name for a `.git` *file*, or null when that file does not
  * describe a linked worktree.
  *
@@ -120,8 +132,9 @@ function hubPath(env: NodeJS.ProcessEnv): string | null {
  * Slice the hub to the intro + "## Global" section, plus the one
  * "## [[Project]]" section matching `key`. Section headers are bare markdown
  * headings ("## "), with legacy Logseq bulleted headings ("- ## ") still
- * accepted for backward compatibility. The "## Global" section always emits;
- * everything else only on a name match. Mirrors the awk in
+ * accepted for backward compatibility. The Global section (heading name, cut
+ * at the first em-dash descriptor, normalising to exactly "global") always
+ * emits; everything else only on a name match. Mirrors the awk in
  * hooks/load-ai-memory.sh.
  */
 export function sliceHubForProject(content: string, key: string): string {
@@ -131,7 +144,7 @@ export function sliceHubForProject(content: string, key: string): string {
 	for (const line of content.split("\n")) {
 		if (/^(- )?## /.test(line)) {
 			const name = line.replace(/^(- )?## /, "").replace(/\[\[|\]\]/g, "");
-			emit = /^Global/.test(name) || (nkey !== "" && norm(name) === nkey);
+			emit = isGlobalSection(name) || (nkey !== "" && norm(name) === nkey);
 		}
 		if (emit) out.push(line);
 	}

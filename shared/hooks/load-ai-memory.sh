@@ -1,6 +1,8 @@
 #!/usr/bin/env sh
 # Emits the weft AI Memory hub for session-start context injection, sliced to
-# the current project. Always emits the page intro + the "## Global" section;
+# the current project. Always emits the page intro + the Global section
+# (heading name, cut at the first em-dash descriptor, must normalise to
+# exactly "global" — never a prefix match);
 # additionally emits the one "## [[Project]]" section whose name matches the
 # current project. Every other section — other projects, "## Other" — is left
 # for the recall-memory skill to pull on demand, keeping the always-injected
@@ -55,10 +57,11 @@ printf '# Stored AI memory (from the weft AI memory hub — recall-memory skill 
 
 awk -v key="$key" '
 	function norm(s) { gsub(/[^a-zA-Z0-9]/, "", s); return tolower(s) }
+	function isglobal(s, i) { i = index(s, "—"); if (i) s = substr(s, 1, i - 1); return norm(s) == "global" }
 	BEGIN { emit = 1; nkey = norm(key) }
 	/^(- )?## / {
 		name = $0; sub(/^(- )?## /, "", name); gsub(/\[\[|\]\]/, "", name)
-		emit = (name ~ /^Global/) || (nkey != "" && norm(name) == nkey)
+		emit = isglobal(name) || (nkey != "" && norm(name) == nkey)
 	}
 	{ if (emit) print }
 ' "$HUB"
