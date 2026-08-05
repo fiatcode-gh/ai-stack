@@ -71,8 +71,13 @@ copy_if_differs() { # $1 dry  $2 source  $3 dest
   if [ -f "$3" ] && cmp -s "$2" "$3"; then
     info "up-to-date: $3"
   elif [ "$1" = 1 ]; then
+    if [ -f "$3" ]; then info "cp $3 $3.bak"; fi
     info "cp $2 $3"
   else
+    if [ -f "$3" ]; then
+      cp "$3" "$3.bak"
+      info "backed up $3 -> $3.bak"
+    fi
     cp "$2" "$3"
     info "copied $2 -> $3"
   fi

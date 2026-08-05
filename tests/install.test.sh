@@ -115,6 +115,26 @@ expect_rc 0 "install --pi exits 0" run install --pi
 expect_rc 0 "install --reasonix exits 0" run install --reasonix
 expect_rc 0 "install (both) exits 0" run install
 
+# --- Sweep 01 Task 2: backup before overwriting customized reasonix files ---
+printf '%s\n' '{"my-custom-key": true}' > "$TMP/.reasonix/settings.json"
+run install --reasonix > "$TMP/backup.out" 2>&1
+assert "old customized settings.json preserved in .bak" \
+  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
+assert "new settings.json content installed over the customized one" \
+  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
+assert "install output mentions the backup" \
+  grep -q 'backed up' "$TMP/backup.out"
+run install --reasonix
+assert "up-to-date re-run leaves the .bak untouched" \
+  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
+printf '%s\n' '{"my-custom-key-2": true}' > "$TMP/.reasonix/settings.json"
+run install --reasonix --dry-run > "$TMP/backup-dry.out" 2>&1
+assert "dry-run prints the would-be backup" \
+  grep -q '\.bak' "$TMP/backup-dry.out"
+assert "dry-run does not overwrite the customized file" \
+  grep -q 'my-custom-key-2' "$TMP/.reasonix/settings.json"
+run install --reasonix
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else
