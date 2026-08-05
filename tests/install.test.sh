@@ -196,6 +196,38 @@ assert "unparseable settings.json left byte-identical" \
 printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
 run install --pi
 
+# --- Sweep-05 Task 1: node guard ---
+# A PATH directory containing every tool the script needs EXCEPT node.
+FAKEBIN="$TMP/fakebin"
+mkdir -p "$FAKEBIN"
+for t in sh dirname mkdir ln cp cmp cat readlink sed awk grep; do
+  ln -s "$(command -v "$t")" "$FAKEBIN/$t"
+done
+NONODE_HOME="$TMP/nonode-home"
+mkdir -p "$NONODE_HOME"
+set +e
+HOME="$NONODE_HOME" PATH="$FAKEBIN" "$SCRIPT" install --pi > "$TMP/nonode.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -q 'node not found' "$TMP/nonode.out" && [ ! -e "$NONODE_HOME/.pi" ]; then
+  pass=$((pass+1)); echo "ok: install --pi without node fails before any mutation"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi without node (rc=$rc)"; cat "$TMP/nonode.out"
+fi
+# verify's settings check must name node, not report a bogus merge failure.
+NONODE_V_HOME="$TMP/nonode-verify-home"
+mkdir -p "$NONODE_V_HOME"
+HOME="$NONODE_V_HOME" "$SCRIPT" install --pi >/dev/null
+set +e
+HOME="$NONODE_V_HOME" PATH="$FAKEBIN" "$SCRIPT" verify --pi > "$TMP/nonode-verify.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -q 'node not found (needed to check settings merge)' "$TMP/nonode-verify.out"; then
+  pass=$((pass+1)); echo "ok: verify --pi without node names node in the FAIL line"
+else
+  fail=$((fail+1)); echo "FAIL: verify --pi without node (rc=$rc)"; cat "$TMP/nonode-verify.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

@@ -28,6 +28,12 @@ RX_PATH_LITERAL='~/Development/Projects/fiatcode/ai-stack'
 
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
+need_node() {
+  command -v node >/dev/null 2>&1 || {
+    printf 'error: node not found on PATH — install needs it to merge pi settings.json; nothing was changed\n' >&2
+    exit 1
+  }
+}
 
 usage() {
   cat <<'EOF'
@@ -43,6 +49,7 @@ EOF
 
 install_pi() {
   dry=$1
+  need_node
   if [ "$dry" = 1 ]; then
     info "mkdir -p $PI_DIR"
     info "ln -sfn $GLOBAL_MD $PI_DIR/AGENTS.md"
@@ -181,6 +188,10 @@ check_symlink() { # $1 label  $2 link  $3 expected resolved target
 }
 
 check_pi_settings() {
+  if ! command -v node >/dev/null 2>&1; then
+    fail "node not found (needed to check settings merge)"
+    return 0
+  fi
   if node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
