@@ -256,6 +256,32 @@ HOME="$ALIAS_HOME2" "$SCRIPT" install --pi >/dev/null
 expect_rc 0 "verify via alias path is green after install via real path" \
   env HOME="$ALIAS_HOME2" "$TMP/repo-alias/scripts/ai-stack" verify --pi
 
+# --- Sweep-05 Task 3 fix round 1: check_rx_config's ~/-form must survive a
+# logical (symlinked) $HOME, not just a logical repo path. Scratch layout: a
+# physical home dir under one path, with a symlinked logical HOME pointing at
+# it, and a fixture repo nested inside that home so a "~/repo/..." shorthand
+# is meaningful — reproducing Fedora Atomic's /home -> var/home shape without
+# touching the real filesystem or hardcoding the real checkout path.
+RXFIX="$TMP/rxfix"
+mkdir -p "$RXFIX/var_home/u"
+ln -s "var_home/u" "$RXFIX/home_u"
+RXFIX_HOME="$RXFIX/home_u"
+FIXTURE_REPO="$RXFIX_HOME/repo"
+mkdir -p "$FIXTURE_REPO/scripts" "$FIXTURE_REPO/reasonix" "$FIXTURE_REPO/shared/agents" "$FIXTURE_REPO/shared/skills"
+cp "$SCRIPT" "$FIXTURE_REPO/scripts/ai-stack"
+chmod +x "$FIXTURE_REPO/scripts/ai-stack"
+printf 'fixture REASONIX\n' > "$FIXTURE_REPO/reasonix/REASONIX.md"
+printf '{}\n' > "$FIXTURE_REPO/reasonix/settings.example.json"
+printf 'fixture GLOBAL\n' > "$FIXTURE_REPO/shared/agents/GLOBAL.md"
+HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" install --reasonix >/dev/null
+printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$RXFIX_HOME/.reasonix/config.toml"
+expect_rc 0 "reasonix config.toml ~/-form matches when HOME is a logical (symlinked) path" \
+  env HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" verify --reasonix
+# Negative direction: a ~/-form path pointing elsewhere must still be rejected.
+printf '%s\n' '[skills]' 'paths = ["~/elsewhere/shared/skills"]' > "$RXFIX_HOME/.reasonix/config.toml"
+expect_rc 1 "reasonix config.toml ~/-form pointing elsewhere is still rejected" \
+  env HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" verify --reasonix
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

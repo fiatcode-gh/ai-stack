@@ -254,7 +254,14 @@ check_copy() { # $1 label  $2 source  $3 deployed
 check_rx_config() {
   # Accept both the absolute and the ~/ form of the skills path.
   want1="$ROOT/shared/skills"
-  want2="~/$(printf '%s' "$want1" | sed "s#^$HOME/##")"
+  # ROOT is physical (readlink -f'd above), so the $HOME prefix we strip to
+  # build the ~/ form must be physical too, or a logical (symlinked) $HOME
+  # (e.g. Fedora Atomic's /home -> var/home) never matches and this always
+  # falls through to a bogus want2. Canonicalize locally only — $HOME itself
+  # must stay exactly as the user set it for every other consumer in this
+  # script (PI_DIR, PI_WEB_DIR, RX_DIR).
+  home_canon=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
+  want2="~/$(printf '%s' "$want1" | sed "s#^$home_canon/##")"
   if awk -v w1="$want1" -v w2="$want2" '
     /^\[skills\]/ { insec=1; next }
     /^\[/ { insec=0; next }
