@@ -121,5 +121,36 @@ check("default export is a function", typeof statusline === "function");
 	h.dispose();
 }
 
+// ---- Defect 1: stale per-turn cache-hit display ----
+// message_start (user) reset turnUsages but left turnStats holding the
+// finished request's value, so the whole NEXT turn rendered the previous
+// turn's "(turn …%)". session_start had the same asymmetry: a session
+// restarted in the same process showed the old session's turn CH until
+// its first turn_end. A null turnStats renders the stats row WITHOUT the
+// turn segment (buildStatsLine appends it only when turn.hitRate is
+// non-null) — pinned below.
+{
+	const h = await makeHarness();
+	const footer = await h.startSession();
+	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	check("precondition: turn CH visible after turn_end", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+
+	await h.handlers.message_start({ message: { role: "assistant" } });
+	check("an assistant message_start keeps the turn CH", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+
+	await h.handlers.message_start({ message: { role: "user" } });
+	const afterUser = footer.render(120);
+	check("a user message_start clears the stale turn CH", !afterUser.some((l) => l.includes("(turn"))); // RED
+	check("session totals survive the per-turn reset", afterUser.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")));
+
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	check("the next turn_end restores a turn CH", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+
+	const restarted = await h.startSession();
+	check("a restarted session does not show the old session's turn CH", !restarted.render(120).some((l) => l.includes("(turn"))); // RED
+	h.dispose();
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

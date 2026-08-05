@@ -767,7 +767,10 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	});
 
 	pi.on("message_start", async (event) => {
-		if (event.message.role === "user") turnUsages = [];
+		if (event.message.role === "user") {
+			turnUsages = [];
+			turnStats = null;
+		}
 	});
 
 	const fetchMinimax = async (): Promise<QuotaFetch> => {
@@ -906,6 +909,7 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		turnUsages = [];
+		turnStats = null;
 		thinkingLevel = pi.getThinkingLevel();
 		provider = ctx.model?.provider;
 		await Promise.all([refreshQuota(), refreshChanges()]);
