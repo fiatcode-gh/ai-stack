@@ -9,7 +9,7 @@ Pages are document-shaped: a **bare lead paragraph** (the identity line — no `
 ## File naming
 
 - File lives at `pages/<Page Name>.md` — spaces preserved in the filename, exactly matching the wiki-link target.
-- `:file/name-format :triple-lowbar` in `logseq/config.edn` — weft encodes special chars with triple underscores in the filename (the convention adapted from Logseq), but plain spaces and ASCII names stay verbatim. Match the convention by writing the filename with spaces (`Server Stack.md`, not `Server_Stack.md`).
+- The graph's file-naming convention is `triple-lowbar` (adapted from Logseq): weft encodes special chars with triple underscores in the filename, but plain spaces and ASCII names stay verbatim. Match the convention by writing the filename with spaces (`Server Stack.md`, not `Server_Stack.md`).
 - **Casing:** default to *Title Case* (`Server Stack`, `Logseq Sync Using Git`, `Update Git Submodule`). Use lowercase / kebab / PascalCase only when the thing has its own canonical name — `fiatcode`, `OpenClaw`, `py-faceblur`. The graph leans Title Case by a wide margin.
 - If the page name contains a slash or other path-unsafe character, check existing pages first to see how the user handled it.
 

@@ -31,9 +31,25 @@ check("weft: global present", s.includes("GLOBAL_MARK"));
 check("weft: weft section present", s.includes("WEFT_MARK"));
 check("weft: fruit tracker absent", !s.includes("FRUIT_MARK"));
 check("weft: Other never injected", !s.includes("OTHER_MARK"));
+check("weft: Global Fruit leak fixture absent", !s.includes("GBLFRT_MARK"));
+check("weft: Globalization leak fixture absent", !s.includes("GLOBALIZATION_MARK"));
 
 check("spaced override: fruit present", sliceHubForProject(hub, "Fruit Tracker").includes("FRUIT_MARK"));
 check("kebab override: fruit present", sliceHubForProject(hub, "fruit-tracker").includes("FRUIT_MARK"));
+
+// The exact-Global rule must not orphan Global-prefixed PROJECT sections:
+// they stay reachable by their own key, they just stop leaking everywhere.
+check(
+	"global-fruit key: Global-prefixed project reachable",
+	sliceHubForProject(hub, "global-fruit").includes("GBLFRT_MARK"),
+);
+
+// A bare "## Global" heading (no em-dash descriptor) must still inject —
+// pins the fix against a naive literal-equality-on-the-raw-name change.
+const bareHub = fs.readFileSync(path.join(here, "fixtures/graph-bare-global/pages/AI Memory.md"), "utf8");
+s = sliceHubForProject(bareHub, "nonesuch");
+check("bare Global heading: still injected", s.includes("BAREGLOBAL_MARK"));
+check("bare Global heading: weft absent", !s.includes("WEFT_MARK"));
 
 s = sliceHubForProject(hub, "nonesuch");
 check("unknown: global present", s.includes("GLOBAL_MARK"));
@@ -170,6 +186,26 @@ check(
 check(
 	"memoryBlock: falls back to git repo name when no override",
 	memoryBlock({ WEFT_GRAPH: graph }, here).includes("GLOBAL_MARK"),
+);
+
+// Peer pin for the shell hook's header-only fix: when the hub is non-empty
+// but NO section matches (no Global, unknown project), the slice trims to ""
+// and memoryBlock must return null — never a header-only block.
+check(
+	"memoryBlock: null when nothing matches (no Global, unknown project)",
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-unmatched"), WEFT_PROJECT: "nonesuch" }, here) === null,
+);
+
+// Peer pin: a whitespace-only intro (blank text, spanning more than one line,
+// above a heading that never matches) trims to "" via sliceHubForProject's
+// .trim(), so memoryBlock must return null — never a header carrying a blank
+// body. The shell hook's raw slice does NOT trim on its own; this is what its
+// whitespace-stripping guard exists to catch, for whitespace of any shape
+// (single line, multiple lines joined by a newline the slice didn't strip).
+check(
+	"memoryBlock: null when the only emitted content is whitespace",
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-whitespace-only"), WEFT_PROJECT: "nonesuch" }, here) ===
+		null,
 );
 
 console.log("");

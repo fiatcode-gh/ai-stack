@@ -201,6 +201,19 @@ does not re-read hooks:
 Both are installed as managed copies by `scripts/ai-stack install` (re-copy
 after every edit is then just re-running install).
 
+Both example files contain the literal checkout path
+`~/Development/Projects/fiatcode/ai-stack`; install renders that literal to
+the repo's actual location before copying, so the deployed file is
+deliberately not byte-identical to the repo example (this is what lets the
+checkout live anywhere and still move without breaking the deployment). When
+install is about to replace a deployed file whose content differs from the
+current rendering — a customization, or an upstream example change — it backs
+up the existing file to `<dest>.bak` first, so nothing is silently lost; if a
+different `.bak` from an earlier customization is already there, the new one
+is timestamped (`<dest>.bak.<timestamp>`) instead of overwriting it. A
+`.bak` (or `.bak.<timestamp>`) file appearing in `~/.reasonix` after an
+install is this safety net, not a bug — check it before deleting it.
+
 ## Identity
 
 Marketplace and plugin authored as `fiatcode <103254895+fiatcode-gh@users.noreply.github.com>` — personal persona, distinct from the work identity used in work repos.

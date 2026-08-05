@@ -20,6 +20,18 @@ assert() { # $1 name, rest = condition command
   if "$@"; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name"; fi
 }
 run() { HOME="$TMP" "$SCRIPT" "$@"; }
+render_expected() { # $1 source  $2 dest — mirror the install-time checkout-path rendering
+  LIT='~/Development/Projects/fiatcode/ai-stack' SUB="$ROOT" awk '
+    {
+      line = $0; out = ""
+      while ((i = index(line, ENVIRON["LIT"])) > 0) {
+        out = out substr(line, 1, i - 1) ENVIRON["SUB"]
+        line = substr(line, i + length(ENVIRON["LIT"]))
+      }
+      print out line
+    }
+  ' "$1" > "$2"
+}
 
 # --- Task 1: skeleton ---
 expect_rc 2 "no subcommand exits 2" run
@@ -80,10 +92,12 @@ if (ext[0] !== process.argv[2] + "/pi/extensions/ai-memory.ts") { console.error(
 
 # --- Task 3: reasonix copies ---
 run install
-assert "reasonix REASONIX.md is a copy of reasonix/REASONIX.md" \
-  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
-assert "reasonix settings.json is a copy of settings.example.json" \
-  cmp -s "$ROOT/reasonix/settings.example.json" "$TMP/.reasonix/settings.json"
+render_expected "$ROOT/reasonix/REASONIX.md" "$TMP/expected-REASONIX.md"
+render_expected "$ROOT/reasonix/settings.example.json" "$TMP/expected-settings.json"
+assert "reasonix REASONIX.md is the rendered copy of reasonix/REASONIX.md" \
+  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+assert "reasonix settings.json is the rendered copy of settings.example.json" \
+  cmp -s "$TMP/expected-settings.json" "$TMP/.reasonix/settings.json"
 assert "reasonix AGENTS.md is a copy of shared/agents/GLOBAL.md" \
   cmp -s "$ROOT/shared/agents/GLOBAL.md" "$TMP/.reasonix/AGENTS.md"
 # The full reasonix deployment includes the config.toml skills registration;
@@ -94,7 +108,7 @@ printf '%s\n' 'corrupted' > "$TMP/.reasonix/REASONIX.md"
 expect_rc 1 "verify fails when reasonix REASONIX.md differs" run verify
 run install
 assert "install restores corrupted REASONIX.md" \
-  cmp -s "$ROOT/reasonix/REASONIX.md" "$TMP/.reasonix/REASONIX.md"
+  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
 
 # --- Task 4: config.toml verify ---
 rm -f "$TMP/.reasonix/config.toml"
@@ -109,6 +123,78 @@ else
 fi
 printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
 expect_rc 0 "verify green with correct config.toml" run verify
+
+# --- Sweep 01 Task 1: single-harness install exit codes ---
+expect_rc 0 "install --pi exits 0" run install --pi
+expect_rc 0 "install --reasonix exits 0" run install --reasonix
+expect_rc 0 "install (both) exits 0" run install
+
+# --- Sweep 01 Task 2: backup before overwriting customized reasonix files ---
+printf '%s\n' '{"my-custom-key": true}' > "$TMP/.reasonix/settings.json"
+run install --reasonix > "$TMP/backup.out" 2>&1
+assert "old customized settings.json preserved in .bak" \
+  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
+assert "new settings.json content installed over the customized one" \
+  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
+assert "install output mentions the backup" \
+  grep -q 'backed up' "$TMP/backup.out"
+assert "install output names the repo example, not a temp file" \
+  grep -q 'reasonix/settings.example.json (rendered)' "$TMP/backup.out"
+run install --reasonix
+assert "up-to-date re-run leaves the .bak untouched" \
+  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
+printf '%s\n' '{"my-custom-key-2": true}' > "$TMP/.reasonix/settings.json"
+run install --reasonix --dry-run > "$TMP/backup-dry.out" 2>&1
+assert "dry-run prints the would-be backup" \
+  grep -q '\.bak' "$TMP/backup-dry.out"
+assert "dry-run does not overwrite the customized file" \
+  grep -q 'my-custom-key-2' "$TMP/.reasonix/settings.json"
+assert "dry-run does not touch the existing .bak" \
+  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
+
+# --- Sweep 01 Task 2 fix round (Finding 1): a second differing install must
+# not clobber a .bak that already holds a different, still-relevant backup.
+# The my-custom-key-2 write above plus this install reproduce "the rendered
+# content changed again" without touching the repo's reasonix/ example files.
+run install --reasonix
+assert "second differing install leaves the original .bak untouched" \
+  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
+timestamped_bak=$(find "$TMP/.reasonix" -maxdepth 1 -name 'settings.json.bak.*' | head -n1)
+assert "second differing install timestamps a new backup instead of clobbering .bak" \
+  sh -c "[ -n \"$timestamped_bak\" ]"
+assert "the timestamped backup holds the second customization" \
+  grep -q '"my-custom-key-2": true' "$timestamped_bak"
+assert "the deployed file still gets updated to the current rendering" \
+  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
+
+# --- Sweep 01 Task 3: derived repo root rendered into deployed reasonix files ---
+run install --reasonix
+assert "deployed settings.json points the hook at the derived root" \
+  grep -qF "$ROOT/shared/hooks/load-ai-memory.sh" "$TMP/.reasonix/settings.json"
+assert "deployed settings.json carries no literal example checkout path" \
+  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/settings.json\""
+assert "deployed REASONIX.md carries no literal example checkout path" \
+  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/REASONIX.md\""
+assert "deployed REASONIX.md names the derived root" \
+  grep -qF "$ROOT" "$TMP/.reasonix/REASONIX.md"
+expect_rc 0 "verify --reasonix green on a rendered deployment" run verify --reasonix
+
+# --- Sweep 01 Task 4: unparseable pi settings.json must not be clobbered ---
+printf '%s\n' '{"defaultProvider": "deepseek",}' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/settings.before"
+set +e
+run install --pi > "$TMP/merge-err.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -q 'cannot read or parse' "$TMP/merge-err.out"; then
+  pass=$((pass+1)); echo "ok: install --pi fails loudly on unparseable settings.json"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on unparseable settings.json (rc=$rc, or error line missing)"
+fi
+assert "unparseable settings.json left byte-identical" \
+  cmp -s "$TMP/settings.before" "$TMP/.pi/agent/settings.json"
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"

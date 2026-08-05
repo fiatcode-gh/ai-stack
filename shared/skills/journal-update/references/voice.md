@@ -1,6 +1,6 @@
 # The user's writing voice — weft journal register
 
-Shared by journal-update (writing) and retrofit (rewriting to match). The steady-state pattern below is scaffolding; the live graph is ground truth — recalibrate against recent entries every time.
+Shared across the weft skill set — the real file lives under journal-update's `references/` and is symlinked into each sibling skill's `references/`. The steady-state pattern below is scaffolding; the live graph is ground truth — recalibrate against recent entries every time.
 
 **Tone:** engineer-direct, lowercase casual, opinionated. Short. Em-dashes for parenthetical context — like this — and trailing reasons. First person implied. No corporate hedging, no "I successfully implemented" — just say what happened.
 
@@ -37,8 +37,8 @@ The compression trap to watch for is *the multi-part intro*: shipping a new thin
 
 ```
 - DONE port [[journal-update]] into the [[weft]] plugin under [[Claude]]'s `fiatcode` marketplace
-	- roster — three skills under one plugin: `journal-update` (the port), `find-todo` (surfaces open TODOs by topic or session), `retrofit` (promotes nouns to pages, cleans voice drift, distills patterns)
-	- why: ...
+  - roster — three skills under one plugin: `journal-update` (the port), `find-todo` (surfaces open TODOs by topic or session), `retrofit` (promotes nouns to pages, cleans voice drift, distills patterns)
+  - why: ...
 ```
 
 Not:
@@ -53,7 +53,7 @@ That second form is the trap. The headline becomes a paragraph because every pie
 
 **Bundling related fixes into one DONE.** When two or three commits share a real theme — same subsystem, same incident, same shipped feature, same review pass — bundle them under one DONE: name the fixes in the headline, give each its own lesson sub-bullet, and keep sub-bullet order matching headline order so a reader can map lesson back to fix. Coherence test: can a reader name the bundle in one phrase (*"capture pipeline performance"*, *"PR 488 review feedback"*, *"replay-time drift hardening"*)? If yes, bundle. If the only shared thing is *"same project, same day"*, give each fix its own DONE — the headline carries the work's *shape*, and *"three unrelated things in [[X]]"* isn't a shape. Past three fixes the mapping starts to blur even with matching order; split.
 
-**Sub-bullets** carry the worklog under the headline — what changed, why, how, what was hard, and how you know it works. Indent with a tab. Use the same terse style.
+**Sub-bullets** carry the worklog under the headline — what changed, why, how, what was hard, and how you know it works. Indent with 2 spaces per nesting level — never a tab (full rule in `conventions.md`, "Block indentation"). Use the same terse style.
 
 **Lead each sub-bullet with its role.** Common roles, in rough order of appearance:
 
@@ -77,9 +77,9 @@ Capture only what's real. Don't invent a `difficulty:` to fill a slot if nothing
 
 ```
 - DONE [paint leader-group polygons](url) in [[Fruit Tracker]] graph — ...
-	- fix — passing `groups` to `loadTree(...)` only computes hulls; `TreeViewer` also needs `viewMode: ViewMode.groupings` to mount the hull layer
-	- difficulty: jumped to a one-line fix before writing a failing test. TDD discipline isn't optional for "obviously correct" one-liners — the red→green proof is what makes the test worth keeping
-	- lesson: easy regression vector when wiring is split between controller and widget — any pattern where data is computed in the controller but rendered only if the widget mounts the matching layer
+  - fix — passing `groups` to `loadTree(...)` only computes hulls; `TreeViewer` also needs `viewMode: ViewMode.groupings` to mount the hull layer
+  - difficulty: jumped to a one-line fix before writing a failing test. TDD discipline isn't optional for "obviously correct" one-liners — the red→green proof is what makes the test worth keeping
+  - lesson: easy regression vector when wiring is split between controller and widget — any pattern where data is computed in the controller but rendered only if the widget mounts the matching layer
 ```
 
 **Cross-references — link patterns that recur.** When a lesson echoes a prior entry from the same day or the recent graph, name the connection explicitly. The polygon-fix and generation-ruler entries on `2026_05_18` both reference the *same wiring-split footgun* — that cross-link is exactly what makes the graph's pattern-spotting work. Useful phrasings: *"same X as the Y fix"*, *"same fan-out trap as the filter loop"*, or a bare `[[Page]]` / `[[journal-date]]` wiki-link to the related entry.
@@ -95,7 +95,7 @@ Capture only what's real. Don't invent a `difficulty:` to fill a slot if nothing
 - TODO back up `openclaw/data` + `openclaw/auth-secrets` in the existing flow
 ```
 
-`TODO` for new work, `DONE` for completed, `LATER` only when the user has flagged it as such. `:preferred-workflow :todo` in the config — do not introduce DOING unless the user is already mid-task in the existing entry.
+`TODO` for new work, `DONE` for completed, `LATER` only when the user has flagged it as such. The graph's TODO workflow uses `TODO`/`DONE` — do not introduce DOING unless the user is already mid-task in the existing entry.
 
 **Group by project, not strict chronology.** When the day spans multiple projects, group bullets for the same `[[Project]]` together so reading top-to-bottom doesn't bounce between contexts. Within a project, preserve chronological order — cross-references like *"same pattern as the earlier fix"* and *"caught it on the follow-up PR"* rely on it. Cross-project entries (a single fix that genuinely touches two projects) go under the primary one. Meta entries — skill iterations, graph housekeeping, retrospectives — that belong to a page go under its `## [[weft]]` / `## [[AI Stack]]` section (conventionally trailing the other projects, since they're separable from the day's real work); genuinely page-less one-offs stay flat at the *top* of the day (the inbox), not a trailing `## Misc`. When appending to a journal that already has entries, slot the new bullet into its project's group, not the end of the file.
 

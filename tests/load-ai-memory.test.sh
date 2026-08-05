@@ -32,6 +32,8 @@ expect_has "weft override: global present" GLOBAL_MARK "$out"
 expect_has "weft override: weft section present" WEFT_MARK "$out"
 expect_omit "weft override: fruit tracker absent" FRUIT_MARK "$out"
 expect_omit "weft override: Other never injected" OTHER_MARK "$out"
+expect_omit "weft override: Global Fruit not leaked" GBLFRT_MARK "$out"
+expect_omit "weft override: Globalization not leaked" GLOBALIZATION_MARK "$out"
 
 # override normalisation: "Fruit Tracker" (space) matches "## [[Fruit Tracker]]"
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="Fruit Tracker" sh "$HOOK")
@@ -41,6 +43,18 @@ expect_omit "spaced override: weft absent" WEFT_MARK "$out"
 # override normalisation: "fruit-tracker" (kebab) matches "## [[Fruit Tracker]]"
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="fruit-tracker" sh "$HOOK")
 expect_has "kebab override: fruit tracker present" FRUIT_MARK "$out"
+
+# exact-Global rule: a Global-prefixed PROJECT section stays reachable by its
+# own key — it just stops leaking into every other project's session
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="global-fruit" sh "$HOOK")
+expect_has "global-fruit override: own section present" GBLFRT_MARK "$out"
+expect_omit "global-fruit override: weft absent" WEFT_MARK "$out"
+
+# exact-Global rule: a bare "## Global" heading (no em-dash descriptor) must
+# still inject — pins the fix against a naive literal-equality change
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-bare-global" WEFT_PROJECT="nonesuch" sh "$HOOK")
+expect_has "bare Global heading: still injected" BAREGLOBAL_MARK "$out"
+expect_omit "bare Global heading: weft absent" WEFT_MARK "$out"
 
 # unknown project → Global only
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="nonesuch" sh "$HOOK")
@@ -192,6 +206,46 @@ expect_omit "bulleted headings: fruit tracker absent" FRUIT_MARK "$out"
 
 out=$(WEFT_GRAPH="$tmp/empty-graph" WEFT_PROJECT="weft" sh "$HOOK")
 expect_omit "missing hub: no output" GLOBAL_MARK "$out"
+
+# non-empty hub, but NO section matches (no Global, unknown project): the hook
+# must emit NOTHING — not a header-only block that defeats the adapter's
+# empty-content guard
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HOOK")
+if [ -z "$out" ]; then
+	pass "unmatched-only hub: hook emits nothing"
+else
+	fail "unmatched-only hub: hook emits nothing" "  output was: $out"
+fi
+
+# and the Claude Code adapter therefore emits no JSON at all — meaningful only
+# when jq is on PATH: claude-session-start.sh exits 0 silently without it, which
+# would make this check vacuously green regardless of whether the fix is
+# correct. Skip loudly rather than counting a silent pass, so a green suite is
+# never mistaken for coverage it does not have.
+if command -v jq >/dev/null 2>&1; then
+	out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../shared/hooks/claude-session-start.sh")
+	if [ -z "$out" ]; then
+		pass "unmatched-only hub: claude-session-start emits no JSON"
+	else
+		fail "unmatched-only hub: claude-session-start emits no JSON" "  output was: $out"
+	fi
+else
+	printf 'SKIP - unmatched-only hub: claude-session-start emits no JSON (no jq on PATH)\n'
+fi
+
+# non-empty hub whose only emitted content is whitespace, spanning TWO blank
+# lines (blank intro above a heading that never matches): the raw awk slice
+# is a non-empty string joined by an interior newline that command
+# substitution does not strip, so a guard that only excludes space/tab (and
+# not the newline joining the lines) would still let it through. The
+# TypeScript peer's memoryBlock .trim()s the same shape to null (pinned in
+# tests/ai-memory.test.mjs) — the hook must match.
+out=$(WEFT_GRAPH="$HERE/fixtures/graph-whitespace-only" WEFT_PROJECT="nonesuch" sh "$HOOK")
+if [ -z "$out" ]; then
+	pass "whitespace-only hub: hook emits nothing"
+else
+	fail "whitespace-only hub: hook emits nothing" "  output was: $out"
+fi
 
 printf '\n'
 if [ "$fails" -eq 0 ]; then

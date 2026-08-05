@@ -27,7 +27,9 @@
  * with no jiti/node_modules in this repo) would eagerly resolve and fail on it
  * even though the binding is only ever called from inside the default export.
  * The dynamic `import()` defers resolution until the default export actually
- * runs, which the pure-export unit tests never trigger.
+ * runs, which the pure-export unit tests never trigger. The assembled-path
+ * tests DO run the default export, so they inject a fake through the
+ * `StatuslineDeps.tui` seam and never resolve the specifier at all.
  */
 import type { ExtensionAPI, ExtensionContext, SessionMessageEntry, ThemeColor } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
@@ -721,8 +723,21 @@ const DEEPSEEK_BALANCE_URL = "https://api.deepseek.com/user/balance";
 const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
 const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
-export default async function (pi: ExtensionAPI) {
-	const { truncateToWidth, visibleWidth } = await import("@earendil-works/pi-tui");
+/**
+ * Test seam for the assembled path. Bare `node` (no jiti, no node_modules
+ * in this repo) cannot resolve `@earendil-works/pi-tui`, so the extension
+ * tests inject a fake here; pi's real loader passes no second argument and
+ * the dynamic import runs exactly as before.
+ */
+export interface StatuslineDeps {
+	tui?: {
+		truncateToWidth: (text: string, width: number) => string;
+		visibleWidth: (text: string) => number;
+	};
+}
+
+export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
+	const { truncateToWidth, visibleWidth } = deps?.tui ?? (await import("@earendil-works/pi-tui"));
 	const { readFileSync } = await import("node:fs");
 	const { spawn } = await import("node:child_process");
 	let thinkingLevel = "";
@@ -752,7 +767,10 @@ export default async function (pi: ExtensionAPI) {
 	});
 
 	pi.on("message_start", async (event) => {
-		if (event.message.role === "user") turnUsages = [];
+		if (event.message.role === "user") {
+			turnUsages = [];
+			turnStats = null;
+		}
 	});
 
 	const fetchMinimax = async (): Promise<QuotaFetch> => {
@@ -891,6 +909,7 @@ export default async function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		turnUsages = [];
+		turnStats = null;
 		thinkingLevel = pi.getThinkingLevel();
 		provider = ctx.model?.provider;
 		await Promise.all([refreshQuota(), refreshChanges()]);
@@ -930,7 +949,7 @@ export default async function (pi: ExtensionAPI) {
 					const inner = Math.max(0, width - 2);
 					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth, paint);
 					const pad = (s: string) => ` ${s} `;
-					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0) {
+					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0 && tokenStats.cacheWrite === 0) {
 						return mainLines.map(pad);
 					}
 					let statsText = buildStatsLine(tokenStats, turnStats);

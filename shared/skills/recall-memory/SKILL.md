@@ -34,8 +34,8 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 ## When to use
 
-The session-start adapter (Claude Code) and the Pi
-extension inject a
+Every harness's session-start memory injection (the Claude hook adapter, the
+Pi extension, the Reasonix hook) delivers a
 **scope-sliced** baseline each session — the `## Global` section plus the one
 `## [[Project]]` section matching the current working directory. So you normally
 have global memory and *this* project's memory without this skill, but **not**
@@ -71,9 +71,14 @@ property. Match on topic (bullet text + wiki-links) and on section:
 ```bash
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 
-# pull one section (its header through the line before the next "## ")
-awk '/^- ## \[\[Fruit Tracker/{on=1;print;next} /^- ## /{on=0} on' "$HUB"
-awk '/^- ## Global/{on=1;print;next} /^- ## /{on=0} on'            "$HUB"
+# pull one section (its header through the line before the next "## ").
+# The (- )? tolerates the legacy Logseq bulleted-heading form ("- ## …")
+# alongside the live bare form ("## …"), same as the injector's regex.
+awk '/^(- )?## \[\[Fruit Tracker/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
+# Global matches only "Global" itself — bare, or followed by whitespace then
+# the "—" descriptor — the same exact-match rule the injector applies. It
+# does not match "Globalization", "Global-notes", or "Global stuff".
+awk '/^(- )?## Global[[:space:]]*(—|$)/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
 
 # or just search the text
 grep -in '<topic>' "$HUB"

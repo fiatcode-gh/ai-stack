@@ -152,7 +152,7 @@ Full path:
 1. **Write a complete first draft.** Not an outline, not a partial — a full post the user could publish as-is if they wanted to. Include frontmatter, opening, sections, closing.
 2. **Save it to the actual file path** in `site/src/content/blog/`. The user reviews in-place — they open the file in their editor, not in a chat preview. Saving the real file means they can see how it'd render against the rest of the site if they spin up the Astro dev server.
 3. **Show the user a short summary** of what you wrote: the title you picked, the rough arc, anything you weren't sure about. Don't paste the whole post back into the conversation — they'll read the file. Two or three lines is enough.
-4. **Wait for feedback.** Apply revisions as targeted `Edit` calls, not full rewrites — the user wants to see exactly what changed. If they ask for a structural rewrite (new opening, different thesis), that's a `Write` call and worth flagging: *"this is a substantial rewrite, want me to overwrite or save as a sibling draft?"*
+4. **Wait for feedback.** Apply revisions as targeted edits, not full rewrites — the user wants to see exactly what changed. If they ask for a structural rewrite (new opening, different thesis), that's a full-file rewrite and worth flagging: *"this is a substantial rewrite, want me to overwrite or save as a sibling draft?"*
 5. **Repeat until the user calls it good.** When they do, the skill is done. Do not commit. Do not push. Do not announce on Mastodon. The user owns publishing.
 
 A note on revision energy: the user is *direct* in feedback ("nope", "this section is flabby", "the opening doesn't land"). Don't apologize, don't recap what you got wrong, don't promise to be more careful next time. Just make the change and show it.
