@@ -31,7 +31,7 @@ check("weft: global present", s.includes("GLOBAL_MARK"));
 check("weft: weft section present", s.includes("WEFT_MARK"));
 check("weft: fruit tracker absent", !s.includes("FRUIT_MARK"));
 check("weft: Other never injected", !s.includes("OTHER_MARK"));
-check("weft: Global Fruit leak fixture absent", !s.includes("GLOBALFRUIT_MARK"));
+check("weft: Global Fruit leak fixture absent", !s.includes("GBLFRT_MARK"));
 check("weft: Globalization leak fixture absent", !s.includes("GLOBALIZATION_MARK"));
 
 check("spaced override: fruit present", sliceHubForProject(hub, "Fruit Tracker").includes("FRUIT_MARK"));
@@ -41,7 +41,7 @@ check("kebab override: fruit present", sliceHubForProject(hub, "fruit-tracker").
 // they stay reachable by their own key, they just stop leaking everywhere.
 check(
 	"global-fruit key: Global-prefixed project reachable",
-	sliceHubForProject(hub, "global-fruit").includes("GLOBALFRUIT_MARK"),
+	sliceHubForProject(hub, "global-fruit").includes("GBLFRT_MARK"),
 );
 
 // A bare "## Global" heading (no em-dash descriptor) must still inject —

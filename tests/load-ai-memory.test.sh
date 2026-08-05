@@ -32,7 +32,7 @@ expect_has "weft override: global present" GLOBAL_MARK "$out"
 expect_has "weft override: weft section present" WEFT_MARK "$out"
 expect_omit "weft override: fruit tracker absent" FRUIT_MARK "$out"
 expect_omit "weft override: Other never injected" OTHER_MARK "$out"
-expect_omit "weft override: Global Fruit not leaked" GLOBALFRUIT_MARK "$out"
+expect_omit "weft override: Global Fruit not leaked" GBLFRT_MARK "$out"
 expect_omit "weft override: Globalization not leaked" GLOBALIZATION_MARK "$out"
 
 # override normalisation: "Fruit Tracker" (space) matches "## [[Fruit Tracker]]"
@@ -47,7 +47,7 @@ expect_has "kebab override: fruit tracker present" FRUIT_MARK "$out"
 # exact-Global rule: a Global-prefixed PROJECT section stays reachable by its
 # own key — it just stops leaking into every other project's session
 out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="global-fruit" sh "$HOOK")
-expect_has "global-fruit override: own section present" GLOBALFRUIT_MARK "$out"
+expect_has "global-fruit override: own section present" GBLFRT_MARK "$out"
 expect_omit "global-fruit override: weft absent" WEFT_MARK "$out"
 
 # exact-Global rule: a bare "## Global" heading (no em-dash descriptor) must
