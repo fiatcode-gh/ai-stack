@@ -215,8 +215,8 @@ verify_reasonix() {
 
 verify() {
   CHECKS=0; FAILS=0
-  [ "$PI" = 1 ] && verify_pi
-  [ "$RX" = 1 ] && verify_reasonix
+  if [ "$PI" = 1 ]; then verify_pi; fi
+  if [ "$RX" = 1 ]; then verify_reasonix; fi
   if [ "$RX" = 1 ]; then
     info "note: reasonix hooks load at boot — copied settings.json takes effect on next launch"
   fi
@@ -240,8 +240,8 @@ if [ "$MODE" = verify ] && [ "$DRY" = 1 ]; then badusage "--dry-run applies to i
 [ "$PI" = 0 ] && [ "$RX" = 0 ] && { PI=1; RX=1; }
 case "$MODE" in
   install)
-    [ "$PI" = 1 ] && install_pi "$DRY"
-    [ "$RX" = 1 ] && install_reasonix "$DRY"
+    if [ "$PI" = 1 ]; then install_pi "$DRY"; fi
+    if [ "$RX" = 1 ]; then install_reasonix "$DRY"; fi
     ;;
   verify)
     verify

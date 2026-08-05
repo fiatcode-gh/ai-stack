@@ -110,6 +110,11 @@ fi
 printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
 expect_rc 0 "verify green with correct config.toml" run verify
 
+# --- Sweep 01 Task 1: single-harness install exit codes ---
+expect_rc 0 "install --pi exits 0" run install --pi
+expect_rc 0 "install --reasonix exits 0" run install --reasonix
+expect_rc 0 "install (both) exits 0" run install
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else
