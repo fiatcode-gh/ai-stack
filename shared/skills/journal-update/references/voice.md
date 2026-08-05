@@ -1,6 +1,6 @@
 # The user's writing voice — weft journal register
 
-Shared by journal-update (writing) and retrofit (rewriting to match). The steady-state pattern below is scaffolding; the live graph is ground truth — recalibrate against recent entries every time.
+Shared across the weft skill set — the real file lives under journal-update's `references/` and is symlinked into each sibling skill's `references/`. The steady-state pattern below is scaffolding; the live graph is ground truth — recalibrate against recent entries every time.
 
 **Tone:** engineer-direct, lowercase casual, opinionated. Short. Em-dashes for parenthetical context — like this — and trailing reasons. First person implied. No corporate hedging, no "I successfully implemented" — just say what happened.
 

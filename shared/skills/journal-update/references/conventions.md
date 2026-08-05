@@ -1,6 +1,6 @@
 # weft skill set — shared conventions
 
-Operational rules common to journal-update, find-todo, and retrofit. Loaded on demand; the SKILL.md files point here instead of restating them.
+Operational rules shared across the weft skill set — the real file lives under journal-update's `references/` and is symlinked into each sibling skill's `references/`. Loaded on demand; the SKILL.md files point here instead of restating them.
 
 ## Graph path — required env var
 
