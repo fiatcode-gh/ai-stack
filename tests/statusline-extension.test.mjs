@@ -95,5 +95,31 @@ check("default export is a function", typeof statusline === "function");
 	h.dispose(); // no footer started — a no-op, kept for symmetry
 }
 
+// ---- Footer assembly + turn-stats baseline (characterization pins) ----
+// Green on current behavior: session_start installs the footer; the stats
+// row appears once the session has usage; turn_end computes "(turn …%)".
+// Session totals: 900/(300+900+50) = 72.0% CH. Turn: 900/(100+900) = 90%.
+{
+	const h = await makeHarness();
+	const footer = await h.startSession();
+	check(
+		"session_start installs a footer with render/dispose/invalidate",
+		typeof footer.render === "function" && typeof footer.dispose === "function" && typeof footer.invalidate === "function",
+	);
+	const before = footer.render(120);
+	check(
+		"footer renders branch, changes, model, and effort",
+		before.some((l) => l.includes("⎇ main") && l.includes("(+3,-1)") && l.includes("Qwen3.8 Max, high")),
+	);
+	check("no stats row while the session has no token usage", !before.some((l) => l.includes("↑")));
+
+	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	const after = footer.render(120);
+	check("turn_end shows session totals in the stats row", after.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")));
+	check("turn_end shows the per-turn cache-hit rate", after.some((l) => l.includes("(turn 90.0%)")));
+	h.dispose();
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
