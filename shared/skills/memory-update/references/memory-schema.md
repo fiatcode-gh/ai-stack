@@ -31,9 +31,10 @@ Each memory is one top-level bullet, one line, in the user's terse register (see
 `references/voice.md`). It may end with a `(via [[source]])` provenance link:
 
 ```
-- ## Global — workflow & preferences (apply everywhere, every tool)
+## Global — workflow & preferences (apply everywhere, every tool)
 - deuteranomalous — encode state by shape/position, never hue alone (via [[Site]])
-- ## [[weft]]
+
+## [[weft]]
 - design line: weft is a navigator, not an outliner — no fold/unfold, no zoom
 ```
 
