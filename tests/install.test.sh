@@ -228,6 +228,19 @@ else
   fail=$((fail+1)); echo "FAIL: verify --pi without node (rc=$rc)"; cat "$TMP/nonode-verify.out"
 fi
 
+# --- Sweep-05 Task 2: real directory at a symlink destination ---
+REALDIR_HOME="$TMP/realdir-home"
+mkdir -p "$REALDIR_HOME/.pi/agent/agents"   # a REAL directory where the symlink belongs
+set +e
+HOME="$REALDIR_HOME" "$SCRIPT" install --pi > "$TMP/realdir.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -q 'not a symlink' "$TMP/realdir.out" && [ ! -e "$REALDIR_HOME/.pi/agent/agents/agents" ]; then
+  pass=$((pass+1)); echo "ok: install fails loudly on a real directory at the agents symlink site"
+else
+  fail=$((fail+1)); echo "FAIL: real-directory destination (rc=$rc)"; cat "$TMP/realdir.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

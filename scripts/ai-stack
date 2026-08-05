@@ -34,6 +34,13 @@ need_node() {
     exit 1
   }
 }
+link() { # $1 target  $2 linkname — refuse to clobber a real file or directory
+  if [ -e "$2" ] && [ ! -L "$2" ]; then
+    printf 'error: %s exists and is not a symlink — move or remove it, then re-run install\n' "$2" >&2
+    exit 1
+  fi
+  ln -sfn "$1" "$2"
+}
 
 usage() {
   cat <<'EOF'
@@ -57,8 +64,8 @@ install_pi() {
     info "merge $PI_SETTINGS_EX into $PI_DIR/settings.json (non-destructive union)"
   else
     mkdir -p "$PI_DIR"
-    ln -sfn "$GLOBAL_MD" "$PI_DIR/AGENTS.md"
-    ln -sfn "$PI_AGENTS_SRC" "$PI_DIR/agents"
+    link "$GLOBAL_MD" "$PI_DIR/AGENTS.md"
+    link "$PI_AGENTS_SRC" "$PI_DIR/agents"
     info "linked $PI_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
     info "linked $PI_DIR/agents -> pi/agents"
     merge_pi_settings
