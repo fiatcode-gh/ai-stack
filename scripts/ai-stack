@@ -75,13 +75,25 @@ copy_if_differs() { # $1 dry  $2 source  $3 dest  $4 display name for source (op
   src_label=${4:-$2}
   if [ -f "$3" ] && cmp -s "$2" "$3"; then
     info "up-to-date: $3"
-  elif [ "$1" = 1 ]; then
-    if [ -f "$3" ]; then info "cp $3 $3.bak"; fi
+    return
+  fi
+  # Reuse the plain .bak name normally. If a .bak already exists and differs
+  # from what we're about to overwrite, a plain reuse would destroy a still-
+  # relevant backup (e.g. a user customization) on a second differing
+  # install — so timestamp the new backup instead. `date` has one-second
+  # granularity: two collisions within the same second reuse one name, an
+  # acceptable limitation for this human-facing safety net.
+  bak="$3.bak"
+  if [ -f "$3" ] && [ -f "$3.bak" ] && ! cmp -s "$3" "$3.bak"; then
+    bak="$3.bak.$(date +%Y%m%d%H%M%S)"
+  fi
+  if [ "$1" = 1 ]; then
+    if [ -f "$3" ]; then info "cp $3 $bak"; fi
     info "cp $src_label $3"
   else
     if [ -f "$3" ]; then
-      cp "$3" "$3.bak"
-      info "backed up $3 -> $3.bak"
+      cp "$3" "$bak"
+      info "backed up $3 -> $bak"
     fi
     cp "$2" "$3"
     info "copied $src_label -> $3"
@@ -129,7 +141,7 @@ const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
 let live;
 try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
 catch (e) {
-  console.error('error: cannot parse ' + livePath + ' — fix or remove it, then re-run install');
+  console.error('error: cannot read or parse ' + livePath + ' — fix or remove it, then re-run install');
   console.error('  ' + e.message);
   process.exit(1);
 }

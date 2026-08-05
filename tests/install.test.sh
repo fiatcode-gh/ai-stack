@@ -138,6 +138,8 @@ assert "new settings.json content installed over the customized one" \
   grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
 assert "install output mentions the backup" \
   grep -q 'backed up' "$TMP/backup.out"
+assert "install output names the repo example, not a temp file" \
+  grep -q 'reasonix/settings.example.json (rendered)' "$TMP/backup.out"
 run install --reasonix
 assert "up-to-date re-run leaves the .bak untouched" \
   grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
@@ -147,7 +149,23 @@ assert "dry-run prints the would-be backup" \
   grep -q '\.bak' "$TMP/backup-dry.out"
 assert "dry-run does not overwrite the customized file" \
   grep -q 'my-custom-key-2' "$TMP/.reasonix/settings.json"
+assert "dry-run does not touch the existing .bak" \
+  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
+
+# --- Sweep 01 Task 2 fix round (Finding 1): a second differing install must
+# not clobber a .bak that already holds a different, still-relevant backup.
+# The my-custom-key-2 write above plus this install reproduce "the rendered
+# content changed again" without touching the repo's reasonix/ example files.
 run install --reasonix
+assert "second differing install leaves the original .bak untouched" \
+  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
+timestamped_bak=$(find "$TMP/.reasonix" -maxdepth 1 -name 'settings.json.bak.*' | head -n1)
+assert "second differing install timestamps a new backup instead of clobbering .bak" \
+  sh -c "[ -n \"$timestamped_bak\" ]"
+assert "the timestamped backup holds the second customization" \
+  grep -q '"my-custom-key-2": true' "$timestamped_bak"
+assert "the deployed file still gets updated to the current rendering" \
+  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
 
 # --- Sweep 01 Task 3: derived repo root rendered into deployed reasonix files ---
 run install --reasonix
@@ -157,6 +175,8 @@ assert "deployed settings.json carries no literal example checkout path" \
   sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/settings.json\""
 assert "deployed REASONIX.md carries no literal example checkout path" \
   sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/REASONIX.md\""
+assert "deployed REASONIX.md names the derived root" \
+  grep -qF "$ROOT" "$TMP/.reasonix/REASONIX.md"
 expect_rc 0 "verify --reasonix green on a rendered deployment" run verify --reasonix
 
 # --- Sweep 01 Task 4: unparseable pi settings.json must not be clobbered ---
@@ -166,7 +186,7 @@ set +e
 run install --pi > "$TMP/merge-err.out" 2>&1
 rc=$?
 set -e
-if [ "$rc" -ne 0 ] && grep -q 'cannot parse' "$TMP/merge-err.out"; then
+if [ "$rc" -ne 0 ] && grep -q 'cannot read or parse' "$TMP/merge-err.out"; then
   pass=$((pass+1)); echo "ok: install --pi fails loudly on unparseable settings.json"
 else
   fail=$((fail+1)); echo "FAIL: install --pi on unparseable settings.json (rc=$rc, or error line missing)"
