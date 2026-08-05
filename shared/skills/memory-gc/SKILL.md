@@ -63,7 +63,7 @@ Injection is scope-sliced: every session gets the intro + `## Global`; a
 - **`## Other` is free** — recall-only, never injected. It's the demotion
   target for "true but shouldn't load anywhere by default".
 
-## The five operations
+## The five verdicts
 
 Every candidate gets exactly one proposed verdict:
 
@@ -109,7 +109,7 @@ Also `ls "${WEFT_GRAPH}/pages/"` so DEMOTE targets match real page names.
 ### Step 2 — Scan and sort candidates
 
 Walk every bullet once. For each, either it's clean (say nothing) or it gets
-one of the four verdicts with a one-line reason. Measure the stakes while
+one of the five verdicts with a one-line reason. Measure the stakes while
 you're there:
 
 ```bash
