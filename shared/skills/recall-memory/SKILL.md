@@ -71,9 +71,11 @@ property. Match on topic (bullet text + wiki-links) and on section:
 ```bash
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 
-# pull one section (its header through the line before the next "## ")
-awk '/^- ## \[\[Fruit Tracker/{on=1;print;next} /^- ## /{on=0} on' "$HUB"
-awk '/^- ## Global/{on=1;print;next} /^- ## /{on=0} on'            "$HUB"
+# pull one section (its header through the line before the next "## ").
+# The (- )? tolerates the legacy Logseq bulleted-heading form ("- ## …")
+# alongside the live bare form ("## …"), same as the injector's regex.
+awk '/^(- )?## \[\[Fruit Tracker/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
+awk '/^(- )?## Global/{on=1;print;next} /^(- )?## /{on=0} on'            "$HUB"
 
 # or just search the text
 grep -in '<topic>' "$HUB"
