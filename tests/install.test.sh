@@ -297,6 +297,38 @@ HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note2.out" 2>&1
 assert "note suppressed when config.toml already registers the path" \
   sh -c "! grep -qF 'note: add' \"$TMP/note2.out\""
 
+# --- Sweep-05 Task 5: rx config matching hardening ---
+CMT_HOME="$TMP/cmt-home"
+mkdir -p "$CMT_HOME"
+HOME="$CMT_HOME" "$SCRIPT" install --reasonix >/dev/null
+printf '%s\n' '[skills]' "# paths = [\"$ROOT/shared/skills\"]" > "$CMT_HOME/.reasonix/config.toml"
+expect_rc 1 "commented-out paths line is rejected" \
+  env HOME="$CMT_HOME" "$SCRIPT" verify --reasonix
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$CMT_HOME/.reasonix/config.toml"
+expect_rc 0 "uncommented paths line still accepted" \
+  env HOME="$CMT_HOME" "$SCRIPT" verify --reasonix
+
+# --- Sweep-05 Task 5: a '#' in $HOME must not corrupt the ~/-form match ---
+# A repo living UNDER a '#'-containing $HOME. With the old sed expression
+# `s#^$HOME/##`, the '#' inside $HOME terminates the pattern early and the rest
+# begins a sed COMMENT, so the strip silently mangles want2 into garbage
+# (~/me/#me/repo/shared/skills) and a VALID ~/-form entry is falsely rejected.
+# Pure parameter expansion cannot be confused by any character in $HOME.
+HASH_HOME="$TMP/ho#me"
+HASH_REPO="$HASH_HOME/repo"
+mkdir -p "$HASH_REPO/scripts" "$HASH_REPO/shared/agents" "$HASH_REPO/shared/skills" "$HASH_REPO/reasonix"
+cp "$SCRIPT" "$HASH_REPO/scripts/ai-stack"
+printf '%s\n' '# fixture GLOBAL.md' > "$HASH_REPO/shared/agents/GLOBAL.md"
+printf '%s\n' '# fixture REASONIX.md' > "$HASH_REPO/reasonix/REASONIX.md"
+printf '%s\n' '{}' > "$HASH_REPO/reasonix/settings.example.json"
+HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" install --reasonix >/dev/null
+printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$HASH_HOME/.reasonix/config.toml"
+expect_rc 0 "valid ~/-form accepted when HOME contains '#'" \
+  env HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" verify --reasonix
+printf '%s\n' '[skills]' 'paths = ["~/somewhere-else/skills"]' > "$HASH_HOME/.reasonix/config.toml"
+expect_rc 1 "wrong ~/-form still rejected when HOME contains '#'" \
+  env HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" verify --reasonix
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

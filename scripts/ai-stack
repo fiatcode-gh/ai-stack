@@ -264,8 +264,9 @@ rx_config_registered() {
   # must stay exactly as the user set it for every other consumer in this
   # script (PI_DIR, PI_WEB_DIR, RX_DIR).
   home_canon=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
-  want2="~/$(printf '%s' "$want1" | sed "s#^$home_canon/##")"
+  want2="~/${want1#"$home_canon"/}"
   awk -v w1="$want1" -v w2="$want2" '
+    /^[[:space:]]*#/ { next }
     /^\[skills\]/ { insec=1; next }
     /^\[/ { insec=0; next }
     insec && /paths[[:space:]]*=/ && (index($0, w1) || index($0, w2)) { found=1 }
