@@ -4,6 +4,7 @@
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+ROOT=$(readlink -f "$ROOT")
 SCRIPT="$ROOT/scripts/ai-stack"
 
 TMP=$(mktemp -d)
@@ -240,6 +241,20 @@ if [ "$rc" -eq 1 ] && grep -q 'not a symlink' "$TMP/realdir.out" && [ ! -e "$REA
 else
   fail=$((fail+1)); echo "FAIL: real-directory destination (rc=$rc)"; cat "$TMP/realdir.out"
 fi
+
+# --- Sweep-05 Task 3: logical vs physical ROOT ---
+# An alias path to the repo with a symlinked component (like /home -> var/home).
+ln -s "$ROOT" "$TMP/repo-alias"
+ALIAS_HOME="$TMP/alias-home"
+mkdir -p "$ALIAS_HOME"
+HOME="$ALIAS_HOME" "$TMP/repo-alias/scripts/ai-stack" install --pi >/dev/null
+expect_rc 0 "verify via real path is green after install via alias path" \
+  env HOME="$ALIAS_HOME" "$SCRIPT" verify --pi
+ALIAS_HOME2="$TMP/alias-home2"
+mkdir -p "$ALIAS_HOME2"
+HOME="$ALIAS_HOME2" "$SCRIPT" install --pi >/dev/null
+expect_rc 0 "verify via alias path is green after install via real path" \
+  env HOME="$ALIAS_HOME2" "$TMP/repo-alias/scripts/ai-stack" verify --pi
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"

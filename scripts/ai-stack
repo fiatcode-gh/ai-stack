@@ -9,6 +9,7 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+ROOT=$(readlink -f "$ROOT")
 
 PI_DIR="$HOME/.pi/agent"
 PI_WEB_DIR="$HOME/.pi"
