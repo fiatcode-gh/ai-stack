@@ -282,6 +282,21 @@ printf '%s\n' '[skills]' 'paths = ["~/elsewhere/shared/skills"]' > "$RXFIX_HOME/
 expect_rc 1 "reasonix config.toml ~/-form pointing elsewhere is still rejected" \
   env HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" verify --reasonix
 
+# --- Sweep-05 Task 4: install surfaces the config.toml step ---
+NOTE_HOME="$TMP/note-home"
+mkdir -p "$NOTE_HOME"
+HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note.out" 2>&1
+assert "fresh install --reasonix prints the [skills].paths note" \
+  grep -qF "note: add $ROOT/shared/skills" "$TMP/note.out"
+expect_rc 1 "verify stays authoritative: still fails until config.toml is edited" \
+  env HOME="$NOTE_HOME" "$SCRIPT" verify --reasonix
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$NOTE_HOME/.reasonix/config.toml"
+expect_rc 0 "verify green once config.toml registers shared/skills" \
+  env HOME="$NOTE_HOME" "$SCRIPT" verify --reasonix
+HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note2.out" 2>&1
+assert "note suppressed when config.toml already registers the path" \
+  sh -c "! grep -qF 'note: add' \"$TMP/note2.out\""
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else
