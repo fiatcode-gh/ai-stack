@@ -363,9 +363,11 @@ export function parseCodexUsage(json: string): Quota | null {
  *
  * DeepSeek is credit-based: there is no percent window and no reset time —
  * just a remaining balance per currency, with `total_balance` as a STRING
- * (verified live 2026-08-04: `"4.28"`). `is_available: false` is NOT a
- * parse fault: it means the account is out of credit, which renders as the
- * parsed amount (typically `$0.00`) — a real state, not a fetch failure.
+ * (verified live 2026-08-04: `"4.28"`); a numeric `total_balance` is also
+ * accepted so an API drift to JSON numbers cannot blind the gauge.
+ * `is_available: false` is NOT a parse fault: it means the account is out
+ * of credit, which renders as the parsed amount (typically `$0.00`) — a
+ * real state, not a fetch failure.
  * Multiple `balance_infos` entries (multi-currency) are kept in order.
  */
 export function parseDeepseekBalance(json: string): Quota | null {
@@ -376,7 +378,12 @@ export function parseDeepseekBalance(json: string): Quota | null {
 		for (const info of infos) {
 			const currency = info?.currency;
 			const raw = info?.total_balance;
-			const amount = typeof raw === "string" && raw.trim().length > 0 ? Number(raw) : NaN;
+			const amount =
+				typeof raw === "number"
+					? raw
+					: typeof raw === "string" && raw.trim().length > 0
+						? Number(raw)
+						: NaN;
 			if (typeof currency !== "string" || currency.length === 0 || !Number.isFinite(amount)) return null;
 			balances.push({ currency, amount });
 		}

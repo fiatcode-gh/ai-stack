@@ -453,6 +453,17 @@ check("deepseek is_available false still parses (renders $0.00)", (() => {
 	] }));
 	return q !== null && q.kind === "credit" && q.balances[0].amount === 0;
 })());
+check("deepseek NUMERIC total_balance parses (API drift guard)", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ balance_infos: [{ currency: "USD", total_balance: 4.28 }] }));
+	return q !== null && q.kind === "credit" && q.balances[0].amount === 4.28;
+})());
+check("deepseek numeric zero balance parses", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ balance_infos: [{ currency: "USD", total_balance: 0 }] }));
+	return q !== null && q.kind === "credit" && q.balances[0].amount === 0;
+})());
+check("deepseek boolean total_balance -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: "USD", total_balance: true }],
+})) === null);
 check("deepseek non-numeric total_balance -> null", parseDeepseekBalance(JSON.stringify({
 	balance_infos: [{ currency: "USD", total_balance: "abc" }],
 })) === null);
