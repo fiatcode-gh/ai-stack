@@ -358,6 +358,46 @@ assert "second install run does not rewrite settings.json" test "$m1" = "$m2"
 assert "second install run reports settings up-to-date" \
   grep -q 'settings.json up-to-date' "$TMP/upd.out"
 
+# --- Sweep-05 Task 7: one script-level temp dir, single EXIT trap ---
+# Fixture repo (copied-script technique, as used above) so a chmod'd source
+# file only ever affects this scratch tree, never the real repo.
+LEAKFR="$TMP/leakroot"
+mkdir -p "$LEAKFR/scripts" "$LEAKFR/reasonix" "$LEAKFR/shared/agents"
+cp "$SCRIPT" "$LEAKFR/scripts/ai-stack"
+chmod +x "$LEAKFR/scripts/ai-stack"
+printf 'fixture REASONIX\n' > "$LEAKFR/reasonix/REASONIX.md"
+printf '{}\n' > "$LEAKFR/reasonix/settings.example.json"
+printf 'fixture GLOBAL\n' > "$LEAKFR/shared/agents/GLOBAL.md"
+LEAK_HOME="$TMP/leak-home"
+mkdir -p "$LEAK_HOME"
+# A dedicated TMPDIR makes the script's mktemp scratch area observable.
+LEAK_TMPDIR="$TMP/leak-tmpdir"
+mkdir -p "$LEAK_TMPDIR"
+
+# Make render_rx's source unreadable so install_reasonix dies (under set -eu)
+# after both mktemp calls but before the old trailing `rm -f` — the leak
+# window the fix must close.
+chmod 000 "$LEAKFR/reasonix/REASONIX.md"
+set +e
+HOME="$LEAK_HOME" TMPDIR="$LEAK_TMPDIR" "$LEAKFR/scripts/ai-stack" install --reasonix > "$TMP/leak.out" 2>&1
+rc=$?
+set -e
+chmod 644 "$LEAKFR/reasonix/REASONIX.md"
+leaked=$(find "$LEAK_TMPDIR" -mindepth 1 | wc -l)
+if [ "$rc" -ne 0 ] && [ "$leaked" -eq 0 ]; then
+  pass=$((pass+1)); echo "ok: failing install --reasonix leaves no orphaned temp files in TMPDIR"
+else
+  fail=$((fail+1)); echo "FAIL: failing install --reasonix leaked $leaked temp file(s) (rc=$rc)"; cat "$TMP/leak.out"
+fi
+
+# Happy path must also leave TMPDIR clean (proves the trap cleans up on
+# success too, not only on failure). Clear out whatever the failing run above
+# left behind first, so this measures only the successful run.
+rm -rf "${LEAK_TMPDIR:?}"/* 2>/dev/null || true
+HOME="$LEAK_HOME" TMPDIR="$LEAK_TMPDIR" "$LEAKFR/scripts/ai-stack" install --reasonix >/dev/null
+leaked2=$(find "$LEAK_TMPDIR" -mindepth 1 | wc -l)
+assert "successful install --reasonix also leaves TMPDIR clean" test "$leaked2" -eq 0
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

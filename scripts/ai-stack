@@ -11,6 +11,20 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
 ROOT=$(readlink -f "$ROOT")
 
+# Single script-level scratch dir + single EXIT trap. Do NOT add per-function
+# traps: POSIX sh has one trap per signal per shell, so a second `trap … EXIT`
+# would silently replace this one and whichever function ran first would leak.
+AI_TMP=""
+cleanup_tmp() {
+  if [ -n "$AI_TMP" ]; then rm -rf "$AI_TMP"; fi
+}
+trap cleanup_tmp EXIT
+
+ensure_tmp() { # create the scratch dir lazily, on first use — must not run in
+  # a command substitution subshell or the AI_TMP assignment is lost.
+  if [ -z "$AI_TMP" ]; then AI_TMP=$(mktemp -d); fi
+}
+
 PI_DIR="$HOME/.pi/agent"
 PI_WEB_DIR="$HOME/.pi"
 RX_DIR="$HOME/.reasonix"
@@ -134,14 +148,14 @@ install_reasonix() {
   else
     mkdir -p "$RX_DIR"
   fi
-  rendered_md=$(mktemp)
-  rendered_settings=$(mktemp)
+  ensure_tmp
+  rendered_md="$AI_TMP/install-REASONIX.md"
+  rendered_settings="$AI_TMP/install-settings.json"
   render_rx "$RX_REASONIX_MD" > "$rendered_md"
   render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
   copy_if_differs "$dry" "$rendered_md" "$RX_DIR/REASONIX.md" "$RX_REASONIX_MD (rendered)"
   copy_if_differs "$dry" "$rendered_settings" "$RX_DIR/settings.json" "$RX_SETTINGS_EX (rendered)"
   copy_if_differs "$dry" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
-  rm -f "$rendered_md" "$rendered_settings"
   if ! rx_config_registered; then
     info "note: add $ROOT/shared/skills to [skills].paths in $RX_CONFIG — run 'scripts/ai-stack verify' for the exact line"
   fi
@@ -291,15 +305,15 @@ check_rx_config() {
 }
 
 verify_reasonix() {
-  rendered_md=$(mktemp)
-  rendered_settings=$(mktemp)
+  ensure_tmp
+  rendered_md="$AI_TMP/verify-REASONIX.md"
+  rendered_settings="$AI_TMP/verify-settings.json"
   render_rx "$RX_REASONIX_MD" > "$rendered_md"
   render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
   check_copy "reasonix REASONIX.md (rendered)" "$rendered_md" "$RX_DIR/REASONIX.md"
   check_copy "reasonix settings.json (rendered)" "$rendered_settings" "$RX_DIR/settings.json"
   check_copy "reasonix AGENTS.md (copy of shared/agents/GLOBAL.md)" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
   check_rx_config
-  rm -f "$rendered_md" "$rendered_settings"
 }
 
 verify() {
