@@ -398,6 +398,36 @@ HOME="$LEAK_HOME" TMPDIR="$LEAK_TMPDIR" "$LEAKFR/scripts/ai-stack" install --rea
 leaked2=$(find "$LEAK_TMPDIR" -mindepth 1 | wc -l)
 assert "successful install --reasonix also leaves TMPDIR clean" test "$leaked2" -eq 0
 
+# --- Sweep-05 Task 8: anchor config.toml [skills].paths match (whole quoted
+# element, not a substring) ---
+# The old awk test used index() — a bare substring search — so a paths entry
+# that merely CONTAINS the wanted path as a prefix (e.g. a "-backup" sibling)
+# falsely counted as registering it. The fix must match a whole quoted TOML
+# array element (double- or single-quoted) instead.
+T8_HOME="$TMP/t8-home"
+mkdir -p "$T8_HOME"
+HOME="$T8_HOME" "$SCRIPT" install --reasonix >/dev/null
+
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills-backup\"]" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 1 "config.toml entry that is only a superstring (…skills-backup) is rejected" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 0 "exact absolute-form entry is still accepted" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills-backup\", \"$ROOT/shared/skills\"]" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 0 "superstring entry alongside the real entry is still accepted" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared\"]" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 1 "a shorter prefix (…/shared, no /skills) is still rejected" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
+printf '%s\n' '[skills]' "paths = ['$ROOT/shared/skills']" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 0 "single-quoted TOML literal-string form of the real path is accepted" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

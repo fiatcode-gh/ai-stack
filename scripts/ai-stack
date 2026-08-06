@@ -286,10 +286,18 @@ rx_config_registered() {
   home_canon=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
   want2="~/${want1#"$home_canon"/}"
   awk -v w1="$want1" -v w2="$want2" '
+    # A whole quoted TOML array element, not a bare substring — a "paths"
+    # entry that merely CONTAINS the wanted path as a prefix (e.g. a sibling
+    # directory like shared/skills-backup) must not count as registering it.
+    # TOML quotes both ends of the element, so requiring the quote characters
+    # on both sides anchors the match to the complete element.
+    function has_elem(line, w) {
+      return index(line, "\"" w "\"") || index(line, "'"'"'" w "'"'"'")
+    }
     /^[[:space:]]*#/ { next }
     /^\[skills\]/ { insec=1; next }
     /^\[/ { insec=0; next }
-    insec && /paths[[:space:]]*=/ && (index($0, w1) || index($0, w2)) { found=1 }
+    insec && /paths[[:space:]]*=/ && (has_elem($0, w1) || has_elem($0, w2)) { found=1 }
     END { exit found ? 0 : 1 }
   ' "$RX_CONFIG" 2>/dev/null
 }
