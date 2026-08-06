@@ -17,14 +17,24 @@ const skillsDir = path.resolve(here, "../shared/skills");
 // form ("`Edit`", "`Write`"), never bare — the bare words are common English
 // verbs used in legitimate prose ("Write the failing test") and banning them
 // bare would flag that prose, not a tool reference; a real tool-name
-// reference in this content is written backticked. "weft:" is banned because
-// sibling skills must be referenced by their bare name, not a harness-scoped
-// prefix.
+// reference in this content is written backticked. The "<Name> tool" phrases
+// cover the other way a tool gets named — unbackticked prose like "use the Edit
+// tool" — which the backticked patterns alone would miss; they are safe to ban
+// outright because, unlike the bare verbs, the two-word phrase has no
+// legitimate use here (zero hits repo-wide). "weft:" is banned because sibling
+// skills must be referenced by their bare name, not a harness-scoped prefix.
+//
+// Known limits, so nobody mistakes this for complete enforcement: a tool
+// reference phrased around the ban ("via the Edit/Write pair", a `weft`-then-
+// colon split across markup) still passes. This is rot protection for the forms
+// that actually occur, not a proof of absence.
 const FORBIDDEN = [
 	"Claude Code",
 	"logseq/config.edn",
 	"`Edit`",
 	"`Write`",
+	"Edit tool",
+	"Write tool",
 	"Skill tool",
 	"weft:",
 ];
