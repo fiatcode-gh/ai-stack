@@ -894,12 +894,21 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	};
 
-	// Sums token usage from all assistant messages in the session so far. No
+	// Sums token usage from all assistant messages on the ACTIVE branch. No
 	// exec/IO involved — reads the in-memory session tree — so no try/catch
 	// needed; a missing/empty session simply yields an all-zero TokenStats.
+	//
+	// getBranch(), not getEntries(): getEntries() is the append-only full log
+	// and never shrinks — a rewind only moves the leaf pointer via branch(),
+	// so after a rewind getEntries() still includes the discarded branch's
+	// assistant messages and would render a session total that is too high.
+	// getBranch() walks from the current leaf to root, which is exactly the
+	// active branch. Not buildContextEntries() either: that is compaction-
+	// aware and would drop pre-compaction messages, undercounting a
+	// cumulative token gauge whose tokens were genuinely spent.
 	const refreshTokenStats = (ctx: ExtensionContext) => {
 		const usages = ctx.sessionManager
-			.getEntries()
+			.getBranch()
 			.filter((e): e is SessionMessageEntry & { message: AssistantMessage } => e.type === "message" && e.message.role === "assistant")
 			.map((e) => e.message.usage);
 		tokenStats = sumTokenStats(usages);

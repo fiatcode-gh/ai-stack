@@ -38,11 +38,22 @@ const assistantEntry = (usage) => ({ type: "message", message: { role: "assistan
 
 // One activated extension instance. Stubs exactly what the default export
 // touches: pi.on / pi.getThinkingLevel / pi.exec; ctx.model /
-// ctx.sessionManager.getEntries / ctx.getContextUsage / ctx.ui.setFooter;
-// and, inside the footer factory, tui.requestRender / theme.fg /
-// footerData.getGitBranch / footerData.onBranchChange. Every started
-// footer registers real setInterval timers, so callers MUST h.dispose()
-// before finishing or the node process never exits.
+// ctx.sessionManager.getEntries / ctx.sessionManager.getBranch /
+// ctx.getContextUsage / ctx.ui.setFooter; and, inside the footer factory,
+// tui.requestRender / theme.fg / footerData.getGitBranch /
+// footerData.onBranchChange. Every started footer registers real
+// setInterval timers, so callers MUST h.dispose() before finishing or the
+// node process never exits.
+//
+// `entries` and `branch` model real pi's SessionManager semantics
+// (verified against the installed @earendil-works/pi-coding-agent):
+// getEntries() is the append-only FULL log — a rewind (branch()) never
+// removes anything from it — while getBranch() is only the entries on the
+// ACTIVE branch, which a rewind narrows by moving the leaf pointer. A fake
+// that let setEntries() shrink BOTH would make getEntries() itself branch-
+// scoped, which real pi's getEntries() is documented not to be; that
+// mismatch is exactly what let an earlier version of this test pass
+// against a production no-op.
 async function makeHarness() {
 	const handlers = {};
 	const pi = {
@@ -57,12 +68,13 @@ async function makeHarness() {
 	await statusline(pi, { tui: fakeTui });
 
 	let entries = [];
+	let branch = [];
 	let factory = null;
 	const ctx = {
 		// NOT one of {minimax, zai, openai-codex, deepseek}: refreshQuota
 		// must take its no-network early return.
 		model: { provider: "qwen-token-plan", id: "qwen-token-plan/qwen3.8-max", name: "Qwen3.8 Max" },
-		sessionManager: { getEntries: () => entries },
+		sessionManager: { getEntries: () => entries, getBranch: () => branch },
 		getContextUsage: () => undefined,
 		ui: { setFooter: (f) => { factory = f; } },
 	};
@@ -73,7 +85,13 @@ async function makeHarness() {
 	return {
 		handlers,
 		ctx,
-		setEntries: (e) => { entries = e; },
+		// Normal growth, no divergence yet: every existing caller of
+		// setEntries() means "the session's on-branch history is exactly
+		// this", so both the full log and the active branch move together.
+		setEntries: (e) => { entries = e; branch = e; },
+		// A rewind: the append-only log is untouched (real pi never removes
+		// entries), but the active branch narrows to a prefix/subset.
+		rewindBranch: (b) => { branch = b; },
 		// Emits session_start, then instantiates the footer the handler
 		// registered via ctx.ui.setFooter — the assembled render path.
 		startSession: async () => {
@@ -184,7 +202,7 @@ check("default export is a function", typeof statusline === "function");
 		let factory = null;
 		const ctx = {
 			model: { provider, id: `${provider}/m`, name: "M" },
-			sessionManager: { getEntries: () => [] },
+			sessionManager: { getEntries: () => [], getBranch: () => [] },
 			getContextUsage: () => undefined,
 			ui: { setFooter: (f) => { factory = f; } },
 		};
@@ -229,6 +247,12 @@ check("default export is a function", typeof statusline === "function");
 // handler into one ordinary, informative FAIL instead, and the two behavioral
 // checks below are short-circuited by that same `hasHandler` flag so they
 // read as clean FAILs rather than crashing on a stale post-rewind render.
+//
+// The rewind is modeled with rewindBranch(), NOT setEntries(): real pi's
+// getEntries() is append-only and a rewind never shrinks it (branch() only
+// moves the leaf pointer), so the discarded message must stay in `entries`
+// here too. Only `branch` — what getBranch() returns — narrows. A fix that
+// still reads getEntries() must see the discarded message and fail this.
 {
 	const h = await makeHarness();
 	// Session so far: two assistant messages. Sums to input=500 output=60
@@ -247,9 +271,11 @@ check("default export is a function", typeof statusline === "function");
 		before.some((l) => l.includes("↑500 ↓60 R900 W50 CH62.1%")) && before.some((l) => l.includes("(turn 90.0%)")),
 	);
 
-	// Simulate a rewind that discards the second (last) assistant message —
-	// a shorter/different entry set, exactly what a real rewind leaves behind.
-	h.setEntries([firstMessage]);
+	// Simulate a rewind that discards the second (last) assistant message:
+	// the append-only log (`entries`, i.e. getEntries()) is left untouched —
+	// still both messages — while the active branch (getBranch()) narrows to
+	// just the first. This is what a real pi rewind leaves behind.
+	h.rewindBranch([firstMessage]);
 
 	const hasHandler = typeof h.handlers.session_tree === "function";
 	check("session_tree handler is registered", hasHandler);
