@@ -173,6 +173,18 @@ This harness exposes three rungs. When a skill sets a *mid-tier floor* — super
 This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
 
 /**
+ * The bare model id: strips a provider prefix ("qwen-token-plan/qwen3.8-max"
+ * -> "qwen3.8-max"), taking everything after the LAST slash; an id with no
+ * slash passes through unchanged. pi's ctx.model.id is bare today, but a
+ * provider-prefixed id would otherwise fail the rungIds membership check and
+ * silently degrade every curated session to the single-model directive.
+ */
+export function normalizeModelId(id: string): string {
+	const slash = id.lastIndexOf("/");
+	return slash === -1 ? id : id.slice(slash + 1);
+}
+
+/**
  * The catalog block for `provider`, or null when there is nothing trustworthy
  * to say. A non-rung model id replaces the ladder with the single-model
  * directive; null means the caller injects nothing at all.
@@ -182,12 +194,13 @@ export function buildLadder(
 	modelId?: string,
 ): string | null {
 	if (!provider) return null;
+	const bareId = modelId === undefined ? undefined : normalizeModelId(modelId);
 	const catalog = CATALOGS[provider];
 	if (!catalog) {
-		return modelId ? singleModelDirective(provider, modelId) : null;
+		return bareId ? singleModelDirective(provider, bareId) : null;
 	}
-	if (modelId && !catalog.rungIds.includes(modelId)) {
-		return singleModelDirective(provider, modelId);
+	if (bareId && !catalog.rungIds.includes(bareId)) {
+		return singleModelDirective(provider, bareId);
 	}
 	return `${HEADING}\n\n${catalog.rungs}\n\n${doctrine(catalog.cheapest, catalog.mid)}`;
 }

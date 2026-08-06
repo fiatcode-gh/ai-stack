@@ -103,7 +103,13 @@ export function compactDuration(ms: number): string {
 /** Token count: 950, 241.4k, 2.5M. compact drops the k decimal (241k). */
 export function formatTokens(n: number, compact = false): string {
 	if (n < 1000) return `${n}`;
-	if (n < 1_000_000) return compact ? `${Math.round(n / 1000)}k` : `${(n / 1000).toFixed(1)}k`;
+	if (n < 1_000_000) {
+		// Round to the mode's display precision FIRST: 999,500+ (compact) and
+		// ~999,950+ (full) round up to 1000, which must render as 1.0M — a
+		// "1000.0k"/"1000k" gauge is never a valid rendering.
+		const k = compact ? Math.round(n / 1000) : Math.round(n / 100) / 10;
+		if (k < 1000) return compact ? `${k}k` : `${k.toFixed(1)}k`;
+	}
 	return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
@@ -205,47 +211,64 @@ export type QuotaFetch =
 
 export const MINIMAX_NO_KEY: QuotaFetch = { kind: "fatal", full: "minimax key missing", compact: "no key" };
 
+/** pi's credential store directory: `$PI_AUTH_DIR`, else `~/.pi/agent`; null when neither exists. */
+function authDir(env: NodeJS.ProcessEnv): string | null {
+	return env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+}
+
 /**
- * MiniMax's Token Plan key from pi's auth store. `readFile` is injected so
- * this remains pure and every filesystem/JSON fault becomes null.
+ * A provider's API key from pi's own credential store — `auth.json` under
+ * `authDir`. Composes with `pi /login` and keeps the secret out of the
+ * process environment. `readFile` is injected so this stays pure. Null on
+ * any fault: unset HOME, unreadable file, bad JSON, missing entry,
+ * non-string or empty key.
  */
-export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+export function readAuthKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string, provider: string): string | null {
+	const dir = authDir(env);
 	if (!dir) return null;
 	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.minimax?.key;
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.[provider]?.key;
 		return typeof key === "string" && key.length > 0 ? key : null;
 	} catch {
 		return null;
 	}
 }
 
+/** MiniMax's Token Plan key from pi's auth store — see `readAuthKey`. */
+export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	return readAuthKey(env, readFile, "minimax");
+}
+
 /**
- * Classify the documented MiniMax Token Plan remains response. A null status
- * means the request, timeout, or body read failed before a response completed.
+ * Shared HTTP classification for the key-authed quota endpoints. A null
+ * status means the request, timeout, or body read failed before a response
+ * completed. Only 401/403 are permanent (wrong key) and carry the injected
+ * provider label; every other non-200 — and a 200 the injected parser cannot
+ * read — may recover on the next poll.
  */
-export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) {
-		return { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
-	}
+export function classifyProviderFetch(
+	status: number | null,
+	body: string,
+	parse: (json: string) => Quota | null,
+	authFailed: { full: string; compact: string },
+): QuotaFetch {
+	if (status === 401 || status === 403) return { kind: "fatal", full: authFailed.full, compact: authFailed.compact };
 	if (status !== 200) return { kind: "transient" };
-	const quota = parseMinimaxQuota(body);
+	const quota = parse(body);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
+/** Classify a MiniMax Token Plan remains HTTP attempt — see `classifyProviderFetch`. */
+export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
+	return classifyProviderFetch(status, body, parseMinimaxQuota, { full: "minimax auth failed", compact: "minimax auth" });
 }
 
 /** No zai credential in auth.json — raised by the dispatcher before any HTTP call. */
 export const ZAI_NO_KEY: QuotaFetch = { kind: "fatal", full: "zai key missing", compact: "no key" };
 
-/**
- * Classify a Z.ai quota HTTP attempt. `status === null` means the request threw
- * or timed out. Only 401/403 are permanent; every other non-200 may recover on
- * the next poll.
- */
+/** Classify a Z.ai quota HTTP attempt — see `classifyProviderFetch`. */
 export function readZaiFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) return { kind: "fatal", full: "zai auth failed", compact: "zai auth" };
-	if (status !== 200) return { kind: "transient" };
-	const quota = parseZaiQuota(body);
-	return quota ? { kind: "ok", quota } : { kind: "transient" };
+	return classifyProviderFetch(status, body, parseZaiQuota, { full: "zai auth failed", compact: "zai auth" });
 }
 
 /** What the right-hand group currently knows. `none` = provider has no quota source. */
@@ -357,9 +380,11 @@ export function parseCodexUsage(json: string): Quota | null {
  *
  * DeepSeek is credit-based: there is no percent window and no reset time —
  * just a remaining balance per currency, with `total_balance` as a STRING
- * (verified live 2026-08-04: `"4.28"`). `is_available: false` is NOT a
- * parse fault: it means the account is out of credit, which renders as the
- * parsed amount (typically `$0.00`) — a real state, not a fetch failure.
+ * (verified live 2026-08-04: `"4.28"`); a numeric `total_balance` is also
+ * accepted so an API drift to JSON numbers cannot blind the gauge.
+ * `is_available: false` is NOT a parse fault: it means the account is out
+ * of credit, which renders as the parsed amount (typically `$0.00`) — a
+ * real state, not a fetch failure.
  * Multiple `balance_infos` entries (multi-currency) are kept in order.
  */
 export function parseDeepseekBalance(json: string): Quota | null {
@@ -370,7 +395,12 @@ export function parseDeepseekBalance(json: string): Quota | null {
 		for (const info of infos) {
 			const currency = info?.currency;
 			const raw = info?.total_balance;
-			const amount = typeof raw === "string" && raw.trim().length > 0 ? Number(raw) : NaN;
+			const amount =
+				typeof raw === "number"
+					? raw
+					: typeof raw === "string" && raw.trim().length > 0
+						? Number(raw)
+						: NaN;
 			if (typeof currency !== "string" || currency.length === 0 || !Number.isFinite(amount)) return null;
 			balances.push({ currency, amount });
 		}
@@ -380,52 +410,22 @@ export function parseDeepseekBalance(json: string): Quota | null {
 	}
 }
 
-/**
- * The zai API key from pi's own credential store — `$PI_AUTH_DIR/auth.json`,
- * else `~/.pi/agent/auth.json`. Composes with `pi /login` and keeps the secret
- * out of the process environment. `readFile` is injected so this stays pure.
- * Null on any fault: unset HOME, unreadable file, bad JSON, no zai entry.
- */
+/** The zai API key from pi's auth store — see `readAuthKey`. */
 export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
-	if (!dir) return null;
-	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.zai?.key;
-		return typeof key === "string" && key.length > 0 ? key : null;
-	} catch {
-		return null;
-	}
+	return readAuthKey(env, readFile, "zai");
 }
 
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
 export const DEEPSEEK_NO_KEY: QuotaFetch = { kind: "fatal", full: "deepseek key missing", compact: "no key" };
 
-/**
- * The deepseek API key from pi's own credential store — same file and
- * conventions as `readZaiKey` (`$PI_AUTH_DIR/auth.json`, else
- * `~/.pi/agent/auth.json`). Null on any fault.
- */
+/** The deepseek API key from pi's auth store — see `readAuthKey`. */
 export function readDeepseekKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
-	if (!dir) return null;
-	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.deepseek?.key;
-		return typeof key === "string" && key.length > 0 ? key : null;
-	} catch {
-		return null;
-	}
+	return readAuthKey(env, readFile, "deepseek");
 }
 
-/**
- * Classify a deepseek balance HTTP attempt. Only 401/403 are permanent
- * (wrong key); every other non-200 — including 402, not observed on this
- * endpoint — may recover on the next poll.
- */
+/** Classify a deepseek balance HTTP attempt — see `classifyProviderFetch`. */
 export function readDeepseekFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) return { kind: "fatal", full: "deepseek auth failed", compact: "deepseek auth" };
-	if (status !== 200) return { kind: "transient" };
-	const quota = parseDeepseekBalance(body);
-	return quota ? { kind: "ok", quota } : { kind: "transient" };
+	return classifyProviderFetch(status, body, parseDeepseekBalance, { full: "deepseek auth failed", compact: "deepseek auth" });
 }
 
 /** No usable openai-codex credential in pi's auth store — fix: `pi /login`. */
@@ -455,7 +455,7 @@ export function readCodexToken(
 	readFile: (path: string) => string,
 	nowMs: number,
 ): CodexCredential {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	const dir = authDir(env);
 	if (!dir) return CODEX_NO_LOGIN;
 	try {
 		const entry = JSON.parse(readFile(`${dir}/auth.json`))?.["openai-codex"];
@@ -724,6 +724,23 @@ const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
 const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
 /**
+ * URL + auth-header shape per key-authed quota endpoint. Pure and exported so
+ * the header contract is unit-testable; the default export's shared fetcher
+ * consumes it. All three are GETs with no body — no Content-Type (the old
+ * per-provider fetchers sent one out of cargo-culting, not need).
+ */
+export interface QuotaHttpSource {
+	url: string;
+	buildHeaders: (key: string) => Record<string, string>;
+}
+
+export const QUOTA_HTTP: Record<"minimax" | "zai" | "deepseek", QuotaHttpSource> = {
+	minimax: { url: MINIMAX_QUOTA_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
+	zai: { url: QUOTA_URL, buildHeaders: (key) => ({ Authorization: key, "Accept-Language": "en-US,en" }) },
+	deepseek: { url: DEEPSEEK_BALANCE_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
+};
+
+/**
  * Test seam for the assembled path. Bare `node` (no jiti, no node_modules
  * in this repo) cannot resolve `@earendil-works/pi-tui`, so the extension
  * tests inject a fake here; pi's real loader passes no second argument and
@@ -773,50 +790,31 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	});
 
-	const fetchMinimax = async (): Promise<QuotaFetch> => {
-		const key = readMinimaxKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return MINIMAX_NO_KEY;
+	// Shared key-authed quota fetcher: read key -> GET -> classify. Every fault
+	// (missing key, throw, timeout) resolves into a QuotaFetch variant; the
+	// throw path classifies (null, "") exactly like the old per-provider copies.
+	const fetchProviderQuota = async (
+		source: QuotaHttpSource,
+		readKey: (env: NodeJS.ProcessEnv, readFile: (p: string) => string) => string | null,
+		noKey: QuotaFetch,
+		classify: (status: number | null, body: string) => QuotaFetch,
+	): Promise<QuotaFetch> => {
+		const key = readKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return noKey;
 		try {
-			const res = await fetch(MINIMAX_QUOTA_URL, {
-				headers: {
-					Authorization: `Bearer ${key}`,
-					"Content-Type": "application/json",
-				},
+			const res = await fetch(source.url, {
+				headers: source.buildHeaders(key),
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
-			return readMinimaxFetch(res.status, await res.text());
+			return classify(res.status, await res.text());
 		} catch {
-			return readMinimaxFetch(null, "");
+			return classify(null, "");
 		}
 	};
 
-	const fetchZai = async (): Promise<QuotaFetch> => {
-		const key = readZaiKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return ZAI_NO_KEY;
-		try {
-			const res = await fetch(QUOTA_URL, {
-				headers: { Authorization: key, "Accept-Language": "en-US,en", "Content-Type": "application/json" },
-				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-			});
-			return readZaiFetch(res.status, await res.text());
-		} catch {
-			return readZaiFetch(null, "");
-		}
-	};
-
-	const fetchDeepseek = async (): Promise<QuotaFetch> => {
-		const key = readDeepseekKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return DEEPSEEK_NO_KEY;
-		try {
-			const res = await fetch(DEEPSEEK_BALANCE_URL, {
-				headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-			});
-			return readDeepseekFetch(res.status, await res.text());
-		} catch {
-			return readDeepseekFetch(null, "");
-		}
-	};
+	const fetchMinimax = () => fetchProviderQuota(QUOTA_HTTP.minimax, readMinimaxKey, MINIMAX_NO_KEY, readMinimaxFetch);
+	const fetchZai = () => fetchProviderQuota(QUOTA_HTTP.zai, readZaiKey, ZAI_NO_KEY, readZaiFetch);
+	const fetchDeepseek = () => fetchProviderQuota(QUOTA_HTTP.deepseek, readDeepseekKey, DEEPSEEK_NO_KEY, readDeepseekFetch);
 
 	// Codex usage rides a curl child process because Cloudflare accepts curl's
 	// TLS fingerprint but hard-challenges Node fetch/undici (verified
@@ -896,12 +894,21 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	};
 
-	// Sums token usage from all assistant messages in the session so far. No
+	// Sums token usage from all assistant messages on the ACTIVE branch. No
 	// exec/IO involved — reads the in-memory session tree — so no try/catch
 	// needed; a missing/empty session simply yields an all-zero TokenStats.
+	//
+	// getBranch(), not getEntries(): getEntries() is the append-only full log
+	// and never shrinks — a rewind only moves the leaf pointer via branch(),
+	// so after a rewind getEntries() still includes the discarded branch's
+	// assistant messages and would render a session total that is too high.
+	// getBranch() walks from the current leaf to root, which is exactly the
+	// active branch. Not buildContextEntries() either: that is compaction-
+	// aware and would drop pre-compaction messages, undercounting a
+	// cumulative token gauge whose tokens were genuinely spent.
 	const refreshTokenStats = (ctx: ExtensionContext) => {
 		const usages = ctx.sessionManager
-			.getEntries()
+			.getBranch()
 			.filter((e): e is SessionMessageEntry & { message: AssistantMessage } => e.type === "message" && e.message.role === "assistant")
 			.map((e) => e.message.usage);
 		tokenStats = sumTokenStats(usages);
@@ -919,7 +926,8 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			// The one place the live theme is available. Every colour below is a
 			// semantic slot resolved here, so a `/theme` switch repaints the bar.
 			const paint: Painter = (color, text) => (color === null ? text : theme.fg(color, text));
-			requestRender = () => tui.requestRender();
+			const mine = () => tui.requestRender();
+			requestRender = mine;
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
 				tui.requestRender();
@@ -931,7 +939,10 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 					unsubBranch();
 					clearInterval(poll);
 					clearInterval(tick);
-					requestRender = null;
+					// Only release the handle THIS footer installed: a stale
+					// dispose (old footer torn down after a new one mounted)
+					// must not kill the fresh footer's re-renders.
+					if (requestRender === mine) requestRender = null;
 				},
 				invalidate() {},
 				render(width: number): string[] {
@@ -967,5 +978,23 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		const usage = event.message?.usage;
 		if (usage) turnUsages.push(usage);
 		turnStats = sumTokenStats(turnUsages);
+	});
+
+	// pi fires session_tree only from /tree navigation — rewind, undo, and
+	// branch-summary (verified against pi-coding-agent 0.83.0: one emission
+	// site, inside navigateTree). Subagent dispatch does NOT fire it, despite
+	// what pi/docs/FIELD-TEST-REPORT-I.md claims. That matters here: the
+	// unconditional reset below is only safe because this event cannot arrive
+	// mid-turn and discard usage the current turn legitimately accumulated.
+	// Neither message_start nor session_start fires alongside it, so without
+	// this handler both stats variables keep
+	// describing a turn/session state a rewind just discarded. A rewound turn
+	// has no accumulated usage, exactly as session_start treats a fresh
+	// session; the session total is re-derived from the CURRENT entries via
+	// refreshTokenStats rather than duplicating its filtering logic here.
+	pi.on("session_tree", async (_event, ctx) => {
+		turnUsages = [];
+		turnStats = null;
+		refreshTokenStats(ctx);
 	});
 }

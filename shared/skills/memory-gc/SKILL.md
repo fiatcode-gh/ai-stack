@@ -115,7 +115,7 @@ you're there:
 ```bash
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 wc -l "$HUB"                                     # whole hub
-awk '/^## Global/{on=1;next} /^## /{on=0} on' "$HUB" | wc -l   # the injected-everywhere part
+awk '/^(- )?## Global[[:space:]]*(—|$)/{on=1;next} /^(- )?## /{on=0} on' "$HUB" | wc -l   # the injected-everywhere part
 ```
 
 ### Step 3 — Propose

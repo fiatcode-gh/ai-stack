@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "weft",
-      "description": "weft graph helpers for the fiat-codex graph: journal updates, TODO surfacing, and retrofit cleanup.",
+      "description": "Helpers for the user's weft graph (path controlled by the shell variable ${WEFT_GRAPH} — typically ~/Documents/fiat-codex): journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + gc + session-start injection).",
       "author": {
         "name": "fiatcode",
         "email": "103254895+fiatcode-gh@users.noreply.github.com"

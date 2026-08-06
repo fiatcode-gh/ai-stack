@@ -5,8 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh",
-            "args": []
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh\""
           }
         ]
       }

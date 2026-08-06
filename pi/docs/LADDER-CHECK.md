@@ -30,8 +30,8 @@ and do not infer anything from the model name you are running as.
 3. Quote verbatim the sentence naming the model to dispatch the `Explore`
    agent with.
 
-4. Does the text say "exposes two rungs, not three" or "exposes three rungs"?
-   Quote whichever appears.
+4. Quote verbatim the sentence containing "exposes three rungs". If no such
+   sentence appears, say ABSENT.
 
 5. If it says three rungs, quote verbatim the clause naming which model the
    mid-tier floor maps to.
@@ -116,7 +116,7 @@ extension replaces pi's bundled catalog so `/model` already lists only what
 the plan entitles. A manual `/model` pick will therefore stay inside the
 entitlement. The ladder's "Dispatch only models from this list" clause is the
 belt to those suspenders for *subagent dispatch*. See the Qwen Token Plan
-specifics note in [README.md](README.md).
+specifics note in [README.md](../README.md).
 
 A non-rung session on a catalogued provider — e.g. `qwen-token-plan`'s default
 `deepseek-v4-flash-0731` — injects the single-model directive under a different

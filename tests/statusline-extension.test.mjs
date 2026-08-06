@@ -38,11 +38,22 @@ const assistantEntry = (usage) => ({ type: "message", message: { role: "assistan
 
 // One activated extension instance. Stubs exactly what the default export
 // touches: pi.on / pi.getThinkingLevel / pi.exec; ctx.model /
-// ctx.sessionManager.getEntries / ctx.getContextUsage / ctx.ui.setFooter;
-// and, inside the footer factory, tui.requestRender / theme.fg /
-// footerData.getGitBranch / footerData.onBranchChange. Every started
-// footer registers real setInterval timers, so callers MUST h.dispose()
-// before finishing or the node process never exits.
+// ctx.sessionManager.getEntries / ctx.sessionManager.getBranch /
+// ctx.getContextUsage / ctx.ui.setFooter; and, inside the footer factory,
+// tui.requestRender / theme.fg / footerData.getGitBranch /
+// footerData.onBranchChange. Every started footer registers real
+// setInterval timers, so callers MUST h.dispose() before finishing or the
+// node process never exits.
+//
+// `entries` and `branch` model real pi's SessionManager semantics
+// (verified against the installed @earendil-works/pi-coding-agent):
+// getEntries() is the append-only FULL log — a rewind (branch()) never
+// removes anything from it — while getBranch() is only the entries on the
+// ACTIVE branch, which a rewind narrows by moving the leaf pointer. A fake
+// that let setEntries() shrink BOTH would make getEntries() itself branch-
+// scoped, which real pi's getEntries() is documented not to be; that
+// mismatch is exactly what let an earlier version of this test pass
+// against a production no-op.
 async function makeHarness() {
 	const handlers = {};
 	const pi = {
@@ -57,12 +68,13 @@ async function makeHarness() {
 	await statusline(pi, { tui: fakeTui });
 
 	let entries = [];
+	let branch = [];
 	let factory = null;
 	const ctx = {
 		// NOT one of {minimax, zai, openai-codex, deepseek}: refreshQuota
 		// must take its no-network early return.
 		model: { provider: "qwen-token-plan", id: "qwen-token-plan/qwen3.8-max", name: "Qwen3.8 Max" },
-		sessionManager: { getEntries: () => entries },
+		sessionManager: { getEntries: () => entries, getBranch: () => branch },
 		getContextUsage: () => undefined,
 		ui: { setFooter: (f) => { factory = f; } },
 	};
@@ -73,7 +85,27 @@ async function makeHarness() {
 	return {
 		handlers,
 		ctx,
-		setEntries: (e) => { entries = e; },
+		// Normal growth, no divergence yet: every existing caller of
+		// setEntries() means "the session's on-branch history is exactly
+		// this", so both the full log and the active branch move together.
+		//
+		// Throwing on a shrink is load-bearing, not defensive tidiness. Real
+		// pi's getEntries() is append-only, so a test that simulated a rewind
+		// by calling setEntries() with a shorter array would shrink the "full
+		// log" too — and a getEntries()-based implementation would pass again,
+		// silently reinstating the production no-op that reading getBranch()
+		// exists to fix. Rewinds must go through rewindBranch().
+		setEntries: (e) => {
+			if (e.length < entries.length)
+				throw new Error(
+					`setEntries() cannot shrink the append-only log (${entries.length} -> ${e.length}); use rewindBranch() to model a rewind`,
+				);
+			entries = e;
+			branch = e;
+		},
+		// A rewind: the append-only log is untouched (real pi never removes
+		// entries), but the active branch narrows to a prefix/subset.
+		rewindBranch: (b) => { branch = b; },
 		// Emits session_start, then instantiates the footer the handler
 		// registered via ctx.ui.setFooter — the assembled render path.
 		startSession: async () => {
@@ -86,12 +118,12 @@ async function makeHarness() {
 	};
 }
 
-const EVENTS = ["thinking_level_select", "model_select", "message_start", "session_start", "turn_end"];
+const EVENTS = ["thinking_level_select", "model_select", "message_start", "session_start", "turn_end", "session_tree"];
 
 check("default export is a function", typeof statusline === "function");
 {
 	const h = await makeHarness();
-	check("activation registers all five statusline handlers", EVENTS.every((e) => typeof h.handlers[e] === "function"));
+	check("activation registers all six statusline handlers", EVENTS.every((e) => typeof h.handlers[e] === "function"));
 	h.dispose(); // no footer started — a no-op, kept for symmetry
 }
 
@@ -164,6 +196,122 @@ check("default export is a function", typeof statusline === "function");
 	const lines = footer.render(120);
 	check("cacheWrite-only usage still shows the stats row", lines.some((l) => l.includes("W500"))); // RED
 	check("cacheWrite-only stats row renders the full line", lines.some((l) => l.includes("↑0 W500 CH0.0%"))); // RED
+	h.dispose();
+}
+
+// ---- Task 6: dispose() must only release the requestRender handle it owns ----
+// A double session_start (footer B mounts while footer A is still alive) is
+// the harness's own reminder that it makes no ordering promise about when a
+// stale footer gets torn down. If A's dispose nulls the SHARED handle after
+// B installed its own, model_select's `requestRender?.()` goes silent for
+// the rest of the session — B never repaints again.
+{
+	const h = await makeHarness();
+
+	// An independent footer mount: its own provider, its own tui (with a
+	// render counter instead of the shared no-op), and its own factory
+	// capture — but sharing `h.handlers`, i.e. the one extension instance
+	// under test, which is where the shared requestRender handle lives.
+	const mountFooter = (provider) => {
+		let factory = null;
+		const ctx = {
+			model: { provider, id: `${provider}/m`, name: "M" },
+			sessionManager: { getEntries: () => [], getBranch: () => [] },
+			getContextUsage: () => undefined,
+			ui: { setFooter: (f) => { factory = f; } },
+		};
+		const tui = { renders: 0, requestRender: null };
+		tui.requestRender = () => { tui.renders++; };
+		const theme = { fg: (_slot, text) => text };
+		const footerData = { getGitBranch: () => null, onBranchChange: () => () => {} };
+		return {
+			tui,
+			mount: async () => {
+				await h.handlers.session_start({}, ctx);
+				return factory(tui, theme, footerData);
+			},
+		};
+	};
+
+	const a = mountFooter("other");
+	const b = mountFooter("another");
+	const footerA = await a.mount(); // footer A mounts, installs the shared handle
+	const footerB = await b.mount(); // footer B mounts while A is still alive (double session_start)
+	footerA.dispose(); // the STALE dispose — must not touch B's handle
+
+	const beforeStale = b.tui.renders;
+	await h.handlers.model_select({ model: { provider: "yet-another" } });
+	check("stale dispose does not kill the fresh footer's render handle", b.tui.renders > beforeStale);
+
+	// The non-stale path: B's OWN dispose must still clear the handle it
+	// owns, or the guard could be satisfied by simply never clearing at all.
+	footerB.dispose();
+	const beforeOwn = b.tui.renders;
+	await h.handlers.model_select({ model: { provider: "one-more" } });
+	check("the current footer's own dispose still clears its render handle", b.tui.renders === beforeOwn);
+}
+
+// ---- Task 7: session_tree must refresh both stats from current state ----
+// pi fires session_tree only from /tree navigation — rewind, undo, and
+// branch-summary; subagent dispatch does NOT fire it (verified against
+// pi-coding-agent 0.83.0, contra pi/docs/FIELD-TEST-REPORT-I.md). Neither
+// message_start nor session_start fires alongside it. Before this
+// handler exists, both turnStats and tokenStats keep describing a turn/session
+// that the rewind just discarded. Calling a handler that might not exist yet
+// would throw a bare TypeError and abort the rest of this file (every check
+// after it silently never runs) — checking `typeof` first turns a missing
+// handler into one ordinary, informative FAIL instead, and the two behavioral
+// checks below are short-circuited by that same `hasHandler` flag so they
+// read as clean FAILs rather than crashing on a stale post-rewind render.
+//
+// The rewind is modeled with rewindBranch(), NOT setEntries(): real pi's
+// getEntries() is append-only and a rewind never shrinks it (branch() only
+// moves the leaf pointer), so the discarded message must stay in `entries`
+// here too. Only `branch` — what getBranch() returns — narrows. A fix that
+// still reads getEntries() must see the discarded message and fail this.
+{
+	const h = await makeHarness();
+	// Session so far: two assistant messages. Sums to input=500 output=60
+	// cacheRead=900 cacheWrite=50 -> CH 900/(500+900+50) = 62.1%.
+	const firstMessage = assistantEntry({ input: 200, output: 0, cacheRead: 0, cacheWrite: 0 });
+	const secondMessage = assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 });
+	h.setEntries([firstMessage, secondMessage]);
+	const footer = await h.startSession();
+	// turn_end's own usage argument (independent of the entries above, same
+	// as every other turn_end call in this file): 900/(100+900) = 90.0%.
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+
+	const before = footer.render(120);
+	check(
+		"precondition: pre-rewind footer shows the full session total and turn CH",
+		before.some((l) => l.includes("↑500 ↓60 R900 W50 CH62.1%")) && before.some((l) => l.includes("(turn 90.0%)")),
+	);
+
+	// Simulate a rewind that discards the second (last) assistant message:
+	// the append-only log (`entries`, i.e. getEntries()) is left untouched —
+	// still both messages — while the active branch (getBranch()) narrows to
+	// just the first. This is what a real pi rewind leaves behind.
+	h.rewindBranch([firstMessage]);
+
+	const hasHandler = typeof h.handlers.session_tree === "function";
+	check("session_tree handler is registered", hasHandler);
+	if (hasHandler) {
+		await h.handlers.session_tree({}, h.ctx);
+	} else {
+		console.log("note - session_tree handler missing; skipped behavioral drivers below to avoid an uninformative TypeError");
+	}
+
+	const after = footer.render(120);
+	// firstMessage alone sums to input=200, output=0, cacheRead=0, cacheWrite=0
+	// -> buildStatsLine renders exactly "↑200" (no ↓/R/W/CH: all three are 0).
+	check(
+		"session_tree drops the discarded turn's session total (500 -> 200)",
+		hasHandler && after.some((l) => l.includes("↑200")) && !after.some((l) => l.includes("↑500")),
+	);
+	check(
+		"session_tree clears the discarded turn's cache-hit percentage",
+		hasHandler && !after.some((l) => l.includes("(turn")),
+	);
 	h.dispose();
 }
 

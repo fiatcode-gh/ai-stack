@@ -22,6 +22,35 @@
 # $WEFT_GRAPH falls into the same no-op path, because the resolved $HUB won't
 # point at a real file). Hub path is $WEFT_GRAPH/pages/AI Memory.md — see the
 # weft SKILL.md files for the env-var contract.
+# Trim leading/trailing whitespace off $WEFT_PROJECT and $WEFT_GRAPH, ENDS
+# ONLY, to match pi/extensions/ai-memory.ts:118's `env.WEFT_PROJECT?.trim()`
+# and :127's `env.WEFT_GRAPH?.trim()`. Without this, `[ -z "$key" ]` below
+# sees a whitespace-only WEFT_PROJECT as *set* (it is non-empty text) and
+# keeps it literally instead of falling through to git derivation the way
+# the TypeScript does, and a WEFT_GRAPH with padding is used verbatim in the
+# path built two lines down, so it silently fails the file test below instead
+# of resolving. Trimming must stop at the ends: a real project key can
+# contain interior spaces ("Fruit Tracker"), and mangling that would corrupt
+# the literal key rather than just its incidental padding.
+#
+# Reuses the same slurped-sed idiom the body trim near the bottom of this
+# file uses, instead of a `case … [[:space:]]…` bracket pattern: that trim's
+# own comment already documents that POSIX tr's [:space:] class is
+# well-specified for this in a way a case bracket expression is not, and
+# that reasoning applies here too. One trimming mechanism in this file beats
+# two that could drift apart. Neither env var is expected to actually be
+# multi-line, but the slurp handles that shape too, at no extra cost, so
+# there is no reason to hand-roll a second, narrower idiom.
+trim_ws() {
+	printf '%s' "$1" | sed -e ':a' -e '$!{N' -e 'ba' -e '}' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+WEFT_PROJECT=$(trim_ws "${WEFT_PROJECT:-}")
+# A directory whose real name genuinely ends (or starts) in whitespace
+# becomes unreachable through this hook after this trim -- deliberate, not
+# an oversight: the TypeScript peer already behaves this way
+# (env.WEFT_GRAPH?.trim()), and matching it is the point of this change.
+WEFT_GRAPH=$(trim_ws "${WEFT_GRAPH:-}")
+
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 [ -s "$HUB" ] || exit 0
 
@@ -74,16 +103,36 @@ body=$(awk -v key="$key" '
 	{ if (emit) print }
 ' "$HUB")
 
-# Empty, or made only of whitespace (spaces, tabs, and/or newlines between
-# sliced lines) -> nothing to inject. Stripping every whitespace character and
-# testing what remains for emptiness agrees with the TypeScript peer's
-# .trim() on the only question this guard has to answer -- whether anything
-# survives -- even though trim() only strips the ends and this strips
-# everywhere; a guard that only checked the two ends (or only space/tab, with
-# no way to reach a newline) would still pass a body of several blank lines
-# through, since the newlines joining them are neither trimmed by $( ) nor
-# excluded by a space/tab-only test. POSIX `tr`'s [:space:] class, unlike a
-# `case` bracket expression, is well-specified for this.
+# Trim the whole body's two ENDS ONLY, mirroring pi/extensions/ai-memory.ts's
+# sliceHubForProject(), which joins its lines and calls .trim() on the result
+# before memoryBlock() ever asks whether it is empty. We must trim before that
+# same emptiness question below, for the same reason: it has to be asked about
+# the same string the TypeScript side asks it about.
+#
+# This must NOT be a per-line strip (e.g. `sed 's/[[:space:]]*$//'` applied
+# line-by-line): that would also delete the \r ending every interior line of a
+# CRLF hub, corrupting content .trim() never touches. So the whole pattern
+# space is slurped into one string first (the ":a; $!{N;ba}" loop -- N must be
+# gated by "$!" so it is never invoked once already on the last line, or a
+# single-line body would hit sed's end-of-input N behaviour and skip the
+# substitutions entirely), and the two substitutions anchor "^" and "$" to the
+# ends of that single string, never to an embedded newline.
+body=$(printf '%s' "$body" | sed -e ':a' -e '$!{N' -e 'ba' -e '}' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+
+# Empty, or made only of whitespace -- nothing to inject. The trim above
+# already collapses a body of nothing-but-blank-lines to "" (there is no
+# non-whitespace character anywhere for "^[[:space:]]*" and "[[:space:]]*$" to
+# stop at, so the two patterns meet in the middle and consume everything), so
+# in practice this now mostly re-confirms what the trim already produced
+# rather than doing the original heavy lifting itself. It stays as a second,
+# independent check of the same "did anything survive" question the trim is
+# supposed to answer -- stripping every whitespace character (not just the
+# ends) and testing what remains for emptiness -- as a guard against the trim
+# step above ever regressing (a future edit to the sed, a POSIX `sed` whose
+# [:space:] disagrees byte-for-byte with this shell's `tr`, etc.) and letting
+# a whitespace-only body slip through as if it were real content. POSIX
+# `tr`'s [:space:] class, unlike a `case` bracket expression, is
+# well-specified for this.
 case "$(printf '%s' "$body" | tr -d '[:space:]')" in
 	"") exit 0 ;;
 esac

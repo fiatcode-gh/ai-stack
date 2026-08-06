@@ -9,6 +9,21 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+ROOT=$(readlink -f "$ROOT")
+
+# Single script-level scratch dir + single EXIT trap. Do NOT add per-function
+# traps: POSIX sh has one trap per signal per shell, so a second `trap … EXIT`
+# would silently replace this one and whichever function ran first would leak.
+AI_TMP=""
+cleanup_tmp() {
+  if [ -n "$AI_TMP" ]; then rm -rf "$AI_TMP"; fi
+}
+trap cleanup_tmp EXIT
+
+ensure_tmp() { # create the scratch dir lazily, on first use — must not run in
+  # a command substitution subshell or the AI_TMP assignment is lost.
+  if [ -z "$AI_TMP" ]; then AI_TMP=$(mktemp -d); fi
+}
 
 PI_DIR="$HOME/.pi/agent"
 PI_WEB_DIR="$HOME/.pi"
@@ -28,6 +43,19 @@ RX_PATH_LITERAL='~/Development/Projects/fiatcode/ai-stack'
 
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
+need_node() {
+  command -v node >/dev/null 2>&1 || {
+    printf 'error: node not found on PATH — install needs it to merge pi settings.json; nothing was changed\n' >&2
+    exit 1
+  }
+}
+link() { # $1 target  $2 linkname — refuse to clobber a real file or directory
+  if [ -e "$2" ] && [ ! -L "$2" ]; then
+    printf 'error: %s exists and is not a symlink — move or remove it, then re-run install\n' "$2" >&2
+    exit 1
+  fi
+  ln -sfn "$1" "$2"
+}
 
 usage() {
   cat <<'EOF'
@@ -43,6 +71,7 @@ EOF
 
 install_pi() {
   dry=$1
+  need_node
   if [ "$dry" = 1 ]; then
     info "mkdir -p $PI_DIR"
     info "ln -sfn $GLOBAL_MD $PI_DIR/AGENTS.md"
@@ -50,12 +79,11 @@ install_pi() {
     info "merge $PI_SETTINGS_EX into $PI_DIR/settings.json (non-destructive union)"
   else
     mkdir -p "$PI_DIR"
-    ln -sfn "$GLOBAL_MD" "$PI_DIR/AGENTS.md"
-    ln -sfn "$PI_AGENTS_SRC" "$PI_DIR/agents"
+    link "$GLOBAL_MD" "$PI_DIR/AGENTS.md"
+    link "$PI_AGENTS_SRC" "$PI_DIR/agents"
     info "linked $PI_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
     info "linked $PI_DIR/agents -> pi/agents"
     merge_pi_settings
-    info "merged $PI_DIR/settings.json (union)"
   fi
   if [ ! -e "$PI_WEB_DIR/web-search.json" ]; then
     if [ "$dry" = 1 ]; then
@@ -120,14 +148,17 @@ install_reasonix() {
   else
     mkdir -p "$RX_DIR"
   fi
-  rendered_md=$(mktemp)
-  rendered_settings=$(mktemp)
+  ensure_tmp
+  rendered_md="$AI_TMP/install-REASONIX.md"
+  rendered_settings="$AI_TMP/install-settings.json"
   render_rx "$RX_REASONIX_MD" > "$rendered_md"
   render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
   copy_if_differs "$dry" "$rendered_md" "$RX_DIR/REASONIX.md" "$RX_REASONIX_MD (rendered)"
   copy_if_differs "$dry" "$rendered_settings" "$RX_DIR/settings.json" "$RX_SETTINGS_EX (rendered)"
   copy_if_differs "$dry" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
-  rm -f "$rendered_md" "$rendered_settings"
+  if ! rx_config_registered; then
+    info "note: add $ROOT/shared/skills to [skills].paths in $RX_CONFIG — run 'scripts/ai-stack verify' for the exact line"
+  fi
 }
 
 merge_pi_settings() {
@@ -137,20 +168,51 @@ merge_pi_settings() {
   node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const shapeOf = v => v === null ? 'null' : Array.isArray(v) ? 'an array' : typeof v;
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+if (!isPlainObject(ex)) {
+  console.error('error: ' + exPath + ' must be a JSON object at the top level — fix pi/settings.example.json, then re-run install');
+  console.error('  found ' + shapeOf(ex) + ', expected an object');
+  process.exit(1);
+}
+let raw = '';
 let live;
-try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
+try { raw = fs.readFileSync(livePath, 'utf8'); live = JSON.parse(raw); }
 catch (e) {
   console.error('error: cannot read or parse ' + livePath + ' — fix or remove it, then re-run install');
   console.error('  ' + e.message);
   process.exit(1);
 }
+if (!isPlainObject(live)) {
+  console.error('error: ' + livePath + ' must be a JSON object at the top level — fix or remove it, then re-run install');
+  console.error('  found ' + shapeOf(live) + ', expected an object');
+  process.exit(1);
+}
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const base = p => p.split('/').pop();
+// null/undefined are ABSENT and heal silently to []: they carry no user data,
+// so replacing them with the correct merged array is safe. Any OTHER
+// non-array value (string, number, boolean, object) is a loud failure named
+// by file AND key — the same class of hazard exists for both the example
+// (repo-controlled — bad values there break install for every user) and the
+// live file, so both are guarded, with distinguishable messages.
 for (const key of ['extensions', 'skills', 'packages']) {
-  const exArr = (ex[key] || []).map(atRoot);
+  const exVal = ex[key];
+  if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
+    console.error('error: ' + exPath + ' has a non-array value for key "' + key + '" — fix pi/settings.example.json, then re-run install');
+    console.error('  ' + key + ' is ' + typeof exVal + ', expected an array');
+    process.exit(1);
+  }
+  const exArr = (exVal || []).map(atRoot);
   const byBase = new Map(exArr.map(e => [base(e), e]));
-  const liveArr = live[key] || [];
+  const liveVal = live[key];
+  if (liveVal !== undefined && liveVal !== null && !Array.isArray(liveVal)) {
+    console.error('error: ' + livePath + ' has a non-array value for key "' + key + '" — fix or remove it, then re-run install');
+    console.error('  ' + key + ' is ' + typeof liveVal + ', expected an array');
+    process.exit(1);
+  }
+  const liveArr = liveVal || [];
   const seen = new Set();
   const out = liveArr.map(e => {
     const c = atRoot(e);
@@ -159,10 +221,16 @@ for (const key of ['extensions', 'skills', 'packages']) {
     return canonical;
   });
   for (const e of exArr) if (!seen.has(e)) { out.push(e); seen.add(e); }
-  live[key] = out;
+  if (out.length > 0 || key in live) live[key] = out;
 }
 for (const k of Object.keys(ex)) if (!(k in live)) live[k] = ex[k];
-fs.writeFileSync(livePath, JSON.stringify(live, null, 2) + '\n');
+const merged = JSON.stringify(live, null, 2) + '\n';
+if (merged === raw) {
+  console.log('pi settings.json up-to-date');
+} else {
+  fs.writeFileSync(livePath, merged);
+  console.log('merged pi settings.json (union)');
+}
 JS
 }
 
@@ -181,19 +249,42 @@ check_symlink() { # $1 label  $2 link  $3 expected resolved target
 }
 
 check_pi_settings() {
+  if ! command -v node >/dev/null 2>&1; then
+    fail "node not found (needed to check settings merge)"
+    return 0
+  fi
   if node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+if (!isPlainObject(ex)) {
+  console.error('  (' + exPath + ' must be a JSON object at the top level)');
+  process.exit(1);
+}
 let live;
 try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
 catch { console.error('  (settings.json missing or invalid)'); process.exit(1); }
+if (!isPlainObject(live)) {
+  console.error('  (settings.json must be a JSON object at the top level)');
+  process.exit(1);
+}
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const missing = [];
 for (const k of Object.keys(ex)) if (!(k in live)) missing.push('key ' + k);
 for (const key of ['extensions', 'skills', 'packages']) {
-  const want = new Set((ex[key] || []).map(atRoot));
-  for (const e of (live[key] || [])) want.delete(atRoot(e));
+  const exVal = ex[key];
+  if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
+    console.error('  (' + exPath + ' has a non-array value for key "' + key + '")');
+    process.exit(1);
+  }
+  const want = new Set((exVal || []).map(atRoot));
+  const liveVal = live[key];
+  if (liveVal !== undefined && liveVal !== null && !Array.isArray(liveVal)) {
+    console.error('  (settings.json has a non-array value for key "' + key + '")');
+    process.exit(1);
+  }
+  for (const e of (liveVal || [])) want.delete(atRoot(e));
   for (const w of want) missing.push(key + ': ' + w);
 }
 if (missing.length) {
@@ -232,16 +323,40 @@ check_copy() { # $1 label  $2 source  $3 deployed
   fi
 }
 
-check_rx_config() {
+rx_config_registered() {
   # Accept both the absolute and the ~/ form of the skills path.
   want1="$ROOT/shared/skills"
-  want2="~/$(printf '%s' "$want1" | sed "s#^$HOME/##")"
-  if awk -v w1="$want1" -v w2="$want2" '
+  # ROOT is physical (readlink -f'd above), so the $HOME prefix we strip to
+  # build the ~/ form must be physical too, or a logical (symlinked) $HOME
+  # (e.g. Fedora Atomic's /home -> var/home) never matches and this always
+  # falls through to a bogus want2. Canonicalize locally only — $HOME itself
+  # must stay exactly as the user set it for every other consumer in this
+  # script (PI_DIR, PI_WEB_DIR, RX_DIR).
+  home_canon=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
+  want2="~/${want1#"$home_canon"/}"
+  awk -v w1="$want1" -v w2="$want2" '
+    # A whole quoted TOML array element, not a bare substring — a "paths"
+    # entry that merely CONTAINS the wanted path as a prefix (e.g. a sibling
+    # directory like shared/skills-backup) must not count as registering it.
+    # TOML quotes both ends of the element, so requiring the quote characters
+    # on both sides anchors the match to the complete element. One optional
+    # trailing slash is also accepted (an ordinary spelling of the same
+    # directory) — the closing quote must still follow immediately, so this
+    # cannot slide into matching a deeper path like shared/skills/backup.
+    function has_elem(line, w) {
+      return index(line, "\"" w "\"") || index(line, "'"'"'" w "'"'"'") ||
+        index(line, "\"" w "/\"") || index(line, "'"'"'" w "/'"'"'")
+    }
+    /^[[:space:]]*#/ { next }
     /^\[skills\]/ { insec=1; next }
     /^\[/ { insec=0; next }
-    insec && /paths[[:space:]]*=/ && (index($0, w1) || index($0, w2)) { found=1 }
+    insec && /paths[[:space:]]*=/ && (has_elem($0, w1) || has_elem($0, w2)) { found=1 }
     END { exit found ? 0 : 1 }
-  ' "$RX_CONFIG" 2>/dev/null; then
+  ' "$RX_CONFIG" 2>/dev/null
+}
+
+check_rx_config() {
+  if rx_config_registered; then
     ok "reasonix config.toml [skills].paths registers shared/skills"
   else
     fail "reasonix config.toml missing [skills].paths for shared/skills"
@@ -251,15 +366,15 @@ check_rx_config() {
 }
 
 verify_reasonix() {
-  rendered_md=$(mktemp)
-  rendered_settings=$(mktemp)
+  ensure_tmp
+  rendered_md="$AI_TMP/verify-REASONIX.md"
+  rendered_settings="$AI_TMP/verify-settings.json"
   render_rx "$RX_REASONIX_MD" > "$rendered_md"
   render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
   check_copy "reasonix REASONIX.md (rendered)" "$rendered_md" "$RX_DIR/REASONIX.md"
   check_copy "reasonix settings.json (rendered)" "$rendered_settings" "$RX_DIR/settings.json"
   check_copy "reasonix AGENTS.md (copy of shared/agents/GLOBAL.md)" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
   check_rx_config
-  rm -f "$rendered_md" "$rendered_settings"
 }
 
 verify() {

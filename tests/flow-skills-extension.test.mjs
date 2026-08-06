@@ -1,10 +1,13 @@
 // Tests for pi/extensions/flow-skills.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/flow-skills-extension.test.mjs
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import flowSkills, {
 	getBootstrapContent,
+	resetBootstrapCache,
 	skillsDir,
 	stripFrontmatter,
 } from "../pi/extensions/flow-skills.ts";
@@ -35,6 +38,33 @@ check(
 	"stripFrontmatter passes plain text through",
 	stripFrontmatter("body only") === "body only",
 );
+check(
+	"stripFrontmatter drops CRLF frontmatter",
+	stripFrontmatter("---\r\na: b\r\n---\r\nbody") === "body",
+);
+
+// A transient SKILL.md read failure (e.g. mid-`git checkout`) must not be
+// cached: null is returned for THIS event only, one warning is logged, and
+// the next context event retries.
+const tmpSkillDir = mkdtempSync(path.join(tmpdir(), "flow-skills-test-"));
+const tmpSkill = path.join(tmpSkillDir, "SKILL.md");
+resetBootstrapCache();
+const readWarnings = [];
+const realConsoleError = console.error;
+console.error = (...args) => readWarnings.push(args.join(" "));
+const whileMissing = getBootstrapContent(tmpSkill);
+getBootstrapContent(tmpSkill); // second failure: no second warning
+console.error = realConsoleError;
+check("unreadable SKILL.md -> null for this event", whileMissing === null);
+check("read failure warns exactly once", readWarnings.length === 1);
+writeFileSync(tmpSkill, "---\nname: x\n---\nrecovered body");
+const recovered = getBootstrapContent(tmpSkill);
+check(
+	"read failure is not cached: next event retries and loads",
+	typeof recovered === "string" && recovered.includes("recovered body"),
+);
+rmSync(tmpSkillDir, { recursive: true, force: true });
+resetBootstrapCache();
 
 const bootstrap = getBootstrapContent();
 check("bootstrap loads", typeof bootstrap === "string");
@@ -99,6 +129,28 @@ check(
 	(await handlers.context({
 		messages: [{ role: "user", content: "resume" }],
 	})) !== undefined,
+);
+
+// A null transcript entry must not crash the bootstrap scan.
+const nullSafeHandlers = {};
+flowSkills({ on: (event, fn) => (nullSafeHandlers[event] = fn) });
+let nullMsgResult = null;
+let nullMsgThrew = false;
+try {
+	nullMsgResult = await nullSafeHandlers.context({
+		messages: [null, { role: "user", content: "hi" }],
+	});
+} catch {
+	nullMsgThrew = true;
+}
+check("null message entry does not throw", !nullMsgThrew);
+check(
+	"bootstrap still injected past the null entry",
+	nullMsgResult != null &&
+		nullMsgResult.messages.length === 3 &&
+		nullMsgResult.messages[0].content[0].text.includes(
+			"flow-using-skills bootstrap",
+		),
 );
 
 console.log(`\n${n - fails}/${n} passed`);

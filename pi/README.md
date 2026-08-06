@@ -8,15 +8,15 @@ on Claude Code.
 ## What runs the workflow
 
 The pi workflow layer is the **slim `flow-*` skill set**, the shared
-canonical set in [`shared/skills/`](../shared/skills/) (eight skills ~500
-lines total) distilled from
+canonical set in [`shared/skills/`](../shared/skills/) (eight slim skills)
+distilled from
 [obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
 small models pi runs on — short imperative rules, no Claude Code tool
 assumptions, subagent dispatch through `@tintinweb/pi-subagents` with one
 implementer plus one combined reviewer per task, always sequential.
 
 > The set used to be `pi-*` under `pi/skills/`, registered by the extension;
-> promoting it to `shared/skills/flow-*` (2026-08-04) made it the one
+> promoting it to `../shared/skills/flow-*` (2026-08-04) made it the one
 > canonical copy consumed by Pi and Reasonix alike — see the top-level
 > [README](../README.md#shared-skills--pi-and-reasonix).
 
@@ -24,13 +24,13 @@ implementer plus one combined reviewer per task, always sequential.
 > History). Upstream on pi had three problems in daily use: ~3,200 lines of
 > skill text weigh on small-model context; long rationale-heavy prose gets
 > ignored by cheap models; and Claude Code tool assumptions degrade on pi.
-> Design: `docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
+> Design: `../docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
 
 Alongside the skills, pi/ carries the harness glue:
 
 - **`extensions/flow-skills.ts`** — injects the `flow-using-skills` bootstrap
   at session start and after compaction, so the skill-dispatch rule survives
-  the whole session. It registers no skill tree: `shared/skills/` is
+  the whole session. It registers no skill tree: `../shared/skills/` is
   discovered through the settings.json `skills` array instead.
 
 - **`extensions/ai-memory.ts`** — injects the weft AI Memory hub into the system
@@ -70,7 +70,7 @@ Alongside the skills, pi/ carries the harness glue:
   with no doctrine, which is when it improvises a ladder from whatever it can
   discover and silently floors every dispatch, reviewers included.
   Provider-specific knowledge, so it lives here — **not** in
-  the shared `shared/agents/GLOBAL.md`, which Claude Code also reads on
+  the shared `../shared/agents/GLOBAL.md`, which Claude Code also reads on
   a different model.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
@@ -153,11 +153,13 @@ expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
   > **Two of those four gauges are currently dead code.** `minimax` and `zai`
   > are no longer authenticated on this harness, and `qwen-token-plan` has no
   > gauge — so in practice the right-hand group renders on `openai-codex` and on
-  > `deepseek` (the default provider). The MiniMax and Z.ai fetchers, key
+  > `deepseek` (the default provider in the live `~/.pi/agent/settings.json`;
+  > this repo's `settings.example.json` sets `defaultProvider` to
+  > `openai-codex`). The MiniMax and Z.ai fetchers, key
   > readers and fault
   > labels are described above because they are still in the file; they are kept
   > deliberately until the provider set settles, then removed in one pass. See
-  > `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
+  > `../docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
 
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
@@ -171,7 +173,7 @@ expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
 
   > pi-subagents registers custom agents as whole-object replacements — no
   > field-level merge — so this file carries a full copy of the built-in's
-  > description, tools and prompt. `tests/explore-upstream-drift.test.mjs`
+  > description, tools and prompt. `../tests/explore-upstream-drift.test.mjs`
   > diffs it against the installed package's `dist/default-agents.js` on every
   > run and fails on any difference, including upstream dropping or repointing
   > the `haiku` pin this override exists to strip. It skips with a printed note
@@ -181,10 +183,10 @@ expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
 
 Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 
-- **Skills** — the `skills` array registers the canonical `shared/skills/`
+- **Skills** — the `skills` array registers the canonical `../shared/skills/`
   in place through pi's native discovery, so a new skill directory —
   including the `flow-*` workflow set — is live next session with no
-  re-linking. Claude Code reads the same `shared/skills/` sources through
+  re-linking. Claude Code reads the same `../shared/skills/` sources through
   its local marketplace. The former `~/.agents/skills/` symlink farm is
   retired (see the top-level [README](../README.md#shared-skills--pi-and-reasonix)
   for why).
@@ -237,7 +239,7 @@ untracked, machine-local, no example file.
 
 Plus two Pi-specific symlinks — a per-file one for the global doctrine, and a
 whole-directory one for the agent definitions (skills need none; the
-settings.json `skills` array registers `shared/skills/`):
+settings.json `skills` array registers `../shared/skills/`):
 
 Both symlinks, the settings merge and the web-search copy are applied by
 `scripts/ai-stack install` (idempotent) and checked by `scripts/ai-stack
@@ -287,4 +289,4 @@ One report is kept, deliberately:
   it.
 
 Design and plan records for everything still shipping live in
-`docs/superpowers/{specs,plans}/`, which is where new work is recorded.
+`../docs/superpowers/{specs,plans}/`, which is where new work is recorded.

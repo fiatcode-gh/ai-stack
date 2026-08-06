@@ -13,8 +13,11 @@ import {
 	prettyModel,
 	parseNumstat,
 	parseMinimaxQuota,
+	classifyProviderFetch,
+	QUOTA_HTTP,
 	readMinimaxFetch,
 	readMinimaxKey,
+	readAuthKey,
 	MINIMAX_NO_KEY,
 	DEEPSEEK_NO_KEY,
 	parseZaiQuota,
@@ -90,6 +93,16 @@ check("tokens k one decimal", formatTokens(241_400) === "241.4k");
 check("tokens k compact no decimal", formatTokens(241_400, true) === "241k");
 check("tokens millions", formatTokens(2_500_000) === "2.5M");
 
+// Boundary: a k-value that ROUNDS to 1000 must promote to M — "1000.0k" /
+// "1000k" is never a valid rendering. The two modes have different
+// thresholds because they round to different precisions.
+check("tokens compact 999,600 promotes to 1.0M (was 1000k)", formatTokens(999_600, true) === "1.0M");
+check("tokens full 999,960 promotes to 1.0M (was 1000.0k)", formatTokens(999_960) === "1.0M");
+check("tokens full 999,600 stays 999.6k (only compact rounding reaches 1000 here)", formatTokens(999_600) === "999.6k");
+check("tokens full 999,400 stays k", formatTokens(999_400) === "999.4k");
+check("tokens compact 999,400 stays k", formatTokens(999_400, true) === "999k");
+check("tokens exactly 1,000,000 renders M", formatTokens(1_000_000) === "1.0M");
+
 // formatUsage
 check("usage full remaining, one decimal", formatUsage(66) === "66.0%");
 check("usage compact remaining, no decimal", formatUsage(66, true) === "66%");
@@ -127,8 +140,6 @@ check("quota end epochs", q && q.kind === "windows" && q.windows[0].endMs === 17
 check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
 check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
 
-const minimaxAuth = (entry) => () => JSON.stringify({ minimax: entry, zai: { type: "api_key", key: "zk" } });
-
 check("minimax direct fixture parses to two windows", (() => {
 	const q = parseMinimaxQuota(minimaxMid);
 	return q?.kind === "windows" && q.windows.length === 2;
@@ -139,36 +150,6 @@ check("minimax direct fixture keeps remaining percentages and epoch-ms resets", 
 		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
 })());
 
-check("minimax key reads auth.json under HOME", readMinimaxKey({ HOME: "/h" }, (p) =>
-	p === "/h/.pi/agent/auth.json" ? minimaxAuth({ type: "api_key", key: "mk-abc" })() : throws(),
-) === "mk-abc");
-check("minimax key honors PI_AUTH_DIR", readMinimaxKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
-	p === "/custom/auth.json" ? minimaxAuth({ key: "mk-abc" })() : throws(),
-) === "mk-abc");
-check("minimax key rejects unset HOME, unreadable JSON, missing, non-string, and empty values", [
-	readMinimaxKey({}, minimaxAuth({ key: "mk" })),
-	readMinimaxKey({ HOME: "/h" }, throws),
-	readMinimaxKey({ HOME: "/h" }, () => "{not json"),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({})),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: 42 })),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: "" })),
-].every((value) => value === null));
-
-check("minimax HTTP 200 + captured payload -> ok", (() => {
-	const f = readMinimaxFetch(200, minimaxMid);
-	return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 98 && f.quota.windows[1].endMs === 1785715200000;
-})());
-check("minimax HTTP 401 -> fatal auth failed", (() => {
-	const f = readMinimaxFetch(401, "");
-	return f.kind === "fatal" && f.full === "minimax auth failed" && f.compact === "minimax auth";
-})());
-check("minimax HTTP 403 -> fatal auth failed", readMinimaxFetch(403, "").kind === "fatal");
-check("minimax HTTP malformed 200, 429, 500, and null status -> transient", [
-	readMinimaxFetch(200, "{not json"),
-	readMinimaxFetch(429, ""),
-	readMinimaxFetch(500, ""),
-	readMinimaxFetch(null, ""),
-].every((f) => f.kind === "transient"));
 check("MINIMAX_NO_KEY has a plain missing-key label", MINIMAX_NO_KEY.kind === "fatal" &&
 	MINIMAX_NO_KEY.full === "minimax key missing" && MINIMAX_NO_KEY.compact === "no key");
 
@@ -386,33 +367,45 @@ check("codex missing rate_limit -> null", parseCodexUsage(JSON.stringify({ plan_
 check("codex missing primary_window -> null", parseCodexUsage(JSON.stringify({ rate_limit: { secondary_window: { used_percent: 1 } } })) === null);
 check("codex credits/spend_control absent entirely -> still parses", parseCodexUsage(codexWith({ primary_window: { used_percent: 5, reset_at: 9 } })) !== null);
 
-// readZaiKey
+// readAuthKey — the one parameterized reader behind the per-provider wrappers.
 const authJson = (obj) => () => JSON.stringify(obj);
-const GOOD_AUTH = authJson({ minimax: { type: "api_key", key: "mm-1" }, zai: { type: "api_key", key: "zk-abc" } });
+check("readAuthKey reads an arbitrary provider's key", readAuthKey({ HOME: "/h" }, authJson({ moonshot: { type: "api_key", key: "msk-1" } }), "moonshot") === "msk-1");
+check("readAuthKey missing provider entry -> null", readAuthKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } }), "moonshot") === null);
 
-check("zai key from HOME default path", readZaiKey({ HOME: "/h" }, GOOD_AUTH) === "zk-abc");
-check(
-	"zai key reads auth.json under HOME/.pi/agent",
-	readZaiKey({ HOME: "/h" }, (p) => (p === "/h/.pi/agent/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
-);
-check(
-	"zai key honors PI_AUTH_DIR override",
-	readZaiKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) => (p === "/custom/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
-);
-check("zai key unset HOME and no PI_AUTH_DIR -> null", readZaiKey({}, GOOD_AUTH) === null);
-check("zai key unreadable file -> null", readZaiKey({ HOME: "/h" }, throws) === null);
-check("zai key bad json -> null", readZaiKey({ HOME: "/h" }, () => "{not json") === null);
-check("zai key no zai entry -> null", readZaiKey({ HOME: "/h" }, authJson({ minimax: { key: "mm-1" } })) === null);
-check("zai key non-string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: 42 } })) === null);
-check("zai key empty string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: "" } })) === null);
+// One parameterized sweep replaces three byte-identical reader blocks: each
+// wrapper must target its own JSON key and share readAuthKey's fault behavior.
+for (const { label, read } of [
+	{ label: "minimax", read: readMinimaxKey },
+	{ label: "zai", read: readZaiKey },
+	{ label: "deepseek", read: readDeepseekKey },
+]) {
+	const entry = (e) => () => JSON.stringify({ [label]: e, other: { type: "api_key", key: "nope" } });
+	check(`${label} key from HOME default path`, read({ HOME: "/h" }, entry({ type: "api_key", key: "k-abc" })) === "k-abc");
+	check(`${label} key reads auth.json under HOME/.pi/agent`, read({ HOME: "/h" }, (p) =>
+		p === "/h/.pi/agent/auth.json" ? entry({ key: "k-abc" })() : throws(),
+	) === "k-abc");
+	check(`${label} key honors PI_AUTH_DIR override`, read({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
+		p === "/custom/auth.json" ? entry({ key: "k-abc" })() : throws(),
+	) === "k-abc");
+	check(`${label} key unset HOME and no PI_AUTH_DIR -> null`, read({}, entry({ key: "k" })) === null);
+	check(`${label} key unreadable file -> null`, read({ HOME: "/h" }, throws) === null);
+	check(`${label} key bad json -> null`, read({ HOME: "/h" }, () => "{not json") === null);
+	check(`${label} key no ${label} entry -> null`, read({ HOME: "/h" }, () => JSON.stringify({ other: { key: "nope" } })) === null);
+	check(`${label} key non-string -> null`, read({ HOME: "/h" }, entry({ key: 42 })) === null);
+	check(`${label} key empty string -> null`, read({ HOME: "/h" }, entry({ key: "" })) === null);
+}
 
-// readZaiFetch
-check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 97; })());
-check("zai 401 -> fatal auth failed", (() => { const f = readZaiFetch(401, ""); return f.kind === "fatal" && f.full === "zai auth failed" && f.compact === "zai auth"; })());
-check("zai 403 -> fatal auth failed", readZaiFetch(403, "").kind === "fatal");
-check("zai null status (threw/timeout) -> transient", readZaiFetch(null, "").kind === "transient");
-check("zai 500 -> transient", readZaiFetch(500, "").kind === "transient");
-check("zai 200 unparseable -> transient", readZaiFetch(200, "{not json").kind === "transient");
+// classifyProviderFetch — the shared status ladder behind the per-provider
+// classifiers. Labels and parser are injected.
+check("classifyProviderFetch 401 -> fatal with the injected labels", (() => {
+	const f = classifyProviderFetch(401, "", parseZaiQuota, { full: "x auth failed", compact: "x auth" });
+	return f.kind === "fatal" && f.full === "x auth failed" && f.compact === "x auth";
+})());
+check("classifyProviderFetch 200 runs the injected parser", (() => {
+	const f = classifyProviderFetch(200, ZAI_JSON, parseZaiQuota, { full: "x", compact: "x" });
+	return f.kind === "ok" && f.quota.kind === "windows";
+})());
+
 check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
 
 // parseDeepseekBalance / readDeepseekFetch / readDeepseekKey — DeepSeek is
@@ -443,6 +436,17 @@ check("deepseek is_available false still parses (renders $0.00)", (() => {
 	] }));
 	return q !== null && q.kind === "credit" && q.balances[0].amount === 0;
 })());
+check("deepseek NUMERIC total_balance parses (API drift guard)", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ balance_infos: [{ currency: "USD", total_balance: 4.28 }] }));
+	return q !== null && q.kind === "credit" && q.balances[0].amount === 4.28;
+})());
+check("deepseek numeric zero balance parses", (() => {
+	const q = parseDeepseekBalance(JSON.stringify({ balance_infos: [{ currency: "USD", total_balance: 0 }] }));
+	return q !== null && q.kind === "credit" && q.balances[0].amount === 0;
+})());
+check("deepseek boolean total_balance -> null", parseDeepseekBalance(JSON.stringify({
+	balance_infos: [{ currency: "USD", total_balance: true }],
+})) === null);
 check("deepseek non-numeric total_balance -> null", parseDeepseekBalance(JSON.stringify({
 	balance_infos: [{ currency: "USD", total_balance: "abc" }],
 })) === null);
@@ -461,36 +465,59 @@ check("deepseek empty balance_infos -> null", parseDeepseekBalance(JSON.stringif
 check("deepseek missing balance_infos -> null", parseDeepseekBalance(JSON.stringify({ is_available: true })) === null);
 check("deepseek malformed json -> null", parseDeepseekBalance("{not json") === null);
 
-check("deepseek 200 valid -> ok with credit", (() => {
-	const f = readDeepseekFetch(200, DS_BALANCE);
-	return f.kind === "ok" && f.quota.kind === "credit" && f.quota.balances[0].amount === 4.28;
+// One parameterized sweep replaces three structurally identical classifier
+// blocks: labels and parser are per-provider, the status ladder is shared.
+for (const { label, read, valid, okCheck } of [
+	{ label: "minimax", read: readMinimaxFetch, valid: minimaxMid,
+		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[1].endMs === 1785715200000 },
+	{ label: "zai", read: readZaiFetch, valid: ZAI_JSON,
+		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 97 },
+	{ label: "deepseek", read: readDeepseekFetch, valid: DS_BALANCE,
+		okCheck: (q) => q.kind === "credit" && q.balances[0].amount === 4.28 },
+]) {
+	check(`${label} HTTP 200 + captured payload -> ok`, (() => {
+		const f = read(200, valid);
+		return f.kind === "ok" && okCheck(f.quota);
+	})());
+	check(`${label} HTTP 401 -> fatal auth failed`, (() => {
+		const f = read(401, "");
+		return f.kind === "fatal" && f.full === `${label} auth failed` && f.compact === `${label} auth`;
+	})());
+	check(`${label} HTTP 403 -> fatal auth failed`, read(403, "").kind === "fatal");
+	// Named one-by-one rather than bundled through .every(): before the dedup,
+	// zai's and deepseek's equivalents were individually named, so bundling
+	// would have made a regression on any single status surface as one generic
+	// FAIL that does not say which status broke.
+	for (const [what, fetched] of [
+		["malformed 200", read(200, "{not json")],
+		["402", read(402, "")],
+		["429", read(429, "")],
+		["500", read(500, "")],
+		["null status (threw or timed out)", read(null, "")],
+	])
+		check(`${label} HTTP ${what} -> transient`, fetched.kind === "transient");
+}
+
+// QUOTA_HTTP — the pure URL+headers table the default export's shared quota
+// fetcher consumes. GET requests carry no body, so no Content-Type.
+check("QUOTA_HTTP minimax: Bearer auth, no Content-Type on a GET", (() => {
+	const h = QUOTA_HTTP.minimax.buildHeaders("mk");
+	return QUOTA_HTTP.minimax.url === "https://www.minimax.io/v1/token_plan/remains" &&
+		h.Authorization === "Bearer mk" && !("Content-Type" in h);
 })());
-check("deepseek 401 -> fatal auth failed", (() => {
-	const f = readDeepseekFetch(401, "");
-	return f.kind === "fatal" && f.full === "deepseek auth failed" && f.compact === "deepseek auth";
+check("QUOTA_HTTP zai: raw key plus Accept-Language, no Content-Type", (() => {
+	const h = QUOTA_HTTP.zai.buildHeaders("zk");
+	return QUOTA_HTTP.zai.url === "https://api.z.ai/api/monitor/usage/quota/limit" &&
+		h.Authorization === "zk" && h["Accept-Language"] === "en-US,en" && !("Content-Type" in h);
 })());
-check("deepseek 403 -> fatal auth failed", readDeepseekFetch(403, "").kind === "fatal");
-check("deepseek null status (threw/timeout) -> transient", readDeepseekFetch(null, "").kind === "transient");
-check("deepseek 402 -> transient", readDeepseekFetch(402, "").kind === "transient");
-check("deepseek 500 -> transient", readDeepseekFetch(500, "").kind === "transient");
-check("deepseek 200 unparseable -> transient", readDeepseekFetch(200, "{not json").kind === "transient");
+check("QUOTA_HTTP deepseek: Bearer auth, no Content-Type", (() => {
+	const h = QUOTA_HTTP.deepseek.buildHeaders("dk");
+	return QUOTA_HTTP.deepseek.url === "https://api.deepseek.com/user/balance" &&
+		h.Authorization === "Bearer dk" && !("Content-Type" in h);
+})());
+
 check("DEEPSEEK_NO_KEY marker shape", DEEPSEEK_NO_KEY.kind === "fatal" &&
 	DEEPSEEK_NO_KEY.full === "deepseek key missing" && DEEPSEEK_NO_KEY.compact === "no key");
-
-const dsAuth = (entry) => () => JSON.stringify({ deepseek: entry, zai: { type: "api_key", key: "zk" } });
-check("deepseek key from HOME default path", readDeepseekKey({ HOME: "/h" }, dsAuth({ type: "api_key", key: "ds-abc" })) === "ds-abc");
-check("deepseek key reads auth.json under HOME/.pi/agent", readDeepseekKey({ HOME: "/h" }, (p) =>
-	p === "/h/.pi/agent/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
-) === "ds-abc");
-check("deepseek key honors PI_AUTH_DIR override", readDeepseekKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
-	p === "/custom/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
-) === "ds-abc");
-check("deepseek key unset HOME and no PI_AUTH_DIR -> null", readDeepseekKey({}, dsAuth({ key: "ds" })) === null);
-check("deepseek key unreadable file -> null", readDeepseekKey({ HOME: "/h" }, throws) === null);
-check("deepseek key bad json -> null", readDeepseekKey({ HOME: "/h" }, () => "{not json") === null);
-check("deepseek key no deepseek entry -> null", readDeepseekKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } })) === null);
-check("deepseek key non-string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: 42 })) === null);
-check("deepseek key empty string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: "" })) === null);
 
 // applyFetch
 const Q1 = { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] };
