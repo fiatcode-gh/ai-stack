@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import modelLadder, {
 	CATALOGS,
 	buildLadder,
+	normalizeModelId,
 } from "../pi/extensions/model-ladder.ts";
 import { readAgentMd } from "./helpers/agent-md.mjs";
 
@@ -167,6 +168,51 @@ check(
 	),
 );
 
+// normalizeModelId: pi's ctx.model.id is bare today, but a provider-prefixed
+// id (`qwen-token-plan/qwen3.8-max`) must not silently degrade every curated
+// session to the single-model directive — the rungIds stay bare, so the
+// incoming id is normalized before the membership check.
+check(
+	"normalizeModelId strips a provider prefix",
+	normalizeModelId("qwen-token-plan/qwen3.8-max") === "qwen3.8-max",
+);
+check(
+	"normalizeModelId keeps a bare id unchanged",
+	normalizeModelId("qwen3.8-max") === "qwen3.8-max",
+);
+check(
+	"normalizeModelId strips up to the LAST slash",
+	normalizeModelId("a/b/qwen3.8-max") === "qwen3.8-max",
+);
+check(
+	"prefixed qwen rung id still gets the ladder",
+	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.8-max").includes(
+		"This harness exposes three rungs",
+	),
+);
+check(
+	"prefixed codex rung id still gets the ladder",
+	buildLadder("openai-codex", "openai-codex/gpt-5.6-terra").includes(
+		"This harness exposes three rungs",
+	),
+);
+check(
+	"prefixed NON-rung id still gets the directive",
+	buildLadder("qwen-token-plan", "qwen-token-plan/deepseek-v4-pro").includes(
+		"single-model session",
+	),
+);
+const prefixedUncurated = buildLadder("deepseek", "deepseek/deepseek-v4-flash");
+check(
+	"uncurated provider's prefixed id still gets the directive",
+	prefixedUncurated?.includes("single-model session"),
+);
+check(
+	"directive built from a prefixed id does not double the prefix",
+	prefixedUncurated.includes("`deepseek/deepseek-v4-flash`") &&
+		!prefixedUncurated.includes("deepseek/deepseek/"),
+);
+
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
@@ -270,6 +316,17 @@ check(
 check(
 	"mid-session switch swaps the injection",
 	deepseekRun.result.systemPrompt !== rungRun.result.systemPrompt,
+);
+
+const prefixedRungRun = await runHandler({
+	provider: "qwen-token-plan",
+	id: "qwen-token-plan/qwen3.8-max",
+});
+check(
+	"composed prefixed rung id injects the ladder, not the directive",
+	prefixedRungRun.result.systemPrompt.includes(
+		"`qwen-token-plan/qwen3.8-max`",
+	) && !prefixedRungRun.result.systemPrompt.includes("single-model session"),
 );
 
 // Composed path for an uncurated provider. With a live model id the handler
