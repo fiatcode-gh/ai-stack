@@ -917,7 +917,8 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			// The one place the live theme is available. Every colour below is a
 			// semantic slot resolved here, so a `/theme` switch repaints the bar.
 			const paint: Painter = (color, text) => (color === null ? text : theme.fg(color, text));
-			requestRender = () => tui.requestRender();
+			const mine = () => tui.requestRender();
+			requestRender = mine;
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
 				tui.requestRender();
@@ -929,7 +930,10 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 					unsubBranch();
 					clearInterval(poll);
 					clearInterval(tick);
-					requestRender = null;
+					// Only release the handle THIS footer installed: a stale
+					// dispose (old footer torn down after a new one mounted)
+					// must not kill the fresh footer's re-renders.
+					if (requestRender === mine) requestRender = null;
 				},
 				invalidate() {},
 				render(width: number): string[] {

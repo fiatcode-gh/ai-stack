@@ -167,5 +167,57 @@ check("default export is a function", typeof statusline === "function");
 	h.dispose();
 }
 
+// ---- Task 6: dispose() must only release the requestRender handle it owns ----
+// A double session_start (footer B mounts while footer A is still alive) is
+// the harness's own reminder that it makes no ordering promise about when a
+// stale footer gets torn down. If A's dispose nulls the SHARED handle after
+// B installed its own, model_select's `requestRender?.()` goes silent for
+// the rest of the session — B never repaints again.
+{
+	const h = await makeHarness();
+
+	// An independent footer mount: its own provider, its own tui (with a
+	// render counter instead of the shared no-op), and its own factory
+	// capture — but sharing `h.handlers`, i.e. the one extension instance
+	// under test, which is where the shared requestRender handle lives.
+	const mountFooter = (provider) => {
+		let factory = null;
+		const ctx = {
+			model: { provider, id: `${provider}/m`, name: "M" },
+			sessionManager: { getEntries: () => [] },
+			getContextUsage: () => undefined,
+			ui: { setFooter: (f) => { factory = f; } },
+		};
+		const tui = { renders: 0, requestRender: null };
+		tui.requestRender = () => { tui.renders++; };
+		const theme = { fg: (_slot, text) => text };
+		const footerData = { getGitBranch: () => null, onBranchChange: () => () => {} };
+		return {
+			tui,
+			mount: async () => {
+				await h.handlers.session_start({}, ctx);
+				return factory(tui, theme, footerData);
+			},
+		};
+	};
+
+	const a = mountFooter("other");
+	const b = mountFooter("another");
+	const footerA = await a.mount(); // footer A mounts, installs the shared handle
+	const footerB = await b.mount(); // footer B mounts while A is still alive (double session_start)
+	footerA.dispose(); // the STALE dispose — must not touch B's handle
+
+	const beforeStale = b.tui.renders;
+	await h.handlers.model_select({ model: { provider: "yet-another" } });
+	check("stale dispose does not kill the fresh footer's render handle", b.tui.renders > beforeStale);
+
+	// The non-stale path: B's OWN dispose must still clear the handle it
+	// owns, or the guard could be satisfied by simply never clearing at all.
+	footerB.dispose();
+	const beforeOwn = b.tui.renders;
+	await h.handlers.model_select({ model: { provider: "one-more" } });
+	check("the current footer's own dispose still clears its render handle", b.tui.renders === beforeOwn);
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);
