@@ -436,6 +436,101 @@ printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills/\"]" > "$T8_HOME/.reaso
 expect_rc 0 "trailing-slash spelling of the real path is accepted" \
   env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
 
+# --- Sweep-05 Task 9: malformed (non-array) value for extensions/skills/
+# packages in settings.json must fail LOUDLY naming the offending key, not
+# crash with a raw node TypeError. The current code already exits non-zero on
+# this input, so a bare exit-code check would pass without the fix — every
+# assertion below instead requires the exact distinctive phrase the fix will
+# print ('non-array value for key "skills"') AND the absence of 'TypeError'.
+# (A looser grep for bare 'skills' was tried first and was caught giving a
+# false pass on the verify case below — see that case's comment.)
+NEEDLE='non-array value for key "skills"'
+printf '%s\n' '{"skills": "foo"}' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t9-string.before"
+set +e
+run install --pi > "$TMP/t9-string.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE" "$TMP/t9-string.out" && ! grep -qF 'TypeError' "$TMP/t9-string.out"; then
+  pass=$((pass+1)); echo "ok: install --pi fails loudly naming the key on a non-array (string) skills value, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on non-array (string) skills value (rc=$rc)"; cat "$TMP/t9-string.out"
+fi
+assert "non-array (string) skills value leaves settings.json byte-identical" \
+  cmp -s "$TMP/t9-string.before" "$TMP/.pi/agent/settings.json"
+
+printf '%s\n' '{"skills": 42}' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t9-number.before"
+set +e
+run install --pi > "$TMP/t9-number.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE" "$TMP/t9-number.out" && ! grep -qF 'TypeError' "$TMP/t9-number.out"; then
+  pass=$((pass+1)); echo "ok: install --pi fails loudly naming the key on a non-array (number) skills value, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on non-array (number) skills value (rc=$rc)"; cat "$TMP/t9-number.out"
+fi
+assert "non-array (number) skills value leaves settings.json byte-identical" \
+  cmp -s "$TMP/t9-number.before" "$TMP/.pi/agent/settings.json"
+
+# null is deliberately healed to [] rather than rejected — it carries no user
+# data, so silently replacing it with the merged array is safe.
+printf '%s\n' '{"skills": null}' > "$TMP/.pi/agent/settings.json"
+run install --pi
+expect_rc 0 "null skills value still heals silently to an array (deliberate, not a rejection)" \
+  node -e '
+const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+if (!Array.isArray(s.skills)) { console.error("skills is not an array: " + JSON.stringify(s.skills)); process.exit(1); }
+' "$TMP/.pi/agent/settings.json"
+
+# verify must show the same clear detail line, not the generic FAIL alone.
+# NOTE: a first draft of this assertion checked only for a bare 'skills'
+# substring and, pre-fix, gave a FALSE PASS: check_pi_settings's
+# `for (const e of (live[key] || []))` iterates a string's characters
+# without crashing, so with live.skills = "foo" it produces a misleading
+# "missing from settings.json: skills: <example entries>" list instead of
+# either an error or a crash — that list happens to contain the word
+# "skills" and no "TypeError", satisfying the loose check for the wrong
+# reason. Requiring the exact fix phrase closes that gap.
+printf '%s\n' '{"skills": "foo"}' > "$TMP/.pi/agent/settings.json"
+set +e
+run verify --pi > "$TMP/t9-verify.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -qF "$NEEDLE" "$TMP/t9-verify.out" && ! grep -qF 'TypeError' "$TMP/t9-verify.out"; then
+  pass=$((pass+1)); echo "ok: verify --pi fails loudly naming the key on a non-array skills value, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: verify --pi on non-array skills value (rc=$rc)"; cat "$TMP/t9-verify.out"
+fi
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi >/dev/null
+
+# A malformed EXAMPLE file (repo-controlled) must be distinguishable in the
+# output from a malformed LIVE file. Copied-script fixture, as used for
+# Sweep-05 Task 6/7: ROOT derives from the script's own location, so the
+# copy sees the fixture's example instead of the repo's.
+T9FR="$TMP/t9-fakeroot"
+mkdir -p "$T9FR/scripts" "$T9FR/pi/agents" "$T9FR/shared/agents" "$T9FR/reasonix"
+cp "$SCRIPT" "$T9FR/scripts/ai-stack"
+printf '%s\n' '# fixture GLOBAL.md' > "$T9FR/shared/agents/GLOBAL.md"
+printf '%s\n' '{}' > "$T9FR/pi/web-search.example.json"
+printf '%s\n' '{"skills": "foo"}' > "$T9FR/pi/settings.example.json"
+T9FR_HOME="$TMP/t9-fakeroot-home"
+mkdir -p "$T9FR_HOME"
+set +e
+HOME="$T9FR_HOME" "$T9FR/scripts/ai-stack" install --pi > "$TMP/t9-example.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF "$T9FR/pi/settings.example.json" "$TMP/t9-example.out" \
+  && grep -qF "$NEEDLE" "$TMP/t9-example.out" \
+  && ! grep -qF "$T9FR_HOME/.pi/agent/settings.json" "$TMP/t9-example.out" \
+  && ! grep -qF 'TypeError' "$TMP/t9-example.out"; then
+  pass=$((pass+1)); echo "ok: install --pi names the EXAMPLE file (not the live one) when settings.example.json has a non-array value"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi example-file guard (rc=$rc)"; cat "$TMP/t9-example.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

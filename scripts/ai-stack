@@ -179,10 +179,28 @@ catch (e) {
 }
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const base = p => p.split('/').pop();
+// null/undefined are ABSENT and heal silently to []: they carry no user data,
+// so replacing them with the correct merged array is safe. Any OTHER
+// non-array value (string, number, boolean, object) is a loud failure named
+// by file AND key — the same class of hazard exists for both the example
+// (repo-controlled — bad values there break install for every user) and the
+// live file, so both are guarded, with distinguishable messages.
 for (const key of ['extensions', 'skills', 'packages']) {
-  const exArr = (ex[key] || []).map(atRoot);
+  const exVal = ex[key];
+  if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
+    console.error('error: ' + exPath + ' has a non-array value for key "' + key + '" — fix pi/settings.example.json, then re-run install');
+    console.error('  ' + key + ' is ' + typeof exVal + ', expected an array');
+    process.exit(1);
+  }
+  const exArr = (exVal || []).map(atRoot);
   const byBase = new Map(exArr.map(e => [base(e), e]));
-  const liveArr = live[key] || [];
+  const liveVal = live[key];
+  if (liveVal !== undefined && liveVal !== null && !Array.isArray(liveVal)) {
+    console.error('error: ' + livePath + ' has a non-array value for key "' + key + '" — fix or remove it, then re-run install');
+    console.error('  ' + key + ' is ' + typeof liveVal + ', expected an array');
+    process.exit(1);
+  }
+  const liveArr = liveVal || [];
   const seen = new Set();
   const out = liveArr.map(e => {
     const c = atRoot(e);
@@ -235,7 +253,12 @@ const missing = [];
 for (const k of Object.keys(ex)) if (!(k in live)) missing.push('key ' + k);
 for (const key of ['extensions', 'skills', 'packages']) {
   const want = new Set((ex[key] || []).map(atRoot));
-  for (const e of (live[key] || [])) want.delete(atRoot(e));
+  const liveVal = live[key];
+  if (liveVal !== undefined && liveVal !== null && !Array.isArray(liveVal)) {
+    console.error('  (settings.json has a non-array value for key "' + key + '")');
+    process.exit(1);
+  }
+  for (const e of (liveVal || [])) want.delete(atRoot(e));
   for (const w of want) missing.push(key + ': ' + w);
 }
 if (missing.length) {
