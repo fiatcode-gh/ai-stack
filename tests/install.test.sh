@@ -329,6 +329,35 @@ printf '%s\n' '[skills]' 'paths = ["~/somewhere-else/skills"]' > "$HASH_HOME/.re
 expect_rc 1 "wrong ~/-form still rejected when HOME contains '#'" \
   env HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" verify --reasonix
 
+# --- Sweep-05 Task 6: merge fabrication + write churn ---
+# 6a: fixture repo whose settings.example.json has no skills/packages keys.
+# ROOT derives from the script's location, so a copied script sees the fixture.
+FR="$TMP/fakeroot"
+mkdir -p "$FR/scripts" "$FR/pi/agents" "$FR/shared/agents" "$FR/reasonix"
+cp "$SCRIPT" "$FR/scripts/ai-stack"
+printf '%s\n' '# fixture GLOBAL.md' > "$FR/shared/agents/GLOBAL.md"
+printf '%s\n' '{}' > "$FR/pi/web-search.example.json"
+printf '%s\n' '{"extensions":["~/x/ai-stack/pi/extensions/dummy.ts"]}' > "$FR/pi/settings.example.json"
+FR_HOME="$TMP/fakeroot-home"
+mkdir -p "$FR_HOME"
+HOME="$FR_HOME" "$FR/scripts/ai-stack" install --pi >/dev/null
+expect_rc 0 "keys absent from example and live are not fabricated as []" \
+  node -e '
+const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const bad = ["skills", "packages"].filter(k => k in s);
+if (bad.length) { console.error("fabricated: " + bad.join(", ")); process.exit(1); }
+' "$FR_HOME/.pi/agent/settings.json"
+# 6b: a second install run must not rewrite an already-merged settings.json.
+UPD_HOME="$TMP/upd-home"
+mkdir -p "$UPD_HOME"
+HOME="$UPD_HOME" "$SCRIPT" install --pi >/dev/null
+m1=$(stat -c %y "$UPD_HOME/.pi/agent/settings.json")
+HOME="$UPD_HOME" "$SCRIPT" install --pi > "$TMP/upd.out" 2>&1
+m2=$(stat -c %y "$UPD_HOME/.pi/agent/settings.json")
+assert "second install run does not rewrite settings.json" test "$m1" = "$m2"
+assert "second install run reports settings up-to-date" \
+  grep -q 'settings.json up-to-date' "$TMP/upd.out"
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

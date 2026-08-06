@@ -70,7 +70,6 @@ install_pi() {
     info "linked $PI_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
     info "linked $PI_DIR/agents -> pi/agents"
     merge_pi_settings
-    info "merged $PI_DIR/settings.json (union)"
   fi
   if [ ! -e "$PI_WEB_DIR/web-search.json" ]; then
     if [ "$dry" = 1 ]; then
@@ -156,8 +155,9 @@ merge_pi_settings() {
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+let raw = '';
 let live;
-try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
+try { raw = fs.readFileSync(livePath, 'utf8'); live = JSON.parse(raw); }
 catch (e) {
   console.error('error: cannot read or parse ' + livePath + ' — fix or remove it, then re-run install');
   console.error('  ' + e.message);
@@ -177,10 +177,16 @@ for (const key of ['extensions', 'skills', 'packages']) {
     return canonical;
   });
   for (const e of exArr) if (!seen.has(e)) { out.push(e); seen.add(e); }
-  live[key] = out;
+  if (out.length > 0 || key in live) live[key] = out;
 }
 for (const k of Object.keys(ex)) if (!(k in live)) live[k] = ex[k];
-fs.writeFileSync(livePath, JSON.stringify(live, null, 2) + '\n');
+const merged = JSON.stringify(live, null, 2) + '\n';
+if (merged === raw) {
+  console.log('pi settings.json up-to-date');
+} else {
+  fs.writeFileSync(livePath, merged);
+  console.log('merged pi settings.json (union)');
+}
 JS
 }
 
