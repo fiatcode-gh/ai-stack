@@ -58,7 +58,7 @@ Run `scripts/ai-stack install` to create the Pi symlinks (and the Reasonix manag
 copies); `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
 `ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md`
 
-This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`~/Documents/fiat-codex/pages/AI Memory.md`, written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
+This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`$WEFT_GRAPH/pages/AI Memory.md` — typically `~/Documents/fiat-codex` — written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
 
 ## Tenants
 
@@ -180,9 +180,10 @@ What it does:
 - **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
   `shared/hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
   appends the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md` —
-  typically `~/Documents/fiat-codex`) to the system prompt on every turn. Silent no-op when the hub is missing or empty —
-  same failure-mode contract as the shell hook. `recall-memory` is the
-  on-demand depth layer, same as on the other harnesses.
+  typically `~/Documents/fiat-codex`) to the system prompt on every turn.
+  Silent no-op when the hub is missing or empty — same failure-mode contract
+  as the shell hook. `recall-memory` is the on-demand depth layer, same as on
+  the other harnesses.
 - **Not** a `pi install`-able package. ai-stack stays a directory repo so both
   harnesses share one artifact.
 
