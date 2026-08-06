@@ -131,5 +131,27 @@ check(
 	})) !== undefined,
 );
 
+// A null transcript entry must not crash the bootstrap scan.
+const nullSafeHandlers = {};
+flowSkills({ on: (event, fn) => (nullSafeHandlers[event] = fn) });
+let nullMsgResult = null;
+let nullMsgThrew = false;
+try {
+	nullMsgResult = await nullSafeHandlers.context({
+		messages: [null, { role: "user", content: "hi" }],
+	});
+} catch {
+	nullMsgThrew = true;
+}
+check("null message entry does not throw", !nullMsgThrew);
+check(
+	"bootstrap still injected past the null entry",
+	nullMsgResult != null &&
+		nullMsgResult.messages.length === 3 &&
+		nullMsgResult.messages[0].content[0].text.includes(
+			"flow-using-skills bootstrap",
+		),
+);
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

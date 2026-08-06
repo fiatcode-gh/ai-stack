@@ -68,6 +68,7 @@ Skills directory: ${skillsDir}
 }
 
 function messageContainsBootstrap(message: unknown): boolean {
+	if (message == null) return false;
 	const content = (message as { content?: unknown }).content;
 	if (typeof content === "string") return content.includes(BOOTSTRAP_MARKER);
 	if (!Array.isArray(content)) return false;
