@@ -609,6 +609,7 @@ assert "top-level array (live) message carries the LIVE suffix, not the example 
 # assertion would pass without the fix — assert the absence of the raw
 # TypeError explicitly, plus the new clear message.
 printf '%s\n' 'null' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t10-null.before"
 set +e
 run install --pi > "$TMP/t10-null.out" 2>&1
 rc=$?
@@ -618,6 +619,8 @@ if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE10" "$TMP/t10-null.out" && ! grep -qF 'Ty
 else
   fail=$((fail+1)); echo "FAIL: install --pi on top-level null settings.json (rc=$rc)"; cat "$TMP/t10-null.out"
 fi
+assert "top-level null settings.json leaves the file byte-identical (nothing rewritten)" \
+  cmp -s "$TMP/t10-null.before" "$TMP/.pi/agent/settings.json"
 assert "top-level null settings.json detail line says 'found null, expected an object'" \
   grep -qF 'found null, expected an object' "$TMP/t10-null.out"
 assert "top-level null (live) message carries the LIVE suffix, not the example one" \
@@ -625,6 +628,7 @@ assert "top-level null (live) message carries the LIVE suffix, not the example o
 
 # RED DRIVER: same for a top-level string.
 printf '%s\n' '"just a string"' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t10-string.before"
 set +e
 run install --pi > "$TMP/t10-string.out" 2>&1
 rc=$?
@@ -634,6 +638,14 @@ if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE10" "$TMP/t10-string.out" && ! grep -qF '
 else
   fail=$((fail+1)); echo "FAIL: install --pi on top-level string settings.json (rc=$rc)"; cat "$TMP/t10-string.out"
 fi
+assert "top-level string settings.json leaves the file byte-identical (nothing rewritten)" \
+  cmp -s "$TMP/t10-string.before" "$TMP/.pi/agent/settings.json"
+# shapeOf falls through to bare `typeof` for string/number/boolean (only null
+# and array are special-cased), so this is lower-risk than the null/array
+# cases above — but it is still a spec-required detail line, so pin it too
+# since the output is already captured.
+assert "top-level string settings.json detail line says 'found string, expected an object'" \
+  grep -qF 'found string, expected an object' "$TMP/t10-string.out"
 
 # PIN: a normal object settings.json must still install fine — guards the
 # obvious over-rejection failure mode of the new guard.
