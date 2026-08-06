@@ -980,9 +980,14 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		turnStats = sumTokenStats(turnUsages);
 	});
 
-	// The session tree changes on a rewind/undo, and also on subagent dispatch
-	// (pi creates a session_tree node) — neither fires message_start nor
-	// session_start, so without this handler both stats variables keep
+	// pi fires session_tree only from /tree navigation — rewind, undo, and
+	// branch-summary (verified against pi-coding-agent 0.83.0: one emission
+	// site, inside navigateTree). Subagent dispatch does NOT fire it, despite
+	// what pi/docs/FIELD-TEST-REPORT-I.md claims. That matters here: the
+	// unconditional reset below is only safe because this event cannot arrive
+	// mid-turn and discard usage the current turn legitimately accumulated.
+	// Neither message_start nor session_start fires alongside it, so without
+	// this handler both stats variables keep
 	// describing a turn/session state a rewind just discarded. A rewound turn
 	// has no accumulated usage, exactly as session_start treats a fresh
 	// session; the session total is re-derived from the CURRENT entries via

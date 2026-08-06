@@ -484,13 +484,18 @@ for (const { label, read, valid, okCheck } of [
 		return f.kind === "fatal" && f.full === `${label} auth failed` && f.compact === `${label} auth`;
 	})());
 	check(`${label} HTTP 403 -> fatal auth failed`, read(403, "").kind === "fatal");
-	check(`${label} HTTP malformed 200, 402, 429, 500, and null status -> transient`, [
-		read(200, "{not json"),
-		read(402, ""),
-		read(429, ""),
-		read(500, ""),
-		read(null, ""),
-	].every((f) => f.kind === "transient"));
+	// Named one-by-one rather than bundled through .every(): before the dedup,
+	// zai's and deepseek's equivalents were individually named, so bundling
+	// would have made a regression on any single status surface as one generic
+	// FAIL that does not say which status broke.
+	for (const [what, fetched] of [
+		["malformed 200", read(200, "{not json")],
+		["402", read(402, "")],
+		["429", read(429, "")],
+		["500", read(500, "")],
+		["null status (threw or timed out)", read(null, "")],
+	])
+		check(`${label} HTTP ${what} -> transient`, fetched.kind === "transient");
 }
 
 // QUOTA_HTTP — the pure URL+headers table the default export's shared quota

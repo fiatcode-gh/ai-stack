@@ -88,7 +88,21 @@ async function makeHarness() {
 		// Normal growth, no divergence yet: every existing caller of
 		// setEntries() means "the session's on-branch history is exactly
 		// this", so both the full log and the active branch move together.
-		setEntries: (e) => { entries = e; branch = e; },
+		//
+		// Throwing on a shrink is load-bearing, not defensive tidiness. Real
+		// pi's getEntries() is append-only, so a test that simulated a rewind
+		// by calling setEntries() with a shorter array would shrink the "full
+		// log" too — and a getEntries()-based implementation would pass again,
+		// silently reinstating the production no-op that reading getBranch()
+		// exists to fix. Rewinds must go through rewindBranch().
+		setEntries: (e) => {
+			if (e.length < entries.length)
+				throw new Error(
+					`setEntries() cannot shrink the append-only log (${entries.length} -> ${e.length}); use rewindBranch() to model a rewind`,
+				);
+			entries = e;
+			branch = e;
+		},
 		// A rewind: the append-only log is untouched (real pi never removes
 		// entries), but the active branch narrows to a prefix/subset.
 		rewindBranch: (b) => { branch = b; },
@@ -238,8 +252,10 @@ check("default export is a function", typeof statusline === "function");
 }
 
 // ---- Task 7: session_tree must refresh both stats from current state ----
-// pi fires session_tree on a rewind/undo (and on subagent dispatch), and
-// neither message_start nor session_start fires alongside it. Before this
+// pi fires session_tree only from /tree navigation — rewind, undo, and
+// branch-summary; subagent dispatch does NOT fire it (verified against
+// pi-coding-agent 0.83.0, contra pi/docs/FIELD-TEST-REPORT-I.md). Neither
+// message_start nor session_start fires alongside it. Before this
 // handler exists, both turnStats and tokenStats keep describing a turn/session
 // that the rewind just discarded. Calling a handler that might not exist yet
 // would throw a bare TypeError and abort the rest of this file (every check
