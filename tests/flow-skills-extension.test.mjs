@@ -38,6 +38,10 @@ check(
 	"stripFrontmatter passes plain text through",
 	stripFrontmatter("body only") === "body only",
 );
+check(
+	"stripFrontmatter drops CRLF frontmatter",
+	stripFrontmatter("---\r\na: b\r\n---\r\nbody") === "body",
+);
 
 // A transient SKILL.md read failure (e.g. mid-`git checkout`) must not be
 // cached: null is returned for THIS event only, one warning is logged, and
