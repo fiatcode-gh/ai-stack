@@ -15,6 +15,7 @@ import {
 	parseMinimaxQuota,
 	readMinimaxFetch,
 	readMinimaxKey,
+	readAuthKey,
 	MINIMAX_NO_KEY,
 	DEEPSEEK_NO_KEY,
 	parseZaiQuota,
@@ -137,8 +138,6 @@ check("quota end epochs", q && q.kind === "windows" && q.windows[0].endMs === 17
 check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
 check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
 
-const minimaxAuth = (entry) => () => JSON.stringify({ minimax: entry, zai: { type: "api_key", key: "zk" } });
-
 check("minimax direct fixture parses to two windows", (() => {
 	const q = parseMinimaxQuota(minimaxMid);
 	return q?.kind === "windows" && q.windows.length === 2;
@@ -148,21 +147,6 @@ check("minimax direct fixture keeps remaining percentages and epoch-ms resets", 
 	return q && q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[0].endMs === 1785319200000 &&
 		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
 })());
-
-check("minimax key reads auth.json under HOME", readMinimaxKey({ HOME: "/h" }, (p) =>
-	p === "/h/.pi/agent/auth.json" ? minimaxAuth({ type: "api_key", key: "mk-abc" })() : throws(),
-) === "mk-abc");
-check("minimax key honors PI_AUTH_DIR", readMinimaxKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
-	p === "/custom/auth.json" ? minimaxAuth({ key: "mk-abc" })() : throws(),
-) === "mk-abc");
-check("minimax key rejects unset HOME, unreadable JSON, missing, non-string, and empty values", [
-	readMinimaxKey({}, minimaxAuth({ key: "mk" })),
-	readMinimaxKey({ HOME: "/h" }, throws),
-	readMinimaxKey({ HOME: "/h" }, () => "{not json"),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({})),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: 42 })),
-	readMinimaxKey({ HOME: "/h" }, minimaxAuth({ key: "" })),
-].every((value) => value === null));
 
 check("minimax HTTP 200 + captured payload -> ok", (() => {
 	const f = readMinimaxFetch(200, minimaxMid);
@@ -396,25 +380,33 @@ check("codex missing rate_limit -> null", parseCodexUsage(JSON.stringify({ plan_
 check("codex missing primary_window -> null", parseCodexUsage(JSON.stringify({ rate_limit: { secondary_window: { used_percent: 1 } } })) === null);
 check("codex credits/spend_control absent entirely -> still parses", parseCodexUsage(codexWith({ primary_window: { used_percent: 5, reset_at: 9 } })) !== null);
 
-// readZaiKey
+// readAuthKey — the one parameterized reader behind the per-provider wrappers.
 const authJson = (obj) => () => JSON.stringify(obj);
-const GOOD_AUTH = authJson({ minimax: { type: "api_key", key: "mm-1" }, zai: { type: "api_key", key: "zk-abc" } });
+check("readAuthKey reads an arbitrary provider's key", readAuthKey({ HOME: "/h" }, authJson({ moonshot: { type: "api_key", key: "msk-1" } }), "moonshot") === "msk-1");
+check("readAuthKey missing provider entry -> null", readAuthKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } }), "moonshot") === null);
 
-check("zai key from HOME default path", readZaiKey({ HOME: "/h" }, GOOD_AUTH) === "zk-abc");
-check(
-	"zai key reads auth.json under HOME/.pi/agent",
-	readZaiKey({ HOME: "/h" }, (p) => (p === "/h/.pi/agent/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
-);
-check(
-	"zai key honors PI_AUTH_DIR override",
-	readZaiKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) => (p === "/custom/auth.json" ? GOOD_AUTH() : throws())) === "zk-abc",
-);
-check("zai key unset HOME and no PI_AUTH_DIR -> null", readZaiKey({}, GOOD_AUTH) === null);
-check("zai key unreadable file -> null", readZaiKey({ HOME: "/h" }, throws) === null);
-check("zai key bad json -> null", readZaiKey({ HOME: "/h" }, () => "{not json") === null);
-check("zai key no zai entry -> null", readZaiKey({ HOME: "/h" }, authJson({ minimax: { key: "mm-1" } })) === null);
-check("zai key non-string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: 42 } })) === null);
-check("zai key empty string -> null", readZaiKey({ HOME: "/h" }, authJson({ zai: { key: "" } })) === null);
+// One parameterized sweep replaces three byte-identical reader blocks: each
+// wrapper must target its own JSON key and share readAuthKey's fault behavior.
+for (const { label, read } of [
+	{ label: "minimax", read: readMinimaxKey },
+	{ label: "zai", read: readZaiKey },
+	{ label: "deepseek", read: readDeepseekKey },
+]) {
+	const entry = (e) => () => JSON.stringify({ [label]: e, other: { type: "api_key", key: "nope" } });
+	check(`${label} key from HOME default path`, read({ HOME: "/h" }, entry({ type: "api_key", key: "k-abc" })) === "k-abc");
+	check(`${label} key reads auth.json under HOME/.pi/agent`, read({ HOME: "/h" }, (p) =>
+		p === "/h/.pi/agent/auth.json" ? entry({ key: "k-abc" })() : throws(),
+	) === "k-abc");
+	check(`${label} key honors PI_AUTH_DIR override`, read({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
+		p === "/custom/auth.json" ? entry({ key: "k-abc" })() : throws(),
+	) === "k-abc");
+	check(`${label} key unset HOME and no PI_AUTH_DIR -> null`, read({}, entry({ key: "k" })) === null);
+	check(`${label} key unreadable file -> null`, read({ HOME: "/h" }, throws) === null);
+	check(`${label} key bad json -> null`, read({ HOME: "/h" }, () => "{not json") === null);
+	check(`${label} key no ${label} entry -> null`, read({ HOME: "/h" }, () => JSON.stringify({ other: { key: "nope" } })) === null);
+	check(`${label} key non-string -> null`, read({ HOME: "/h" }, entry({ key: 42 })) === null);
+	check(`${label} key empty string -> null`, read({ HOME: "/h" }, entry({ key: "" })) === null);
+}
 
 // readZaiFetch
 check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 97; })());
@@ -497,21 +489,6 @@ check("deepseek 500 -> transient", readDeepseekFetch(500, "").kind === "transien
 check("deepseek 200 unparseable -> transient", readDeepseekFetch(200, "{not json").kind === "transient");
 check("DEEPSEEK_NO_KEY marker shape", DEEPSEEK_NO_KEY.kind === "fatal" &&
 	DEEPSEEK_NO_KEY.full === "deepseek key missing" && DEEPSEEK_NO_KEY.compact === "no key");
-
-const dsAuth = (entry) => () => JSON.stringify({ deepseek: entry, zai: { type: "api_key", key: "zk" } });
-check("deepseek key from HOME default path", readDeepseekKey({ HOME: "/h" }, dsAuth({ type: "api_key", key: "ds-abc" })) === "ds-abc");
-check("deepseek key reads auth.json under HOME/.pi/agent", readDeepseekKey({ HOME: "/h" }, (p) =>
-	p === "/h/.pi/agent/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
-) === "ds-abc");
-check("deepseek key honors PI_AUTH_DIR override", readDeepseekKey({ HOME: "/h", PI_AUTH_DIR: "/custom" }, (p) =>
-	p === "/custom/auth.json" ? dsAuth({ key: "ds-abc" })() : throws(),
-) === "ds-abc");
-check("deepseek key unset HOME and no PI_AUTH_DIR -> null", readDeepseekKey({}, dsAuth({ key: "ds" })) === null);
-check("deepseek key unreadable file -> null", readDeepseekKey({ HOME: "/h" }, throws) === null);
-check("deepseek key bad json -> null", readDeepseekKey({ HOME: "/h" }, () => "{not json") === null);
-check("deepseek key no deepseek entry -> null", readDeepseekKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } })) === null);
-check("deepseek key non-string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: 42 })) === null);
-check("deepseek key empty string -> null", readDeepseekKey({ HOME: "/h" }, dsAuth({ key: "" })) === null);
 
 // applyFetch
 const Q1 = { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000 }, { remainingPct: 23, endMs: 100_000_000 }] };

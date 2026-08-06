@@ -211,19 +211,32 @@ export type QuotaFetch =
 
 export const MINIMAX_NO_KEY: QuotaFetch = { kind: "fatal", full: "minimax key missing", compact: "no key" };
 
+/** pi's credential store directory: `$PI_AUTH_DIR`, else `~/.pi/agent`; null when neither exists. */
+function authDir(env: NodeJS.ProcessEnv): string | null {
+	return env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+}
+
 /**
- * MiniMax's Token Plan key from pi's auth store. `readFile` is injected so
- * this remains pure and every filesystem/JSON fault becomes null.
+ * A provider's API key from pi's own credential store — `auth.json` under
+ * `authDir`. Composes with `pi /login` and keeps the secret out of the
+ * process environment. `readFile` is injected so this stays pure. Null on
+ * any fault: unset HOME, unreadable file, bad JSON, missing entry,
+ * non-string or empty key.
  */
-export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+export function readAuthKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string, provider: string): string | null {
+	const dir = authDir(env);
 	if (!dir) return null;
 	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.minimax?.key;
+		const key = JSON.parse(readFile(`${dir}/auth.json`))?.[provider]?.key;
 		return typeof key === "string" && key.length > 0 ? key : null;
 	} catch {
 		return null;
 	}
+}
+
+/** MiniMax's Token Plan key from pi's auth store — see `readAuthKey`. */
+export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+	return readAuthKey(env, readFile, "minimax");
 }
 
 /**
@@ -393,40 +406,17 @@ export function parseDeepseekBalance(json: string): Quota | null {
 	}
 }
 
-/**
- * The zai API key from pi's own credential store — `$PI_AUTH_DIR/auth.json`,
- * else `~/.pi/agent/auth.json`. Composes with `pi /login` and keeps the secret
- * out of the process environment. `readFile` is injected so this stays pure.
- * Null on any fault: unset HOME, unreadable file, bad JSON, no zai entry.
- */
+/** The zai API key from pi's auth store — see `readAuthKey`. */
 export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
-	if (!dir) return null;
-	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.zai?.key;
-		return typeof key === "string" && key.length > 0 ? key : null;
-	} catch {
-		return null;
-	}
+	return readAuthKey(env, readFile, "zai");
 }
 
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
 export const DEEPSEEK_NO_KEY: QuotaFetch = { kind: "fatal", full: "deepseek key missing", compact: "no key" };
 
-/**
- * The deepseek API key from pi's own credential store — same file and
- * conventions as `readZaiKey` (`$PI_AUTH_DIR/auth.json`, else
- * `~/.pi/agent/auth.json`). Null on any fault.
- */
+/** The deepseek API key from pi's auth store — see `readAuthKey`. */
 export function readDeepseekKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
-	if (!dir) return null;
-	try {
-		const key = JSON.parse(readFile(`${dir}/auth.json`))?.deepseek?.key;
-		return typeof key === "string" && key.length > 0 ? key : null;
-	} catch {
-		return null;
-	}
+	return readAuthKey(env, readFile, "deepseek");
 }
 
 /**
@@ -468,7 +458,7 @@ export function readCodexToken(
 	readFile: (path: string) => string,
 	nowMs: number,
 ): CodexCredential {
-	const dir = env.PI_AUTH_DIR ?? (env.HOME ? `${env.HOME}/.pi/agent` : null);
+	const dir = authDir(env);
 	if (!dir) return CODEX_NO_LOGIN;
 	try {
 		const entry = JSON.parse(readFile(`${dir}/auth.json`))?.["openai-codex"];
