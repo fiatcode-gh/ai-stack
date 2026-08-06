@@ -103,7 +103,13 @@ export function compactDuration(ms: number): string {
 /** Token count: 950, 241.4k, 2.5M. compact drops the k decimal (241k). */
 export function formatTokens(n: number, compact = false): string {
 	if (n < 1000) return `${n}`;
-	if (n < 1_000_000) return compact ? `${Math.round(n / 1000)}k` : `${(n / 1000).toFixed(1)}k`;
+	if (n < 1_000_000) {
+		// Round to the mode's display precision FIRST: 999,500+ (compact) and
+		// ~999,950+ (full) round up to 1000, which must render as 1.0M — a
+		// "1000.0k"/"1000k" gauge is never a valid rendering.
+		const k = compact ? Math.round(n / 1000) : Math.round(n / 100) / 10;
+		if (k < 1000) return compact ? `${k}k` : `${k.toFixed(1)}k`;
+	}
 	return `${(n / 1_000_000).toFixed(1)}M`;
 }
 

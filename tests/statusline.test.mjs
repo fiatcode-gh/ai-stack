@@ -90,6 +90,16 @@ check("tokens k one decimal", formatTokens(241_400) === "241.4k");
 check("tokens k compact no decimal", formatTokens(241_400, true) === "241k");
 check("tokens millions", formatTokens(2_500_000) === "2.5M");
 
+// Boundary: a k-value that ROUNDS to 1000 must promote to M — "1000.0k" /
+// "1000k" is never a valid rendering. The two modes have different
+// thresholds because they round to different precisions.
+check("tokens compact 999,600 promotes to 1.0M (was 1000k)", formatTokens(999_600, true) === "1.0M");
+check("tokens full 999,960 promotes to 1.0M (was 1000.0k)", formatTokens(999_960) === "1.0M");
+check("tokens full 999,600 stays 999.6k (only compact rounding reaches 1000 here)", formatTokens(999_600) === "999.6k");
+check("tokens full 999,400 stays k", formatTokens(999_400) === "999.4k");
+check("tokens compact 999,400 stays k", formatTokens(999_400, true) === "999k");
+check("tokens exactly 1,000,000 renders M", formatTokens(1_000_000) === "1.0M");
+
 // formatUsage
 check("usage full remaining, one decimal", formatUsage(66) === "66.0%");
 check("usage compact remaining, no decimal", formatUsage(66, true) === "66%");
