@@ -512,6 +512,156 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 	}
 }
 
+// --- whitespace-only / padded WEFT_PROJECT, and padded/whitespace-only
+// WEFT_GRAPH (task-12) --------------------------------------------------
+//
+// pi/extensions/ai-memory.ts:118 does `env.WEFT_PROJECT?.trim() || …` and
+// :127 does `env.WEFT_GRAPH?.trim()` -- a whitespace-only or padded value is
+// treated as trimmed-away on the TypeScript side (WEFT_PROJECT then falls
+// through to git derivation; WEFT_GRAPH then falls through to "no hub" when
+// the trimmed result is empty). The shell hook's `[ -z "$key" ]` and its
+// verbatim `"${WEFT_GRAPH}/pages/AI Memory.md"` do not do this trimming, so a
+// whitespace-only/padded value is treated as SET and used literally. Every
+// fixture below that reads a real hub still carries a decoy LEAK_MARK
+// section, so a vacuous match cannot pass.
+
+// Runs the shell hook with an explicit cwd AND an explicit (possibly
+// whitespace) WEFT_PROJECT -- sibling to runShellCwd above, which always
+// deletes WEFT_PROJECT to exercise pure git derivation. These cases need
+// WEFT_PROJECT actually SET to a whitespace value, with derivation only
+// reachable if trimming makes it fall through -- so the two knobs (cwd, key)
+// must vary independently of runShellCwd's fixed "always unset" shape.
+function runShellCwdKey(cwd, graph, key) {
+	const env = { ...GIT_ENV };
+	if (graph === undefined) delete env.WEFT_GRAPH;
+	else env.WEFT_GRAPH = graph;
+	if (key === undefined) delete env.WEFT_PROJECT;
+	else env.WEFT_PROJECT = key;
+	const res = spawnSync("sh", [HOOK], { cwd, env, encoding: "buffer" });
+	if (res.error) throw res.error;
+	return { stdout: res.stdout, status: res.status };
+}
+function runTsCwdKey(cwd, graph, key) {
+	const env = {};
+	if (graph !== undefined) env.WEFT_GRAPH = graph;
+	if (key !== undefined) env.WEFT_PROJECT = key;
+	return memoryBlock(env, cwd);
+}
+
+// Shared git fixture for ws-1/ws-2: a real repo whose derived key
+// ("ws-repo") matches a hub section, so an effectively-unset WEFT_PROJECT
+// must fall through to derivation and find it -- not silently degrade to
+// Global-only.
+const wsRepo = path.join(gitSandbox, "ws-repo");
+fs.mkdirSync(wsRepo, { recursive: true });
+git(wsRepo, "init", "-q", "-b", "main");
+git(wsRepo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+const wsGraph = writeHub(
+	"ws-hub",
+	"Intro.\n\n" +
+		"## Global — workflow\n" +
+		"- GLOBAL_MARK g\n\n" +
+		"## [[Ws Repo]]\n" +
+		"- WS_MARK matches the derived key\n\n" +
+		"## [[Wrong Project]]\n" +
+		"- LEAK_MARK decoy section, must never appear\n",
+);
+
+// ws-1: WEFT_PROJECT is a single space -- must behave as unset (fall
+// through to git derivation), not as a literal (and non-matching) key.
+{
+	const shellResult = runShellCwdKey(wsRepo, wsGraph, " ");
+	const tsBlock = runTsCwdKey(wsRepo, wsGraph, " ");
+	assertParity("ws-1 WEFT_PROJECT is a single space", shellResult, tsBlock);
+	if (tsBlock !== null) {
+		check("ws-1: falls through to derived key, project section present", tsBlock.includes("WS_MARK"));
+		check("ws-1: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+// ws-2: WEFT_PROJECT is mixed whitespace (tab, space, an embedded newline)
+// -- same expectation as ws-1, covering more than the single-space shape.
+{
+	const shellResult = runShellCwdKey(wsRepo, wsGraph, "\t \n");
+	const tsBlock = runTsCwdKey(wsRepo, wsGraph, "\t \n");
+	assertParity("ws-2 WEFT_PROJECT is mixed whitespace", shellResult, tsBlock);
+	if (tsBlock !== null) {
+		check("ws-2: falls through to derived key, project section present", tsBlock.includes("WS_MARK"));
+		check("ws-2: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+// ws-3: WEFT_PROJECT is a real key padded with leading/trailing whitespace
+// -- both sides must still match the Fruit Tracker section. The task-12
+// brief predicts this MAY already agree even before any shell fix, because
+// awk's/JS's `norm()` strips ALL non-alphanumeric characters (not just the
+// ends) before matching -- so padding is absorbed as a side effect of
+// normalisation on both sides, independent of whether the raw key was
+// trimmed first. Kept as a fixture regardless: that is a fact to verify by
+// running it, not assume.
+{
+	const hub =
+		"Intro prose above every heading. Not real memories.\n" +
+		"\n" +
+		"## Global — workflow & preferences\n" +
+		"- GLOBAL_MARK always-injected\n" +
+		"\n" +
+		"## [[Fruit Tracker]]\n" +
+		"- FRUIT_MARK fruit-tracker-scoped\n" +
+		"\n" +
+		"## [[Other Thing]]\n" +
+		"- LEAK_MARK decoy section, must never appear\n";
+	const graph = writeHub("ws-3-padded-key", hub);
+	const shellResult = runShell(graph, "  fruit-tracker  ");
+	const tsBlock = runTs(graph, "  fruit-tracker  ");
+	assertParity("ws-3 WEFT_PROJECT padded real key", shellResult, tsBlock);
+	if (tsBlock !== null) {
+		check("ws-3: padded key still matches Fruit Tracker", tsBlock.includes("FRUIT_MARK"));
+		check("ws-3: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+// ws-4: WEFT_GRAPH has a trailing space but otherwise points at a real hub
+// -- both sides must find it and emit identical output.
+{
+	const hub =
+		"Intro prose above every heading. Not real memories.\n" +
+		"\n" +
+		"## Global — workflow & preferences\n" +
+		"- GLOBAL_MARK always-injected\n" +
+		"\n" +
+		"## [[Fruit Tracker]]\n" +
+		"- FRUIT_MARK fruit-tracker-scoped\n" +
+		"\n" +
+		"## [[Other Thing]]\n" +
+		"- LEAK_MARK decoy section, must never appear\n";
+	const graph = writeHub("ws-4-padded-graph", hub);
+	const shellResult = runShell(`${graph} `, "fruit-tracker");
+	const tsBlock = runTs(`${graph} `, "fruit-tracker");
+	assertParity("ws-4 WEFT_GRAPH trailing space", shellResult, tsBlock);
+	if (tsBlock !== null) {
+		check("ws-4: fruit tracker present", tsBlock.includes("FRUIT_MARK"));
+		check("ws-4: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+// ws-5: WEFT_GRAPH is whitespace only -- both sides must no-op. No decoy
+// hub applies here: the whitespace-only value never resolves to a real,
+// readable hub path on either side (the shell's verbatim concatenation
+// yields a bogus relative path; the TypeScript's `.trim()` yields "", which
+// short-circuits hubPath() before any file is even considered), so there is
+// no location a leak could come FROM. assertParity's null-branch already
+// asserts two independent facts (shell stdout is literally empty, and ts
+// returns null) rather than collapsing them into one boolean, which is the
+// same anti-vacuous-pass protection the decoy sections give the other
+// cases. The task-12 brief predicts this MAY already agree even before any
+// shell fix -- verified below, not assumed.
+{
+	const shellResult = runShell("   ", "fruit-tracker");
+	const tsBlock = runTs("   ", "fruit-tracker");
+	assertParity("ws-5 WEFT_GRAPH whitespace only", shellResult, tsBlock);
+}
+
 console.log("");
 if (fails === 0) console.log(`PASS — ${n} checks green`);
 else {

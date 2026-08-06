@@ -22,6 +22,35 @@
 # $WEFT_GRAPH falls into the same no-op path, because the resolved $HUB won't
 # point at a real file). Hub path is $WEFT_GRAPH/pages/AI Memory.md — see the
 # weft SKILL.md files for the env-var contract.
+# Trim leading/trailing whitespace off $WEFT_PROJECT and $WEFT_GRAPH, ENDS
+# ONLY, to match pi/extensions/ai-memory.ts:118's `env.WEFT_PROJECT?.trim()`
+# and :127's `env.WEFT_GRAPH?.trim()`. Without this, `[ -z "$key" ]` below
+# sees a whitespace-only WEFT_PROJECT as *set* (it is non-empty text) and
+# keeps it literally instead of falling through to git derivation the way
+# the TypeScript does, and a WEFT_GRAPH with padding is used verbatim in the
+# path built two lines down, so it silently fails the file test below instead
+# of resolving. Trimming must stop at the ends: a real project key can
+# contain interior spaces ("Fruit Tracker"), and mangling that would corrupt
+# the literal key rather than just its incidental padding.
+#
+# Reuses the same slurped-sed idiom the body trim near the bottom of this
+# file uses, instead of a `case … [[:space:]]…` bracket pattern: that trim's
+# own comment already documents that POSIX tr's [:space:] class is
+# well-specified for this in a way a case bracket expression is not, and
+# that reasoning applies here too. One trimming mechanism in this file beats
+# two that could drift apart. Neither env var is expected to actually be
+# multi-line, but the slurp handles that shape too, at no extra cost, so
+# there is no reason to hand-roll a second, narrower idiom.
+trim_ws() {
+	printf '%s' "$1" | sed -e ':a' -e '$!{N' -e 'ba' -e '}' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+WEFT_PROJECT=$(trim_ws "${WEFT_PROJECT:-}")
+# A directory whose real name genuinely ends (or starts) in whitespace
+# becomes unreachable through this hook after this trim -- deliberate, not
+# an oversight: the TypeScript peer already behaves this way
+# (env.WEFT_GRAPH?.trim()), and matching it is the point of this change.
+WEFT_GRAPH=$(trim_ws "${WEFT_GRAPH:-}")
+
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 [ -s "$HUB" ] || exit 0
 
