@@ -10,10 +10,24 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillsDir = path.resolve(here, "../shared/skills");
 
-// Harness names and retired-tool paths that must never appear in shared
-// skill content. shared/skills serves Claude Code, Pi, and Reasonix alike;
-// logseq/config.edn was deleted when the Logseq desktop app was retired.
-const FORBIDDEN = ["Claude Code", "logseq/config.edn"];
+// Harness names, retired-tool paths, and Claude-only references that must
+// never appear in shared skill content. shared/skills serves Claude Code, Pi,
+// and Reasonix alike; logseq/config.edn was deleted when the Logseq desktop
+// app was retired. "Edit"/"Write" are matched in their backticked tool-name
+// form ("`Edit`", "`Write`"), never bare — the bare words are common English
+// verbs used in legitimate prose ("Write the failing test") and banning them
+// bare would flag that prose, not a tool reference; a real tool-name
+// reference in this content is written backticked. "weft:" is banned because
+// sibling skills must be referenced by their bare name, not a harness-scoped
+// prefix.
+const FORBIDDEN = [
+	"Claude Code",
+	"logseq/config.edn",
+	"`Edit`",
+	"`Write`",
+	"Skill tool",
+	"weft:",
+];
 
 let n = 0;
 let fails = 0;
