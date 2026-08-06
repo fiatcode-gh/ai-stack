@@ -531,6 +531,33 @@ else
   fail=$((fail+1)); echo "FAIL: install --pi example-file guard (rc=$rc)"; cat "$TMP/t9-example.out"
 fi
 
+# --- Sweep-05 Task 9 fix round 1: check_pi_settings (verify) has the SAME
+# example-file hazard as merge_pi_settings, and was left unguarded — a
+# malformed pi/settings.example.json crashes `verify --pi` with a raw
+# TypeError instead of a clean message naming the example file. Reuse the
+# T9FR fixture repo (its settings.example.json is already {"skills": "foo"})
+# with a dedicated fresh HOME whose live settings.json/web-search.json are
+# planted directly (not via `install`, which would itself fail on this same
+# malformed example) so `verify --pi` reaches the settings check instead of
+# failing earlier for an unrelated reason (missing/unparseable live file).
+T9FR_VHOME="$TMP/t9-fakeroot-verify-home"
+mkdir -p "$T9FR_VHOME/.pi/agent"
+printf '%s\n' '{}' > "$T9FR_VHOME/.pi/agent/settings.json"
+printf '%s\n' '{}' > "$T9FR_VHOME/.pi/web-search.json"
+set +e
+HOME="$T9FR_VHOME" "$T9FR/scripts/ai-stack" verify --pi > "$TMP/t9-verify-example.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF "$T9FR/pi/settings.example.json" "$TMP/t9-verify-example.out" \
+  && grep -qF "$NEEDLE" "$TMP/t9-verify-example.out" \
+  && ! grep -qF "$T9FR_VHOME/.pi/agent/settings.json" "$TMP/t9-verify-example.out" \
+  && ! grep -qF 'TypeError' "$TMP/t9-verify-example.out"; then
+  pass=$((pass+1)); echo "ok: verify --pi names the EXAMPLE file (not the live one) when settings.example.json has a non-array value"
+else
+  fail=$((fail+1)); echo "FAIL: verify --pi example-file guard (rc=$rc)"; cat "$TMP/t9-verify-example.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

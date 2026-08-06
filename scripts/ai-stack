@@ -252,7 +252,12 @@ const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const missing = [];
 for (const k of Object.keys(ex)) if (!(k in live)) missing.push('key ' + k);
 for (const key of ['extensions', 'skills', 'packages']) {
-  const want = new Set((ex[key] || []).map(atRoot));
+  const exVal = ex[key];
+  if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
+    console.error('  (' + exPath + ' has a non-array value for key "' + key + '")');
+    process.exit(1);
+  }
+  const want = new Set((exVal || []).map(atRoot));
   const liveVal = live[key];
   if (liveVal !== undefined && liveVal !== null && !Array.isArray(liveVal)) {
     console.error('  (settings.json has a non-array value for key "' + key + '")');
