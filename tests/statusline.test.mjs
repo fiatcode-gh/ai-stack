@@ -13,6 +13,7 @@ import {
 	prettyModel,
 	parseNumstat,
 	parseMinimaxQuota,
+	classifyProviderFetch,
 	readMinimaxFetch,
 	readMinimaxKey,
 	readAuthKey,
@@ -148,21 +149,6 @@ check("minimax direct fixture keeps remaining percentages and epoch-ms resets", 
 		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
 })());
 
-check("minimax HTTP 200 + captured payload -> ok", (() => {
-	const f = readMinimaxFetch(200, minimaxMid);
-	return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 98 && f.quota.windows[1].endMs === 1785715200000;
-})());
-check("minimax HTTP 401 -> fatal auth failed", (() => {
-	const f = readMinimaxFetch(401, "");
-	return f.kind === "fatal" && f.full === "minimax auth failed" && f.compact === "minimax auth";
-})());
-check("minimax HTTP 403 -> fatal auth failed", readMinimaxFetch(403, "").kind === "fatal");
-check("minimax HTTP malformed 200, 429, 500, and null status -> transient", [
-	readMinimaxFetch(200, "{not json"),
-	readMinimaxFetch(429, ""),
-	readMinimaxFetch(500, ""),
-	readMinimaxFetch(null, ""),
-].every((f) => f.kind === "transient"));
 check("MINIMAX_NO_KEY has a plain missing-key label", MINIMAX_NO_KEY.kind === "fatal" &&
 	MINIMAX_NO_KEY.full === "minimax key missing" && MINIMAX_NO_KEY.compact === "no key");
 
@@ -408,13 +394,17 @@ for (const { label, read } of [
 	check(`${label} key empty string -> null`, read({ HOME: "/h" }, entry({ key: "" })) === null);
 }
 
-// readZaiFetch
-check("zai 200 valid -> ok with quota", (() => { const f = readZaiFetch(200, ZAI_JSON); return f.kind === "ok" && f.quota.kind === "windows" && f.quota.windows[0].remainingPct === 97; })());
-check("zai 401 -> fatal auth failed", (() => { const f = readZaiFetch(401, ""); return f.kind === "fatal" && f.full === "zai auth failed" && f.compact === "zai auth"; })());
-check("zai 403 -> fatal auth failed", readZaiFetch(403, "").kind === "fatal");
-check("zai null status (threw/timeout) -> transient", readZaiFetch(null, "").kind === "transient");
-check("zai 500 -> transient", readZaiFetch(500, "").kind === "transient");
-check("zai 200 unparseable -> transient", readZaiFetch(200, "{not json").kind === "transient");
+// classifyProviderFetch — the shared status ladder behind the per-provider
+// classifiers. Labels and parser are injected.
+check("classifyProviderFetch 401 -> fatal with the injected labels", (() => {
+	const f = classifyProviderFetch(401, "", parseZaiQuota, { full: "x auth failed", compact: "x auth" });
+	return f.kind === "fatal" && f.full === "x auth failed" && f.compact === "x auth";
+})());
+check("classifyProviderFetch 200 runs the injected parser", (() => {
+	const f = classifyProviderFetch(200, ZAI_JSON, parseZaiQuota, { full: "x", compact: "x" });
+	return f.kind === "ok" && f.quota.kind === "windows";
+})());
+
 check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
 
 // parseDeepseekBalance / readDeepseekFetch / readDeepseekKey — DeepSeek is
@@ -474,19 +464,34 @@ check("deepseek empty balance_infos -> null", parseDeepseekBalance(JSON.stringif
 check("deepseek missing balance_infos -> null", parseDeepseekBalance(JSON.stringify({ is_available: true })) === null);
 check("deepseek malformed json -> null", parseDeepseekBalance("{not json") === null);
 
-check("deepseek 200 valid -> ok with credit", (() => {
-	const f = readDeepseekFetch(200, DS_BALANCE);
-	return f.kind === "ok" && f.quota.kind === "credit" && f.quota.balances[0].amount === 4.28;
-})());
-check("deepseek 401 -> fatal auth failed", (() => {
-	const f = readDeepseekFetch(401, "");
-	return f.kind === "fatal" && f.full === "deepseek auth failed" && f.compact === "deepseek auth";
-})());
-check("deepseek 403 -> fatal auth failed", readDeepseekFetch(403, "").kind === "fatal");
-check("deepseek null status (threw/timeout) -> transient", readDeepseekFetch(null, "").kind === "transient");
-check("deepseek 402 -> transient", readDeepseekFetch(402, "").kind === "transient");
-check("deepseek 500 -> transient", readDeepseekFetch(500, "").kind === "transient");
-check("deepseek 200 unparseable -> transient", readDeepseekFetch(200, "{not json").kind === "transient");
+// One parameterized sweep replaces three structurally identical classifier
+// blocks: labels and parser are per-provider, the status ladder is shared.
+for (const { label, read, valid, okCheck } of [
+	{ label: "minimax", read: readMinimaxFetch, valid: minimaxMid,
+		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[1].endMs === 1785715200000 },
+	{ label: "zai", read: readZaiFetch, valid: ZAI_JSON,
+		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 97 },
+	{ label: "deepseek", read: readDeepseekFetch, valid: DS_BALANCE,
+		okCheck: (q) => q.kind === "credit" && q.balances[0].amount === 4.28 },
+]) {
+	check(`${label} HTTP 200 + captured payload -> ok`, (() => {
+		const f = read(200, valid);
+		return f.kind === "ok" && okCheck(f.quota);
+	})());
+	check(`${label} HTTP 401 -> fatal auth failed`, (() => {
+		const f = read(401, "");
+		return f.kind === "fatal" && f.full === `${label} auth failed` && f.compact === `${label} auth`;
+	})());
+	check(`${label} HTTP 403 -> fatal auth failed`, read(403, "").kind === "fatal");
+	check(`${label} HTTP malformed 200, 402, 429, 500, and null status -> transient`, [
+		read(200, "{not json"),
+		read(402, ""),
+		read(429, ""),
+		read(500, ""),
+		read(null, ""),
+	].every((f) => f.kind === "transient"));
+}
+
 check("DEEPSEEK_NO_KEY marker shape", DEEPSEEK_NO_KEY.kind === "fatal" &&
 	DEEPSEEK_NO_KEY.full === "deepseek key missing" && DEEPSEEK_NO_KEY.compact === "no key");
 

@@ -240,31 +240,35 @@ export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) 
 }
 
 /**
- * Classify the documented MiniMax Token Plan remains response. A null status
- * means the request, timeout, or body read failed before a response completed.
+ * Shared HTTP classification for the key-authed quota endpoints. A null
+ * status means the request, timeout, or body read failed before a response
+ * completed. Only 401/403 are permanent (wrong key) and carry the injected
+ * provider label; every other non-200 — and a 200 the injected parser cannot
+ * read — may recover on the next poll.
  */
-export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) {
-		return { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
-	}
+export function classifyProviderFetch(
+	status: number | null,
+	body: string,
+	parse: (json: string) => Quota | null,
+	authFailed: { full: string; compact: string },
+): QuotaFetch {
+	if (status === 401 || status === 403) return { kind: "fatal", full: authFailed.full, compact: authFailed.compact };
 	if (status !== 200) return { kind: "transient" };
-	const quota = parseMinimaxQuota(body);
+	const quota = parse(body);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
+}
+
+/** Classify a MiniMax Token Plan remains HTTP attempt — see `classifyProviderFetch`. */
+export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
+	return classifyProviderFetch(status, body, parseMinimaxQuota, { full: "minimax auth failed", compact: "minimax auth" });
 }
 
 /** No zai credential in auth.json — raised by the dispatcher before any HTTP call. */
 export const ZAI_NO_KEY: QuotaFetch = { kind: "fatal", full: "zai key missing", compact: "no key" };
 
-/**
- * Classify a Z.ai quota HTTP attempt. `status === null` means the request threw
- * or timed out. Only 401/403 are permanent; every other non-200 may recover on
- * the next poll.
- */
+/** Classify a Z.ai quota HTTP attempt — see `classifyProviderFetch`. */
 export function readZaiFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) return { kind: "fatal", full: "zai auth failed", compact: "zai auth" };
-	if (status !== 200) return { kind: "transient" };
-	const quota = parseZaiQuota(body);
-	return quota ? { kind: "ok", quota } : { kind: "transient" };
+	return classifyProviderFetch(status, body, parseZaiQuota, { full: "zai auth failed", compact: "zai auth" });
 }
 
 /** What the right-hand group currently knows. `none` = provider has no quota source. */
@@ -419,16 +423,9 @@ export function readDeepseekKey(env: NodeJS.ProcessEnv, readFile: (path: string)
 	return readAuthKey(env, readFile, "deepseek");
 }
 
-/**
- * Classify a deepseek balance HTTP attempt. Only 401/403 are permanent
- * (wrong key); every other non-200 — including 402, not observed on this
- * endpoint — may recover on the next poll.
- */
+/** Classify a deepseek balance HTTP attempt — see `classifyProviderFetch`. */
 export function readDeepseekFetch(status: number | null, body: string): QuotaFetch {
-	if (status === 401 || status === 403) return { kind: "fatal", full: "deepseek auth failed", compact: "deepseek auth" };
-	if (status !== 200) return { kind: "transient" };
-	const quota = parseDeepseekBalance(body);
-	return quota ? { kind: "ok", quota } : { kind: "transient" };
+	return classifyProviderFetch(status, body, parseDeepseekBalance, { full: "deepseek auth failed", compact: "deepseek auth" });
 }
 
 /** No usable openai-codex credential in pi's auth store — fix: `pi /login`. */
