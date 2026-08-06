@@ -571,6 +571,15 @@ fi
 # for key" phrasing so a reader can tell "the whole document is the wrong
 # shape" from "one key holds the wrong type".
 NEEDLE10='must be a JSON object at the top level'
+# The brief requires the message to say what was found versus what was
+# expected (`shapeOf`'s "found <shape>, expected an object" detail line) and
+# to keep the example and live messages distinguishable by their trailing
+# fix-it suffix. Neither was pinned by any assertion above — a helper feeding
+# the message body, or a suffix, can regress with zero red even while the
+# guard CONDITIONS above stay green, since those only check exit code and the
+# shared "must be a JSON object" phrase. Pin both explicitly.
+NEEDLE10_EX="$NEEDLE10 — fix pi/settings.example.json, then re-run install"
+NEEDLE10_LIVE="$NEEDLE10 — fix or remove it, then re-run install"
 
 # RED DRIVER, the important one: a top-level ARRAY live settings.json exits 0
 # today and REWRITES the file while merging nothing in. Assert all three:
@@ -590,6 +599,10 @@ else
 fi
 assert "top-level array settings.json leaves the file byte-identical (nothing rewritten)" \
   cmp -s "$TMP/t10-array.before" "$TMP/.pi/agent/settings.json"
+assert "top-level array settings.json detail line says 'found an array, expected an object'" \
+  grep -qF 'found an array, expected an object' "$TMP/t10-array.out"
+assert "top-level array (live) message carries the LIVE suffix, not the example one" \
+  sh -c "grep -qF \"\$1\" \"\$2\" && ! grep -qF \"\$3\" \"\$2\"" _ "$NEEDLE10_LIVE" "$TMP/t10-array.out" "$NEEDLE10_EX"
 
 # RED DRIVER: a top-level `null` live settings.json already exits non-zero
 # today (JSON.parse succeeds, then `k in live` throws), so an exit-code-only
@@ -605,6 +618,10 @@ if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE10" "$TMP/t10-null.out" && ! grep -qF 'Ty
 else
   fail=$((fail+1)); echo "FAIL: install --pi on top-level null settings.json (rc=$rc)"; cat "$TMP/t10-null.out"
 fi
+assert "top-level null settings.json detail line says 'found null, expected an object'" \
+  grep -qF 'found null, expected an object' "$TMP/t10-null.out"
+assert "top-level null (live) message carries the LIVE suffix, not the example one" \
+  sh -c "grep -qF \"\$1\" \"\$2\" && ! grep -qF \"\$3\" \"\$2\"" _ "$NEEDLE10_LIVE" "$TMP/t10-null.out" "$NEEDLE10_EX"
 
 # RED DRIVER: same for a top-level string.
 printf '%s\n' '"just a string"' > "$TMP/.pi/agent/settings.json"
@@ -686,6 +703,10 @@ if [ "$rc" -ne 0 ] \
 else
   fail=$((fail+1)); echo "FAIL: install --pi top-level-array example-file guard (rc=$rc)"; cat "$TMP/t10-example.out"
 fi
+assert "top-level array EXAMPLE settings.example.json detail line says 'found an array, expected an object'" \
+  grep -qF 'found an array, expected an object' "$TMP/t10-example.out"
+assert "top-level array (example) message carries the EXAMPLE suffix, not the live one" \
+  sh -c "grep -qF \"\$1\" \"\$2\" && ! grep -qF \"\$3\" \"\$2\"" _ "$NEEDLE10_EX" "$TMP/t10-example.out" "$NEEDLE10_LIVE"
 
 # --- Sweep-05 Task 10 fix round 1: check_pi_settings (verify) has the SAME
 # example-file top-level-array hazard as merge_pi_settings, and was left
