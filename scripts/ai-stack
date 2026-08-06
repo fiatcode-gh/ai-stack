@@ -168,13 +168,25 @@ merge_pi_settings() {
   node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const shapeOf = v => v === null ? 'null' : Array.isArray(v) ? 'an array' : typeof v;
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+if (!isPlainObject(ex)) {
+  console.error('error: ' + exPath + ' must be a JSON object at the top level — fix pi/settings.example.json, then re-run install');
+  console.error('  found ' + shapeOf(ex) + ', expected an object');
+  process.exit(1);
+}
 let raw = '';
 let live;
 try { raw = fs.readFileSync(livePath, 'utf8'); live = JSON.parse(raw); }
 catch (e) {
   console.error('error: cannot read or parse ' + livePath + ' — fix or remove it, then re-run install');
   console.error('  ' + e.message);
+  process.exit(1);
+}
+if (!isPlainObject(live)) {
+  console.error('error: ' + livePath + ' must be a JSON object at the top level — fix or remove it, then re-run install');
+  console.error('  found ' + shapeOf(live) + ', expected an object');
   process.exit(1);
 }
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
@@ -244,10 +256,19 @@ check_pi_settings() {
   if node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" "$ROOT" <<'JS'
 const fs = require('fs');
 const [exPath, livePath, root] = process.argv.slice(2);
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+if (!isPlainObject(ex)) {
+  console.error('  (' + exPath + ' must be a JSON object at the top level)');
+  process.exit(1);
+}
 let live;
 try { live = JSON.parse(fs.readFileSync(livePath, 'utf8')); }
 catch { console.error('  (settings.json missing or invalid)'); process.exit(1); }
+if (!isPlainObject(live)) {
+  console.error('  (settings.json must be a JSON object at the top level)');
+  process.exit(1);
+}
 const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
 const missing = [];
 for (const k of Object.keys(ex)) if (!(k in live)) missing.push('key ' + k);

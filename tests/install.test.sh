@@ -558,6 +558,135 @@ else
   fail=$((fail+1)); echo "FAIL: verify --pi example-file guard (rc=$rc)"; cat "$TMP/t9-verify-example.out"
 fi
 
+# --- Sweep-05 Task 10: the parsed TOP-LEVEL settings.json value itself must be
+# a plain object, not just its extensions/skills/packages keys. Task 9 only
+# guarded the three array keys via `k in live` / `Object.keys(ex)`, both of
+# which silently misbehave on a non-object top level: `null`/a string throw a
+# raw TypeError before those key checks ever run, and — the serious one — a
+# top-level ARRAY doesn't throw at all: `for (const k of Object.keys(ex)) if
+# (!(k in live)) live[k] = ex[k]` sets NAMED properties on the array, which
+# JSON.stringify then silently drops, so install exits 0, rewrites the file,
+# and NOTHING is actually merged. NEEDLE10 is the new top-level guard's
+# distinctive phrase, deliberately different from Task 9's "non-array value
+# for key" phrasing so a reader can tell "the whole document is the wrong
+# shape" from "one key holds the wrong type".
+NEEDLE10='must be a JSON object at the top level'
+
+# RED DRIVER, the important one: a top-level ARRAY live settings.json exits 0
+# today and REWRITES the file while merging nothing in. Assert all three:
+# nonzero exit, the clear message, and byte-identical (untouched) file.
+printf '%s\n' '[1,2]' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t10-array.before"
+set +e
+run install --pi > "$TMP/t10-array.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF "$TMP/.pi/agent/settings.json" "$TMP/t10-array.out" \
+  && grep -qF "$NEEDLE10" "$TMP/t10-array.out"; then
+  pass=$((pass+1)); echo "ok: install --pi rejects a top-level array settings.json, naming the file"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on top-level array settings.json (rc=$rc)"; cat "$TMP/t10-array.out"
+fi
+assert "top-level array settings.json leaves the file byte-identical (nothing rewritten)" \
+  cmp -s "$TMP/t10-array.before" "$TMP/.pi/agent/settings.json"
+
+# RED DRIVER: a top-level `null` live settings.json already exits non-zero
+# today (JSON.parse succeeds, then `k in live` throws), so an exit-code-only
+# assertion would pass without the fix — assert the absence of the raw
+# TypeError explicitly, plus the new clear message.
+printf '%s\n' 'null' > "$TMP/.pi/agent/settings.json"
+set +e
+run install --pi > "$TMP/t10-null.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE10" "$TMP/t10-null.out" && ! grep -qF 'TypeError' "$TMP/t10-null.out"; then
+  pass=$((pass+1)); echo "ok: install --pi rejects a top-level null settings.json with a clear message, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on top-level null settings.json (rc=$rc)"; cat "$TMP/t10-null.out"
+fi
+
+# RED DRIVER: same for a top-level string.
+printf '%s\n' '"just a string"' > "$TMP/.pi/agent/settings.json"
+set +e
+run install --pi > "$TMP/t10-string.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -qF "$NEEDLE10" "$TMP/t10-string.out" && ! grep -qF 'TypeError' "$TMP/t10-string.out"; then
+  pass=$((pass+1)); echo "ok: install --pi rejects a top-level string settings.json with a clear message, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi on top-level string settings.json (rc=$rc)"; cat "$TMP/t10-string.out"
+fi
+
+# PIN: a normal object settings.json must still install fine — guards the
+# obvious over-rejection failure mode of the new guard.
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+expect_rc 0 "a normal object settings.json still installs fine after the top-level guard" run install --pi
+
+# PIN: genuinely unparseable JSON must still produce the EXISTING
+# "cannot read or parse" message, not the new NEEDLE10 one — this proves the
+# new guard runs AFTER the parse, not before it.
+printf '%s\n' '{not valid json' > "$TMP/.pi/agent/settings.json"
+cp "$TMP/.pi/agent/settings.json" "$TMP/t10-unparseable.before"
+set +e
+run install --pi > "$TMP/t10-unparseable.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF 'cannot read or parse' "$TMP/t10-unparseable.out" \
+  && ! grep -qF "$NEEDLE10" "$TMP/t10-unparseable.out"; then
+  pass=$((pass+1)); echo "ok: genuinely unparseable settings.json still gets the existing cannot-read-or-parse message"
+else
+  fail=$((fail+1)); echo "FAIL: unparseable settings.json message regressed (rc=$rc)"; cat "$TMP/t10-unparseable.out"
+fi
+assert "unparseable settings.json is left byte-identical" \
+  cmp -s "$TMP/t10-unparseable.before" "$TMP/.pi/agent/settings.json"
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi >/dev/null
+
+# RED DRIVER: verify --pi must reject a top-level array live settings.json too
+# (check_pi_settings has the identical `k in live` / Object.keys(ex) hazard).
+printf '%s\n' '[1,2]' > "$TMP/.pi/agent/settings.json"
+set +e
+run verify --pi > "$TMP/t10-verify-array.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 1 ] && grep -qF "$NEEDLE10" "$TMP/t10-verify-array.out" && ! grep -qF 'TypeError' "$TMP/t10-verify-array.out"; then
+  pass=$((pass+1)); echo "ok: verify --pi rejects a top-level array settings.json with a clear message, no TypeError"
+else
+  fail=$((fail+1)); echo "FAIL: verify --pi on top-level array settings.json (rc=$rc)"; cat "$TMP/t10-verify-array.out"
+fi
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi >/dev/null
+
+# RED DRIVER: a fixture repo whose pi/settings.example.json is a top-level
+# array must produce a clear error naming the EXAMPLE file, not the live one.
+# Copied-script fixture technique, as used for Sweep-05 Task 9: ROOT derives
+# from the script's own location, so the copy sees the fixture's example
+# instead of the repo's. install_pi needs pi/web-search.example.json,
+# shared/agents/GLOBAL.md, and pi/agents/ to reach the merge at all.
+T10FR="$TMP/t10-fakeroot"
+mkdir -p "$T10FR/scripts" "$T10FR/pi/agents" "$T10FR/shared/agents" "$T10FR/reasonix"
+cp "$SCRIPT" "$T10FR/scripts/ai-stack"
+printf '%s\n' '# fixture GLOBAL.md' > "$T10FR/shared/agents/GLOBAL.md"
+printf '%s\n' '{}' > "$T10FR/pi/web-search.example.json"
+printf '%s\n' '[1,2]' > "$T10FR/pi/settings.example.json"
+T10FR_HOME="$TMP/t10-fakeroot-home"
+mkdir -p "$T10FR_HOME"
+set +e
+HOME="$T10FR_HOME" "$T10FR/scripts/ai-stack" install --pi > "$TMP/t10-example.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF "$T10FR/pi/settings.example.json" "$TMP/t10-example.out" \
+  && grep -qF "$NEEDLE10" "$TMP/t10-example.out" \
+  && ! grep -qF "$T10FR_HOME/.pi/agent/settings.json" "$TMP/t10-example.out" \
+  && ! grep -qF 'TypeError' "$TMP/t10-example.out"; then
+  pass=$((pass+1)); echo "ok: install --pi names the EXAMPLE file (not the live one) when settings.example.json is a top-level array"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi top-level-array example-file guard (rc=$rc)"; cat "$TMP/t10-example.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else
