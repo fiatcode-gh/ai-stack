@@ -428,6 +428,14 @@ printf '%s\n' '[skills]' "paths = ['$ROOT/shared/skills']" > "$T8_HOME/.reasonix
 expect_rc 0 "single-quoted TOML literal-string form of the real path is accepted" \
   env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
 
+# --- Sweep-05 Task 8 fix round 1: a trailing slash on the wanted path must
+# still be ACCEPTED. The old bare-index() code accepted this ordinary spelling
+# (reasonix treats "shared/skills/" as the same directory as "shared/skills");
+# the anchored has_elem() must not turn that into a false reject.
+printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills/\"]" > "$T8_HOME/.reasonix/config.toml"
+expect_rc 0 "trailing-slash spelling of the real path is accepted" \
+  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else

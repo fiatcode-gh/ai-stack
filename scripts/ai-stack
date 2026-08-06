@@ -290,9 +290,13 @@ rx_config_registered() {
     # entry that merely CONTAINS the wanted path as a prefix (e.g. a sibling
     # directory like shared/skills-backup) must not count as registering it.
     # TOML quotes both ends of the element, so requiring the quote characters
-    # on both sides anchors the match to the complete element.
+    # on both sides anchors the match to the complete element. One optional
+    # trailing slash is also accepted (an ordinary spelling of the same
+    # directory) — the closing quote must still follow immediately, so this
+    # cannot slide into matching a deeper path like shared/skills/backup.
     function has_elem(line, w) {
-      return index(line, "\"" w "\"") || index(line, "'"'"'" w "'"'"'")
+      return index(line, "\"" w "\"") || index(line, "'"'"'" w "'"'"'") ||
+        index(line, "\"" w "/\"") || index(line, "'"'"'" w "/'"'"'")
     }
     /^[[:space:]]*#/ { next }
     /^\[skills\]/ { insec=1; next }
