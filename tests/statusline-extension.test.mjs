@@ -86,12 +86,12 @@ async function makeHarness() {
 	};
 }
 
-const EVENTS = ["thinking_level_select", "model_select", "message_start", "session_start", "turn_end"];
+const EVENTS = ["thinking_level_select", "model_select", "message_start", "session_start", "turn_end", "session_tree"];
 
 check("default export is a function", typeof statusline === "function");
 {
 	const h = await makeHarness();
-	check("activation registers all five statusline handlers", EVENTS.every((e) => typeof h.handlers[e] === "function"));
+	check("activation registers all six statusline handlers", EVENTS.every((e) => typeof h.handlers[e] === "function"));
 	h.dispose(); // no footer started — a no-op, kept for symmetry
 }
 
@@ -217,6 +217,60 @@ check("default export is a function", typeof statusline === "function");
 	const beforeOwn = b.tui.renders;
 	await h.handlers.model_select({ model: { provider: "one-more" } });
 	check("the current footer's own dispose still clears its render handle", b.tui.renders === beforeOwn);
+}
+
+// ---- Task 7: session_tree must refresh both stats from current state ----
+// pi fires session_tree on a rewind/undo (and on subagent dispatch), and
+// neither message_start nor session_start fires alongside it. Before this
+// handler exists, both turnStats and tokenStats keep describing a turn/session
+// that the rewind just discarded. Calling a handler that might not exist yet
+// would throw a bare TypeError and abort the rest of this file (every check
+// after it silently never runs) — checking `typeof` first turns a missing
+// handler into one ordinary, informative FAIL instead, and the two behavioral
+// checks below are short-circuited by that same `hasHandler` flag so they
+// read as clean FAILs rather than crashing on a stale post-rewind render.
+{
+	const h = await makeHarness();
+	// Session so far: two assistant messages. Sums to input=500 output=60
+	// cacheRead=900 cacheWrite=50 -> CH 900/(500+900+50) = 62.1%.
+	const firstMessage = assistantEntry({ input: 200, output: 0, cacheRead: 0, cacheWrite: 0 });
+	const secondMessage = assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 });
+	h.setEntries([firstMessage, secondMessage]);
+	const footer = await h.startSession();
+	// turn_end's own usage argument (independent of the entries above, same
+	// as every other turn_end call in this file): 900/(100+900) = 90.0%.
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+
+	const before = footer.render(120);
+	check(
+		"precondition: pre-rewind footer shows the full session total and turn CH",
+		before.some((l) => l.includes("↑500 ↓60 R900 W50 CH62.1%")) && before.some((l) => l.includes("(turn 90.0%)")),
+	);
+
+	// Simulate a rewind that discards the second (last) assistant message —
+	// a shorter/different entry set, exactly what a real rewind leaves behind.
+	h.setEntries([firstMessage]);
+
+	const hasHandler = typeof h.handlers.session_tree === "function";
+	check("session_tree handler is registered", hasHandler);
+	if (hasHandler) {
+		await h.handlers.session_tree({}, h.ctx);
+	} else {
+		console.log("note - session_tree handler missing; skipped behavioral drivers below to avoid an uninformative TypeError");
+	}
+
+	const after = footer.render(120);
+	// firstMessage alone sums to input=200, output=0, cacheRead=0, cacheWrite=0
+	// -> buildStatsLine renders exactly "↑200" (no ↓/R/W/CH: all three are 0).
+	check(
+		"session_tree drops the discarded turn's session total (500 -> 200)",
+		hasHandler && after.some((l) => l.includes("↑200")) && !after.some((l) => l.includes("↑500")),
+	);
+	check(
+		"session_tree clears the discarded turn's cache-hit percentage",
+		hasHandler && !after.some((l) => l.includes("(turn")),
+	);
+	h.dispose();
 }
 
 console.log(`\n${n - fails}/${n} passed`);

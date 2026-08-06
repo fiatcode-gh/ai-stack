@@ -970,4 +970,17 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		if (usage) turnUsages.push(usage);
 		turnStats = sumTokenStats(turnUsages);
 	});
+
+	// The session tree changes on a rewind/undo, and also on subagent dispatch
+	// (pi creates a session_tree node) — neither fires message_start nor
+	// session_start, so without this handler both stats variables keep
+	// describing a turn/session state a rewind just discarded. A rewound turn
+	// has no accumulated usage, exactly as session_start treats a fresh
+	// session; the session total is re-derived from the CURRENT entries via
+	// refreshTokenStats rather than duplicating its filtering logic here.
+	pi.on("session_tree", async (_event, ctx) => {
+		turnUsages = [];
+		turnStats = null;
+		refreshTokenStats(ctx);
+	});
 }
