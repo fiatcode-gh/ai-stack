@@ -9,18 +9,21 @@
 // before comparing would hide exactly the class of bug this file exists to
 // catch (a past CRLF divergence between the two).
 //
-// Git-derived project keys are out of scope here: every fixture below pins
-// WEFT_PROJECT, so neither side ever falls back to deriving the key from
-// git. Each peer suite already exercises its own git-derivation logic in
-// depth (worktree/submodule fixtures in load-ai-memory.test.sh; projectKey
-// fixtures in ai-memory.test.mjs) -- re-deriving from git here would only add
-// flakiness for no additional coverage of the one thing neither peer checks.
+// Cases 1-11 below all pin WEFT_PROJECT, so they never exercise git
+// derivation. The git-fixture section near the end of this file (search
+// "git-derived") extends the same raw-output parity check to the derivation
+// half of the contract: WEFT_PROJECT absent on both sides, against the same
+// git shapes (plain repo, worktree, submodule, bare-repo worktree,
+// separate-git-dir, no-repo) that load-ai-memory.test.sh and
+// ai-memory.test.mjs already build and check against their OWN hard-coded
+// expectations -- this is the first place the two are compared to each
+// other, not just to themselves.
 //
 // Dependency-free: only node:fs, node:os, node:path, node:child_process,
 // node:url. No test framework -- same local check() helper the sibling .mjs
 // suites use.
 // Run: node tests/memory-injector-parity.test.mjs
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,7 +32,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(here, "../shared/hooks/load-ai-memory.sh");
 const EXTENSION_URL = new URL("../pi/extensions/ai-memory.ts", import.meta.url);
-const { memoryBlock } = await import(EXTENSION_URL.href);
+const { memoryBlock, projectKey } = await import(EXTENSION_URL.href);
 
 let n = 0;
 let fails = 0;
@@ -309,6 +312,203 @@ function assertParity(name, shellResult, tsBlock) {
 	if (tsBlock !== null) {
 		check("case11: bare Global section is emitted", tsBlock.includes("GLOBAL_MARK"));
 		check("case11: the unmatched project section is still excluded", !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+// --- git-derived case: WEFT_PROJECT UNSET, both sides derive the key ---------
+//
+// Everything above pins WEFT_PROJECT, so the derivation half of the contract
+// (git rev-parse in the shell hook; gitRepoName/mainRepoFromGitfile in the
+// TypeScript) has never been checked for AGREEMENT between the two -- only
+// for self-consistency, inside each peer's own suite. This section builds
+// the same git shapes both peers already build -- same invocations, same
+// hermetic env -- so it inherits their portability workarounds rather than
+// inventing new git plumbing, then diffs RAW output (assertParity, exactly
+// as above) with WEFT_PROJECT deleted (not set to "") from the env on BOTH
+// sides. A derivation divergence here means the wrong project section gets
+// injected, or Global-only when a section exists -- a content-correctness
+// bug neither peer suite could ever catch on its own.
+//
+// Hermetic git, matching both peers: an ambient global/system config
+// (core.worktree, an init template, a submodule setting) could skew the
+// derivation under test, which is exactly the git layout being probed.
+const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+function git(cwd, ...args) {
+	execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: GIT_ENV });
+}
+
+// Sibling to runShell, not an added parameter on it: every existing call site
+// above wants the sandbox root as cwd and a pinned key, so folding a cwd
+// override into runShell would make each of those calls pass an extra
+// always-identical argument. WEFT_PROJECT is deleted, never set to "" -- an
+// empty value still falls through to git derivation on both sides, but
+// absent is the honest shape of "the user never overrode this", and it is
+// what the brief requires be tested.
+function runShellCwd(cwd, graph) {
+	const env = { ...GIT_ENV };
+	if (graph === undefined) delete env.WEFT_GRAPH;
+	else env.WEFT_GRAPH = graph;
+	delete env.WEFT_PROJECT;
+	const res = spawnSync("sh", [HOOK], { cwd, env, encoding: "buffer" });
+	if (res.error) throw res.error;
+	return { stdout: res.stdout, status: res.status };
+}
+
+// Sibling to runTs: memoryBlock takes cwd explicitly, and the minimal env
+// object built here simply never gains a WEFT_PROJECT key -- there is
+// nothing to delete, since each call starts from an empty object.
+function runTsCwd(cwd, graph) {
+	const env = {};
+	if (graph !== undefined) env.WEFT_GRAPH = graph;
+	return memoryBlock(env, cwd);
+}
+
+// Hub carrying Global, the ONE project section expected to match, and a
+// decoy "## [[Wrong Project]]" section with a LEAK_MARK, so a fixture whose
+// derivation lands on "matches nothing" cannot pass by accident: parity
+// alone would still hold (both sides silently agree on Global-only), but the
+// explicit "no leak" assertion below still needs a mark that could have
+// leaked and did not.
+function writeGitHub(name, expectedKey) {
+	const hub =
+		"Intro prose above every heading. Not real memories.\n" +
+		"\n" +
+		"## Global — workflow & preferences\n" +
+		"- GLOBAL_MARK always-injected\n" +
+		"\n" +
+		`## [[${expectedKey}]]\n` +
+		`- EXPECTED_MARK project section for ${expectedKey}\n` +
+		"\n" +
+		"## [[Wrong Project]]\n" +
+		"- LEAK_MARK decoy section, must never appear\n";
+	return writeHub(name, hub);
+}
+
+// Primary check: raw-output parity (assertParity, exactly as every other
+// case in this file). Secondary check: both sides' DERIVED key equals
+// `expectedKey`, asserted through the TypeScript's exported `projectKey` --
+// named in the check so a mismatch is legible without re-deriving it by
+// hand. The shell has no equivalent export to call out-of-band; that
+// asymmetry is exactly why raw-output parity, not this secondary check,
+// stays the one that can actually catch the shell diverging from the
+// TypeScript.
+function assertGitParity(name, cwd, graph, expectedKey) {
+	const shellResult = runShellCwd(cwd, graph);
+	const tsBlock = runTsCwd(cwd, graph);
+	assertParity(name, shellResult, tsBlock);
+	check(`${name}: ts-derived key === "${expectedKey}"`, projectKey(cwd, {}) === expectedKey);
+	if (tsBlock !== null) {
+		check(`${name}: global present`, tsBlock.includes("GLOBAL_MARK"));
+		check(`${name}: decoy Wrong Project never leaks`, !tsBlock.includes("LEAK_MARK"));
+	}
+}
+
+const gitSandbox = path.join(sandbox, "gitfix");
+fs.mkdirSync(gitSandbox, { recursive: true });
+
+{
+	// shapes 1+2: plain repo, and a nested subdirectory of it -- same key.
+	const solo = path.join(gitSandbox, "solo");
+	fs.mkdirSync(path.join(solo, "nested", "deep"), { recursive: true });
+	git(solo, "init", "-q", "-b", "main");
+	git(solo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+
+	const soloGraph = writeGitHub("gitfix-solo-hub", "solo");
+	assertGitParity("git-derived: plain repo", solo, soloGraph, "solo");
+	assertGitParity("git-derived: nested subdir of plain repo", path.join(solo, "nested", "deep"), soloGraph, "solo");
+
+	// shapes 3+4: linked worktree, deliberately NOT named after the repo, and
+	// a subdirectory inside it -- both must resolve to the MAIN repo's
+	// basename, because a worktree keeps the parent project's memory.
+	const wt = path.join(gitSandbox, "solo-feature-x");
+	git(solo, "worktree", "add", "--detach", "-q", wt, "HEAD");
+	fs.mkdirSync(path.join(wt, "nested"), { recursive: true });
+
+	assertGitParity("git-derived: linked worktree (unrelated dirname)", wt, soloGraph, "solo");
+	assertGitParity("git-derived: subdir inside that worktree", path.join(wt, "nested"), soloGraph, "solo");
+
+	// shapes 5+6: a submodule keeps its OWN basename (a different project);
+	// the superproject keeps its own basename too.
+	const superp = path.join(gitSandbox, "superproj");
+	fs.mkdirSync(superp, { recursive: true });
+	git(superp, "init", "-q", "-b", "main");
+	git(superp, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+	git(
+		superp,
+		"-c", "protocol.file.allow=always",
+		"-c", "user.email=t@t",
+		"-c", "user.name=t",
+		"submodule", "add", "-q", solo, "vendor/mylib",
+	);
+
+	const submodGraph = writeGitHub("gitfix-submodule-hub", "mylib");
+	assertGitParity("git-derived: submodule", path.join(superp, "vendor", "mylib"), submodGraph, "mylib");
+
+	const superGraph = writeGitHub("gitfix-superproj-hub", "superproj");
+	assertGitParity("git-derived: superproject", superp, superGraph, "superproj");
+
+	// shape 7: worktree of a BARE repo -- the only shape that reaches the
+	// `basename … .git` strip, since commondir resolves to "<repo>.git"
+	// rather than "<repo>/.git".
+	const bareRepo = path.join(gitSandbox, "mybare.git");
+	git(gitSandbox, "clone", "-q", "--bare", solo, bareRepo);
+	const bareWt = path.join(gitSandbox, "bare-checkout");
+	git(bareRepo, "worktree", "add", "--detach", "-q", bareWt, "HEAD");
+
+	const bareGraph = writeGitHub("gitfix-bare-hub", "mybare");
+	assertGitParity("git-derived: bare-repo worktree", bareWt, bareGraph, "mybare");
+
+	// shape 8: `git init --separate-git-dir` -- the gitdir lives elsewhere and
+	// carries no commondir, so this is NOT a worktree; the working-tree name
+	// wins.
+	const sepDir = path.join(gitSandbox, "sep-repo");
+	fs.mkdirSync(sepDir, { recursive: true });
+	git(gitSandbox, "init", "-q", "--separate-git-dir", path.join(gitSandbox, "sep-gitdir-elsewhere"), sepDir);
+
+	const sepGraph = writeGitHub("gitfix-sepgitdir-hub", "sep-repo");
+	assertGitParity("git-derived: separate-git-dir", sepDir, sepGraph, "sep-repo");
+}
+
+// shape 9: not a git repo at all -- empty key, so Global-only, and no
+// project section may appear at all (there is no "expected" project section
+// in this hub -- only Global and the decoy). Rooted at a directory this test
+// creates fresh under `sandbox` (not at os.tmpdir() itself), with an explicit
+// premise check that no ".git" exists at any ancestor: asserting on an
+// ambient path would silently depend on $TMPDIR never sitting inside a repo,
+// the same coupling ai-memory.test.mjs's own "orphan" fixture guards against.
+{
+	const orphan = path.join(sandbox, "gitfix-not-a-repo", "deep");
+	fs.mkdirSync(orphan, { recursive: true });
+	let ancestor = sandbox;
+	let repoAbove = false;
+	for (;;) {
+		if (fs.existsSync(path.join(ancestor, ".git"))) {
+			repoAbove = true;
+			break;
+		}
+		const parent = path.dirname(ancestor);
+		if (parent === ancestor) break;
+		ancestor = parent;
+	}
+	check("git-derived: not-a-repo fixture premise (no repo above the sandbox)", !repoAbove);
+
+	const hub =
+		"Intro prose above every heading. Not real memories.\n" +
+		"\n" +
+		"## Global — workflow & preferences\n" +
+		"- GLOBAL_MARK always-injected\n" +
+		"\n" +
+		"## [[Wrong Project]]\n" +
+		"- LEAK_MARK decoy section, must never appear\n";
+	const graph = writeHub("gitfix-notrepo-hub", hub);
+
+	const shellResult = runShellCwd(orphan, graph);
+	const tsBlock = runTsCwd(orphan, graph);
+	assertParity("git-derived: not a git repo at all", shellResult, tsBlock);
+	check('git-derived: not a git repo -- ts-derived key === ""', projectKey(orphan, {}) === "");
+	if (tsBlock !== null) {
+		check("git-derived: not a git repo -- global present", tsBlock.includes("GLOBAL_MARK"));
+		check("git-derived: not a git repo -- decoy Wrong Project never leaks", !tsBlock.includes("LEAK_MARK"));
 	}
 }
 
