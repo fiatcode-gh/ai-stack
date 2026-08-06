@@ -687,6 +687,38 @@ else
   fail=$((fail+1)); echo "FAIL: install --pi top-level-array example-file guard (rc=$rc)"; cat "$TMP/t10-example.out"
 fi
 
+# --- Sweep-05 Task 10 fix round 1: check_pi_settings (verify) has the SAME
+# example-file top-level-array hazard as merge_pi_settings, and was left
+# uncovered — a malformed pi/settings.example.json is caught by the guard at
+# runtime, but no assertion pinned it, so a future refactor could delete or
+# break that guard with nothing objecting. Reuse the T10FR fixture repo (its
+# settings.example.json is already [1,2]) with a dedicated fresh HOME whose
+# live settings.json/web-search.json are planted directly (not via `install`,
+# which would itself fail on this same malformed example) so `verify --pi`
+# reaches the settings check instead of failing earlier for an unrelated
+# reason (missing/unparseable live file). Without the guard, `Object.keys`
+# on the array yields ['0','1'], so the unguarded code confabulates a bogus
+# "key 0" missing-key diagnosis instead of naming the real problem — assert
+# its absence explicitly, the sharpest discriminator for this guard.
+T10FR_VHOME="$TMP/t10-fakeroot-verify-home"
+mkdir -p "$T10FR_VHOME/.pi/agent"
+printf '%s\n' '{}' > "$T10FR_VHOME/.pi/agent/settings.json"
+printf '%s\n' '{}' > "$T10FR_VHOME/.pi/web-search.json"
+set +e
+HOME="$T10FR_VHOME" "$T10FR/scripts/ai-stack" verify --pi > "$TMP/t10-verify-example.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -qF "$T10FR/pi/settings.example.json" "$TMP/t10-verify-example.out" \
+  && grep -qF "$NEEDLE10" "$TMP/t10-verify-example.out" \
+  && ! grep -qF "$T10FR_VHOME/.pi/agent/settings.json" "$TMP/t10-verify-example.out" \
+  && ! grep -qF 'TypeError' "$TMP/t10-verify-example.out" \
+  && ! grep -qF 'key 0' "$TMP/t10-verify-example.out"; then
+  pass=$((pass+1)); echo "ok: verify --pi names the EXAMPLE file (not the live one) when settings.example.json is a top-level array"
+else
+  fail=$((fail+1)); echo "FAIL: verify --pi top-level-array example-file guard (rc=$rc)"; cat "$TMP/t10-verify-example.out"
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
 else
