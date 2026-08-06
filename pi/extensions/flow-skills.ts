@@ -16,14 +16,23 @@ const extensionDir = dirname(fileURLToPath(import.meta.url));
 export const skillsDir = resolve(extensionDir, "../../shared/skills");
 const bootstrapSkillPath = resolve(skillsDir, "flow-using-skills", "SKILL.md");
 
-let cachedBootstrap: string | null | undefined;
+let cachedBootstrap: string | undefined;
+let warnedReadFailure = false;
+
+/** Test-only: clears the memoized bootstrap so the next call re-reads. */
+export function resetBootstrapCache(): void {
+	cachedBootstrap = undefined;
+	warnedReadFailure = false;
+}
 
 export function stripFrontmatter(content: string): string {
 	const match = content.match(/^---\n[\s\S]*?\n---\n([\s\S]*)$/);
 	return (match ? match[1] : content).trim();
 }
 
-export function getBootstrapContent(): string | null {
+export function getBootstrapContent(
+	skillPath: string = bootstrapSkillPath,
+): string | null {
 	if (cachedBootstrap !== undefined) return cachedBootstrap;
 	try {
 		// Substitute the placeholder with the real directory. Other skill
@@ -31,7 +40,7 @@ export function getBootstrapContent(): string | null {
 		// so a bootstrap that merely points at "its" directory could be
 		// resolved to the wrong one.
 		const body = stripFrontmatter(
-			readFileSync(bootstrapSkillPath, "utf8"),
+			readFileSync(skillPath, "utf8"),
 		).replaceAll("<skills-dir>", skillsDir);
 		cachedBootstrap = `<EXTREMELY_IMPORTANT>
 ${BOOTSTRAP_MARKER}
@@ -44,7 +53,16 @@ ${body}
 Skills directory: ${skillsDir}
 </EXTREMELY_IMPORTANT>`;
 	} catch {
-		cachedBootstrap = null;
+		// Cache only success. A transient failure (mid-`git checkout`) must
+		// not disable the bootstrap for the rest of the process — return
+		// null for this event and let the next context event retry.
+		if (!warnedReadFailure) {
+			warnedReadFailure = true;
+			console.error(
+				`flow-skills: could not read ${skillPath}; retrying on the next context event`,
+			);
+		}
+		return null;
 	}
 	return cachedBootstrap;
 }

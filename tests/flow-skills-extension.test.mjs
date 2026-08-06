@@ -1,10 +1,13 @@
 // Tests for pi/extensions/flow-skills.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/flow-skills-extension.test.mjs
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import flowSkills, {
 	getBootstrapContent,
+	resetBootstrapCache,
 	skillsDir,
 	stripFrontmatter,
 } from "../pi/extensions/flow-skills.ts";
@@ -35,6 +38,29 @@ check(
 	"stripFrontmatter passes plain text through",
 	stripFrontmatter("body only") === "body only",
 );
+
+// A transient SKILL.md read failure (e.g. mid-`git checkout`) must not be
+// cached: null is returned for THIS event only, one warning is logged, and
+// the next context event retries.
+const tmpSkillDir = mkdtempSync(path.join(tmpdir(), "flow-skills-test-"));
+const tmpSkill = path.join(tmpSkillDir, "SKILL.md");
+resetBootstrapCache();
+const readWarnings = [];
+const realConsoleError = console.error;
+console.error = (...args) => readWarnings.push(args.join(" "));
+const whileMissing = getBootstrapContent(tmpSkill);
+getBootstrapContent(tmpSkill); // second failure: no second warning
+console.error = realConsoleError;
+check("unreadable SKILL.md -> null for this event", whileMissing === null);
+check("read failure warns exactly once", readWarnings.length === 1);
+writeFileSync(tmpSkill, "---\nname: x\n---\nrecovered body");
+const recovered = getBootstrapContent(tmpSkill);
+check(
+	"read failure is not cached: next event retries and loads",
+	typeof recovered === "string" && recovered.includes("recovered body"),
+);
+rmSync(tmpSkillDir, { recursive: true, force: true });
+resetBootstrapCache();
 
 const bootstrap = getBootstrapContent();
 check("bootstrap loads", typeof bootstrap === "string");
