@@ -48,6 +48,10 @@ function check(name, cond) {
 // side is called with a minimal {WEFT_GRAPH, WEFT_PROJECT} object, not
 // process.env, so a real value there could not leak in even by accident.
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "ai-stack-memory-parity-"));
+// Cleanup on exit rather than as a trailing statement: runShell() rethrows a
+// spawnSync error, and an uncaught throw would skip a trailing rmSync and leak
+// the sandbox. `exit` handlers still run after an uncaught exception.
+process.on("exit", () => fs.rmSync(sandbox, { recursive: true, force: true }));
 
 function writeHub(name, content) {
 	const graph = path.join(sandbox, name);
@@ -290,7 +294,23 @@ function assertParity(name, shellResult, tsBlock) {
 	if (variantBlock !== null) check("case10: variant key also matches Fruit Tracker", variantBlock.includes("FRUIT_MARK"));
 }
 
-fs.rmSync(sandbox, { recursive: true, force: true });
+// case11: a BARE "## Global" heading, with no em-dash descriptor at all.
+// Every other Global fixture above carries an em-dash, so the em-dash cut
+// (shell: index(s,"—") then substr; TS: split("—")[0]) was only ever exercised
+// as a side effect of a heading that also had to match. A cut that mishandled
+// the no-dash case would slip through all of them. Both sides agree today, so
+// this is a pin on behaviour nothing else covers, not a red driver.
+{
+	const hub = "intro prose.\n\n## Global\n- GLOBAL_MARK\n\n## [[Other Thing]]\n- LEAK_MARK\n";
+	const graph = writeHub("case11-global-no-dash", hub);
+	const shellResult = runShell(graph, "nomatch");
+	const tsBlock = runTs(graph, "nomatch");
+	assertParity("case11 bare '## Global' with no em-dash", shellResult, tsBlock);
+	if (tsBlock !== null) {
+		check("case11: bare Global section is emitted", tsBlock.includes("GLOBAL_MARK"));
+		check("case11: the unmatched project section is still excluded", !tsBlock.includes("LEAK_MARK"));
+	}
+}
 
 console.log("");
 if (fails === 0) console.log(`PASS — ${n} checks green`);
