@@ -159,9 +159,10 @@ the same single-source-of-truth wiring both harnesses use.
 Install: run `scripts/ai-stack install --pi` — it creates the two symlinks
 (`~/.pi/agent/AGENTS.md` → `shared/agents/GLOBAL.md`, `~/.pi/agent/agents` →
 `pi/agents/`), merges `pi/settings.example.json` into `~/.pi/agent/settings.json`
-(non-destructive union), and copies `pi/web-search.example.json` to
-`~/.pi/web-search.json`. See [`pi/README.md`](./pi/README.md) for the full
-instructions.
+(non-destructive union), and seeds `~/.pi/web-search.json` from
+`pi/web-search.example.json` when it is absent — an existing one that differs is
+left alone, never clobbered, since pi's `/curator` may have rewritten it. See
+[`pi/README.md`](./pi/README.md) for the full instructions.
 
 What it does:
 
