@@ -724,6 +724,23 @@ const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
 const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
 /**
+ * URL + auth-header shape per key-authed quota endpoint. Pure and exported so
+ * the header contract is unit-testable; the default export's shared fetcher
+ * consumes it. All three are GETs with no body — no Content-Type (the old
+ * per-provider fetchers sent one out of cargo-culting, not need).
+ */
+export interface QuotaHttpSource {
+	url: string;
+	buildHeaders: (key: string) => Record<string, string>;
+}
+
+export const QUOTA_HTTP: Record<"minimax" | "zai" | "deepseek", QuotaHttpSource> = {
+	minimax: { url: MINIMAX_QUOTA_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
+	zai: { url: QUOTA_URL, buildHeaders: (key) => ({ Authorization: key, "Accept-Language": "en-US,en" }) },
+	deepseek: { url: DEEPSEEK_BALANCE_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
+};
+
+/**
  * Test seam for the assembled path. Bare `node` (no jiti, no node_modules
  * in this repo) cannot resolve `@earendil-works/pi-tui`, so the extension
  * tests inject a fake here; pi's real loader passes no second argument and
@@ -773,50 +790,31 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	});
 
-	const fetchMinimax = async (): Promise<QuotaFetch> => {
-		const key = readMinimaxKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return MINIMAX_NO_KEY;
+	// Shared key-authed quota fetcher: read key -> GET -> classify. Every fault
+	// (missing key, throw, timeout) resolves into a QuotaFetch variant; the
+	// throw path classifies (null, "") exactly like the old per-provider copies.
+	const fetchProviderQuota = async (
+		source: QuotaHttpSource,
+		readKey: (env: NodeJS.ProcessEnv, readFile: (p: string) => string) => string | null,
+		noKey: QuotaFetch,
+		classify: (status: number | null, body: string) => QuotaFetch,
+	): Promise<QuotaFetch> => {
+		const key = readKey(process.env, (p) => readFileSync(p, "utf8"));
+		if (!key) return noKey;
 		try {
-			const res = await fetch(MINIMAX_QUOTA_URL, {
-				headers: {
-					Authorization: `Bearer ${key}`,
-					"Content-Type": "application/json",
-				},
+			const res = await fetch(source.url, {
+				headers: source.buildHeaders(key),
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 			});
-			return readMinimaxFetch(res.status, await res.text());
+			return classify(res.status, await res.text());
 		} catch {
-			return readMinimaxFetch(null, "");
+			return classify(null, "");
 		}
 	};
 
-	const fetchZai = async (): Promise<QuotaFetch> => {
-		const key = readZaiKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return ZAI_NO_KEY;
-		try {
-			const res = await fetch(QUOTA_URL, {
-				headers: { Authorization: key, "Accept-Language": "en-US,en", "Content-Type": "application/json" },
-				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-			});
-			return readZaiFetch(res.status, await res.text());
-		} catch {
-			return readZaiFetch(null, "");
-		}
-	};
-
-	const fetchDeepseek = async (): Promise<QuotaFetch> => {
-		const key = readDeepseekKey(process.env, (p) => readFileSync(p, "utf8"));
-		if (!key) return DEEPSEEK_NO_KEY;
-		try {
-			const res = await fetch(DEEPSEEK_BALANCE_URL, {
-				headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-			});
-			return readDeepseekFetch(res.status, await res.text());
-		} catch {
-			return readDeepseekFetch(null, "");
-		}
-	};
+	const fetchMinimax = () => fetchProviderQuota(QUOTA_HTTP.minimax, readMinimaxKey, MINIMAX_NO_KEY, readMinimaxFetch);
+	const fetchZai = () => fetchProviderQuota(QUOTA_HTTP.zai, readZaiKey, ZAI_NO_KEY, readZaiFetch);
+	const fetchDeepseek = () => fetchProviderQuota(QUOTA_HTTP.deepseek, readDeepseekKey, DEEPSEEK_NO_KEY, readDeepseekFetch);
 
 	// Codex usage rides a curl child process because Cloudflare accepts curl's
 	// TLS fingerprint but hard-challenges Node fetch/undici (verified

@@ -14,6 +14,7 @@ import {
 	parseNumstat,
 	parseMinimaxQuota,
 	classifyProviderFetch,
+	QUOTA_HTTP,
 	readMinimaxFetch,
 	readMinimaxKey,
 	readAuthKey,
@@ -491,6 +492,24 @@ for (const { label, read, valid, okCheck } of [
 		read(null, ""),
 	].every((f) => f.kind === "transient"));
 }
+
+// QUOTA_HTTP — the pure URL+headers table the default export's shared quota
+// fetcher consumes. GET requests carry no body, so no Content-Type.
+check("QUOTA_HTTP minimax: Bearer auth, no Content-Type on a GET", (() => {
+	const h = QUOTA_HTTP.minimax.buildHeaders("mk");
+	return QUOTA_HTTP.minimax.url === "https://www.minimax.io/v1/token_plan/remains" &&
+		h.Authorization === "Bearer mk" && !("Content-Type" in h);
+})());
+check("QUOTA_HTTP zai: raw key plus Accept-Language, no Content-Type", (() => {
+	const h = QUOTA_HTTP.zai.buildHeaders("zk");
+	return QUOTA_HTTP.zai.url === "https://api.z.ai/api/monitor/usage/quota/limit" &&
+		h.Authorization === "zk" && h["Accept-Language"] === "en-US,en" && !("Content-Type" in h);
+})());
+check("QUOTA_HTTP deepseek: Bearer auth, no Content-Type", (() => {
+	const h = QUOTA_HTTP.deepseek.buildHeaders("dk");
+	return QUOTA_HTTP.deepseek.url === "https://api.deepseek.com/user/balance" &&
+		h.Authorization === "Bearer dk" && !("Content-Type" in h);
+})());
 
 check("DEEPSEEK_NO_KEY marker shape", DEEPSEEK_NO_KEY.kind === "fatal" &&
 	DEEPSEEK_NO_KEY.full === "deepseek key missing" && DEEPSEEK_NO_KEY.compact === "no key");
