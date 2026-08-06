@@ -8,8 +8,8 @@ on Claude Code.
 ## What runs the workflow
 
 The pi workflow layer is the **slim `flow-*` skill set**, the shared
-canonical set in [`shared/skills/`](../shared/skills/) (eight skills ~500
-lines total) distilled from
+canonical set in [`shared/skills/`](../shared/skills/) (eight slim skills)
+distilled from
 [obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
 small models pi runs on — short imperative rules, no Claude Code tool
 assumptions, subagent dispatch through `@tintinweb/pi-subagents` with one
@@ -24,7 +24,7 @@ implementer plus one combined reviewer per task, always sequential.
 > History). Upstream on pi had three problems in daily use: ~3,200 lines of
 > skill text weigh on small-model context; long rationale-heavy prose gets
 > ignored by cheap models; and Claude Code tool assumptions degrade on pi.
-> Design: `docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
+> Design: `../docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
 
 Alongside the skills, pi/ carries the harness glue:
 
@@ -153,11 +153,13 @@ expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
   > **Two of those four gauges are currently dead code.** `minimax` and `zai`
   > are no longer authenticated on this harness, and `qwen-token-plan` has no
   > gauge — so in practice the right-hand group renders on `openai-codex` and on
-  > `deepseek` (the default provider). The MiniMax and Z.ai fetchers, key
+  > `deepseek` (the default provider in the live `~/.pi/agent/settings.json`;
+  > this repo's `settings.example.json` sets `defaultProvider` to
+  > `openai-codex`). The MiniMax and Z.ai fetchers, key
   > readers and fault
   > labels are described above because they are still in the file; they are kept
   > deliberately until the provider set settles, then removed in one pass. See
-  > `docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
+  > `../docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
 
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
@@ -287,4 +289,4 @@ One report is kept, deliberately:
   it.
 
 Design and plan records for everything still shipping live in
-`docs/superpowers/{specs,plans}/`, which is where new work is recorded.
+`../docs/superpowers/{specs,plans}/`, which is where new work is recorded.
