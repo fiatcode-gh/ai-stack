@@ -688,6 +688,28 @@ fi
 printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
 run install --pi >/dev/null
 
+# check_pi_settings carries its OWN copy of isPlainObject, so covering only the
+# array case there leaves the null and string cases pinned by nothing: a
+# regression narrowing that copy to `v => !Array.isArray(v)` keeps the whole
+# suite green while `verify --pi` goes back to emitting a raw
+# `TypeError: Cannot use 'in' operator ... in null`. Cover the two shapes the
+# predicate special-cases, so the two copies cannot silently diverge.
+for t10_shape in null '"just a string"'; do
+  printf '%s\n' "$t10_shape" > "$TMP/.pi/agent/settings.json"
+  set +e
+  run verify --pi > "$TMP/t10-verify-shape.out" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -eq 1 ] && grep -qF "$NEEDLE10" "$TMP/t10-verify-shape.out" \
+    && ! grep -qF 'TypeError' "$TMP/t10-verify-shape.out"; then
+    pass=$((pass+1)); echo "ok: verify --pi rejects a top-level $t10_shape settings.json with a clear message, no TypeError"
+  else
+    fail=$((fail+1)); echo "FAIL: verify --pi on top-level $t10_shape settings.json (rc=$rc)"; cat "$TMP/t10-verify-shape.out"
+  fi
+done
+printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
+run install --pi >/dev/null
+
 # RED DRIVER: a fixture repo whose pi/settings.example.json is a top-level
 # array must produce a clear error naming the EXAMPLE file, not the live one.
 # Copied-script fixture technique, as used for Sweep-05 Task 9: ROOT derives
@@ -751,6 +773,15 @@ if [ "$rc" -ne 0 ] \
 else
   fail=$((fail+1)); echo "FAIL: verify --pi top-level-array example-file guard (rc=$rc)"; cat "$TMP/t10-verify-example.out"
 fi
+
+# The example-side no-write property, pinned directly rather than transitively.
+# merge_pi_settings seeds a missing live file with `cp "$PI_SETTINGS_EX"` BEFORE
+# the node script runs, so on this path the live file legitimately exists and
+# equals the malformed example. What must hold is that the ex-guard fired before
+# any FURTHER mutation — i.e. the live file is still byte-equal to the example,
+# not a partially merged or reserialized version of it.
+assert "top-level-array example: live file left byte-equal to the copied example (no further mutation)" \
+  cmp -s "$T10FR_HOME/.pi/agent/settings.json" "$T10FR/pi/settings.example.json"
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"
