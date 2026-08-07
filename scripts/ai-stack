@@ -53,6 +53,12 @@ need_node() {
   }
 }
 link() { # $1 target  $2 linkname — refuse to clobber a real file or directory
+  # `-e` follows the link, so a DANGLING symlink makes this false and falls
+  # through to `ln -sfn`, which re-points it — healing a broken link is
+  # deliberate. The `! -L` arm only exempts a live symlink pointing somewhere
+  # else from the refusal — it is still re-pointed by `ln -sfn`, not left
+  # alone. Do not "simplify" to `[ -e ] || [ -L ]`: that turns healing into a
+  # hard error. Pinned by the dangling-symlink assertions in tests/install.test.sh.
   if [ -e "$2" ] && [ ! -L "$2" ]; then
     printf 'error: %s exists and is not a symlink — move or remove it, then re-run install\n' "$2" >&2
     exit 1
@@ -200,6 +206,10 @@ const base = p => p.split('/').pop();
 // by file AND key — the same class of hazard exists for both the example
 // (repo-controlled — bad values there break install for every user) and the
 // live file, so both are guarded, with distinguishable messages.
+// The example is checked BEFORE the live file, so when both hold a bad value
+// for the same key the example's error is the one reported. Deliberate: the
+// example is repo-controlled and breaks install for every user, so it is the
+// one to fix first.
 for (const key of ['extensions', 'skills', 'packages']) {
   const exVal = ex[key];
   if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
@@ -359,13 +369,25 @@ rx_config_registered() {
 }
 
 check_rx_config() {
-  if rx_config_registered; then
-    ok "reasonix config.toml [skills].paths registers shared/skills"
-  else
+  if ! rx_config_registered; then
     fail "reasonix config.toml missing [skills].paths for shared/skills"
     info "  fix: under a [skills] section in $RX_CONFIG, set:"
     info "  paths = [\"$ROOT/shared/skills\"]"
+    return
   fi
+  # Registration is a text match on config.toml; it says nothing about the
+  # disk. A registered path that is absent (or is a file) makes reasonix load
+  # zero skills while every text-level check still passes — a silent broken
+  # install, which is precisely what this gate exists to catch. Deliberately
+  # NOT folded into rx_config_registered: install_reasonix uses that predicate
+  # to decide whether to print "add ... to [skills].paths", and that note would
+  # be wrong for a path that IS registered.
+  if [ ! -d "$ROOT/shared/skills" ]; then
+    fail "reasonix config.toml registers $ROOT/shared/skills, which is not a directory"
+    info "  fix: restore the directory, or point [skills].paths in $RX_CONFIG at the real one"
+    return
+  fi
+  ok "reasonix config.toml [skills].paths registers shared/skills"
 }
 
 verify_reasonix() {

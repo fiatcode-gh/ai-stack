@@ -5,11 +5,10 @@
  * user's ccstatusline segments (git branch/changes, model, thinking effort,
  * context length), painted in pi's own theme slots so the bar shares one palette
  * with the widgets stacked above it (see COLORS), plus provider-aware
- * usage quotas that follow the active model: MiniMax Token Plan block + weekly
- * gauges via HTTP on a `minimax` model, Z.ai GLM Coding Plan gauges via HTTP on a
- * `zai` model, Codex Plus plan usage via a `curl` poll of the usage endpoint
- * on an `openai-codex` model, DeepSeek credit balance via HTTP on a `deepseek`
- * model, and no right-hand group on any other provider.
+ * usage quotas that follow the active model: Codex Plus plan usage via a
+ * `curl` poll of the usage endpoint on an `openai-codex` model, DeepSeek
+ * credit balance via HTTP on a `deepseek` model, and no right-hand group on
+ * any other provider.
  * Single line, left/right justified; degrades full -> compact -> two lines as
  * the terminal narrows, never dropping a segment. The stats row shows session
  * token totals plus the cache-hit rate as a session average and per current
@@ -113,7 +112,12 @@ export function formatTokens(n: number, compact = false): string {
 	return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
-/** Usage percent REMAINING (MiniMax's convention). Full "66.0%", compact "66%". */
+/**
+ * Usage percent REMAINING. A provider that reports percent CONSUMED is
+ * inverted at the reader boundary — its parser applies the `100 -` before the
+ * value ever reaches a `QuotaWindow` (see `parseCodexUsage`) — so this only
+ * ever formats a remaining figure. Full "66.0%", compact "66%".
+ */
 export function formatUsage(remainingPercent: number, compact = false): string {
 	return compact ? `${Math.round(remainingPercent)}%` : `${remainingPercent.toFixed(1)}%`;
 }
@@ -150,10 +154,10 @@ export function parseNumstat(stdout: string): { added: number; removed: number }
 /**
  * One provider usage window, normalized to percent REMAINING.
  *
- * `endMs` is nullable because Z.ai omits `nextResetTime` on a bucket whose
- * consumption is 0 — a window that rolled over unused has no reset scheduled.
- * A null means "reset time unknown", not "expired": the renderer drops that
- * countdown and keeps the percentage.
+ * `endMs` is nullable because the provider payload may carry no reset stamp:
+ * `parseCodexUsage` treats `reset_at` as OPTIONAL and yields `endMs: null`
+ * when it is absent or non-numeric. A null means "reset time unknown", not
+ * "expired": the renderer drops that countdown and keeps the percentage.
  */
 export interface QuotaWindow {
 	remainingPct: number;
@@ -169,7 +173,7 @@ export interface CreditBalance {
 /**
  * A provider's usage/entitlement payload, provider-shaped:
  * - `windows` — percent-remaining gauges with optional reset countdowns
- *   (MiniMax, Z.ai, Codex).
+ *   (Codex).
  * - `credit` — one or more dollar-amount balances (DeepSeek).
  * The renderer switches on `kind`; `QuotaState`, `QuotaFetch` and
  * `applyFetch` carry it opaquely.
@@ -178,38 +182,11 @@ export type Quota =
 	| { kind: "windows"; windows: QuotaWindow[] }
 	| { kind: "credit"; balances: CreditBalance[] };
 
-/** Parse MiniMax Token Plan remains JSON; null on any fault. */
-export function parseMinimaxQuota(json: string): Quota | null {
-	try {
-		const data = JSON.parse(json);
-		const row = data?.model_remains?.find((m: { model_name?: string }) => m.model_name === "general");
-		if (!row) return null;
-		const fields = [
-			row.current_interval_remaining_percent,
-			row.end_time,
-			row.current_weekly_remaining_percent,
-			row.weekly_end_time,
-		];
-		if (fields.some((v) => typeof v !== "number")) return null;
-		return {
-			kind: "windows",
-			windows: [
-				{ remainingPct: row.current_interval_remaining_percent, endMs: row.end_time },
-				{ remainingPct: row.current_weekly_remaining_percent, endMs: row.weekly_end_time },
-			],
-		};
-	} catch {
-		return null;
-	}
-}
-
 /** One quota-refresh attempt, classified. `fatal` will not fix itself. */
 export type QuotaFetch =
 	| { kind: "ok"; quota: Quota }
 	| { kind: "fatal"; full: string; compact: string }
 	| { kind: "transient" };
-
-export const MINIMAX_NO_KEY: QuotaFetch = { kind: "fatal", full: "minimax key missing", compact: "no key" };
 
 /** pi's credential store directory: `$PI_AUTH_DIR`, else `~/.pi/agent`; null when neither exists. */
 function authDir(env: NodeJS.ProcessEnv): string | null {
@@ -234,11 +211,6 @@ export function readAuthKey(env: NodeJS.ProcessEnv, readFile: (path: string) => 
 	}
 }
 
-/** MiniMax's Token Plan key from pi's auth store — see `readAuthKey`. */
-export function readMinimaxKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	return readAuthKey(env, readFile, "minimax");
-}
-
 /**
  * Shared HTTP classification for the key-authed quota endpoints. A null
  * status means the request, timeout, or body read failed before a response
@@ -256,19 +228,6 @@ export function classifyProviderFetch(
 	if (status !== 200) return { kind: "transient" };
 	const quota = parse(body);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
-}
-
-/** Classify a MiniMax Token Plan remains HTTP attempt — see `classifyProviderFetch`. */
-export function readMinimaxFetch(status: number | null, body: string): QuotaFetch {
-	return classifyProviderFetch(status, body, parseMinimaxQuota, { full: "minimax auth failed", compact: "minimax auth" });
-}
-
-/** No zai credential in auth.json — raised by the dispatcher before any HTTP call. */
-export const ZAI_NO_KEY: QuotaFetch = { kind: "fatal", full: "zai key missing", compact: "no key" };
-
-/** Classify a Z.ai quota HTTP attempt — see `classifyProviderFetch`. */
-export function readZaiFetch(status: number | null, body: string): QuotaFetch {
-	return classifyProviderFetch(status, body, parseZaiQuota, { full: "zai auth failed", compact: "zai auth" });
 }
 
 /** What the right-hand group currently knows. `none` = provider has no quota source. */
@@ -292,65 +251,27 @@ export function applyFetch(prev: QuotaState, next: QuotaFetch): QuotaState {
 	return { kind: "unavailable", full: "quota unavailable", compact: "quota ?" };
 }
 
-/** Z.ai limit buckets: unit 3 = rolling 5-hour window, unit 6 = weekly. */
-const ZAI_INTERVAL_UNIT = 3;
-const ZAI_WEEKLY_UNIT = 6;
-
 /** Finite number or null — string digits must NOT slip through arithmetic. */
 function finiteNumber(v: unknown): number | null {
 	return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 /**
- * Parse `GET /api/monitor/usage/quota/limit`; null on any fault.
- *
- * Z.ai reports percent CONSUMED where MiniMax reports percent REMAINING, so each
- * bucket is converted with `100 - percentage`. Storing it raw would render
- * "30%" weekly as "30% left" when it means "70% left" — a silently inverted
- * gauge, worse than no gauge at all.
- *
- * `nextResetTime` is OPTIONAL: Z.ai omits it on a bucket whose `percentage` is
- * 0, because a window that rolled over unused has no reset scheduled. Treat an
- * absent one as unknown rather than failing the parse — requiring it threw away
- * the whole reading (both windows) the moment the 5-hour window went idle.
- * `percentage` itself stays mandatory; without it the bucket says nothing.
- */
-export function parseZaiQuota(json: string): Quota | null {
-	try {
-		const limits = JSON.parse(json)?.data?.limits;
-		if (!Array.isArray(limits)) return null;
-		const bucket = (unit: number) =>
-			limits.find((l: { type?: string; unit?: number }) => l?.type === "TOKENS_LIMIT" && l?.unit === unit);
-		const interval = bucket(ZAI_INTERVAL_UNIT);
-		const weekly = bucket(ZAI_WEEKLY_UNIT);
-		if (!interval || !weekly) return null;
-		const ip = finiteNumber(interval.percentage);
-		const wp = finiteNumber(weekly.percentage);
-		if (ip === null || wp === null) return null;
-		// absent/garbage nextResetTime -> null (unknown), not a parse failure
-		return {
-			kind: "windows",
-			windows: [
-				{ remainingPct: 100 - ip, endMs: finiteNumber(interval.nextResetTime) },
-				{ remainingPct: 100 - wp, endMs: finiteNumber(weekly.nextResetTime) },
-			],
-		};
-	} catch {
-		return null;
-	}
-}
-
-/**
  * Parse `GET chatgpt.com/backend-api/codex/usage`; null on any fault.
  *
  * Codex reports percent CONSUMED (`used_percent`) where the gauge stores
- * REMAINING — flipped with `100 -`, like Z.ai. `reset_at` is epoch SECONDS
- * where MiniMax/Z.ai use milliseconds; unconverted it renders a ~55-year countdown.
+ * REMAINING — flipped with `100 -`. `reset_at` is epoch SECONDS where
+ * `QuotaWindow.endMs` is epoch MILLISECONDS; left unconverted the stamp is
+ * short by a factor of 1000 — a ~55-year error — which lands every reset far
+ * in the past, so `buildGroups` marks the window permanently stale and
+ * `compactDuration` clamps its countdown to "0m". The `* 1000` below is
+ * load-bearing.
  *
  * `reset_at` is OPTIONAL: no captured payload covers a fresh/idle window, and
- * requiring an ignorable field is exactly the mistake that broke the Z.ai
- * parser when its 5-hour window went idle. `used_percent` stays mandatory on
- * `primary_window` (a window without it says nothing); a malformed
+ * a field the provider may legitimately omit must never be required — doing so
+ * throws away an otherwise-valid reading the moment that state occurs.
+ * `used_percent` stays mandatory on `primary_window` (a window without it
+ * says nothing); a malformed
  * `secondary_window` is dropped rather than failing the whole reading. The
  * Plus plan currently sends `secondary_window: null` — a single weekly window.
  * `credits`, `spend_control`, `plan_type` etc. are tolerated and ignored.
@@ -410,11 +331,6 @@ export function parseDeepseekBalance(json: string): Quota | null {
 	}
 }
 
-/** The zai API key from pi's auth store — see `readAuthKey`. */
-export function readZaiKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
-	return readAuthKey(env, readFile, "zai");
-}
-
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
 export const DEEPSEEK_NO_KEY: QuotaFetch = { kind: "fatal", full: "deepseek key missing", compact: "no key" };
 
@@ -445,7 +361,7 @@ export type CodexCredential =
 
 /**
  * The openai-codex oauth entry from pi's own credential store — same file and
- * conventions as `readZaiKey`, plus an expiry check against the entry's
+ * conventions as `readDeepseekKey`, plus an expiry check against the entry's
  * `expires` epoch-ms stamp. `accountId` absent is tolerated (header omitted)
  * rather than fatal — requiring a field the endpoint may not need would be
  * another unsampled-state assumption.
@@ -715,8 +631,6 @@ export function makeGenerationGuard(): { begin: () => number; isCurrent: (token:
 
 const POLL_MS = 60_000; // quota refresh
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
-const QUOTA_URL = "https://api.z.ai/api/monitor/usage/quota/limit";
-const MINIMAX_QUOTA_URL = "https://www.minimax.io/v1/token_plan/remains";
 const FETCH_TIMEOUT_MS = 8_000;
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage";
 const DEEPSEEK_BALANCE_URL = "https://api.deepseek.com/user/balance";
@@ -726,17 +640,16 @@ const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wed
 /**
  * URL + auth-header shape per key-authed quota endpoint. Pure and exported so
  * the header contract is unit-testable; the default export's shared fetcher
- * consumes it. All three are GETs with no body — no Content-Type (the old
- * per-provider fetchers sent one out of cargo-culting, not need).
+ * consumes it. The single remaining entry is a GET with no body, so it carries
+ * no Content-Type; a further provider would widen the key union below and
+ * should follow the same shape.
  */
 export interface QuotaHttpSource {
 	url: string;
 	buildHeaders: (key: string) => Record<string, string>;
 }
 
-export const QUOTA_HTTP: Record<"minimax" | "zai" | "deepseek", QuotaHttpSource> = {
-	minimax: { url: MINIMAX_QUOTA_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
-	zai: { url: QUOTA_URL, buildHeaders: (key) => ({ Authorization: key, "Accept-Language": "en-US,en" }) },
+export const QUOTA_HTTP: Record<"deepseek", QuotaHttpSource> = {
 	deepseek: { url: DEEPSEEK_BALANCE_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
 };
 
@@ -812,8 +725,6 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	};
 
-	const fetchMinimax = () => fetchProviderQuota(QUOTA_HTTP.minimax, readMinimaxKey, MINIMAX_NO_KEY, readMinimaxFetch);
-	const fetchZai = () => fetchProviderQuota(QUOTA_HTTP.zai, readZaiKey, ZAI_NO_KEY, readZaiFetch);
 	const fetchDeepseek = () => fetchProviderQuota(QUOTA_HTTP.deepseek, readDeepseekKey, DEEPSEEK_NO_KEY, readDeepseekFetch);
 
 	// Codex usage rides a curl child process because Cloudflare accepts curl's
@@ -856,8 +767,8 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			child.stdin?.end();
 		});
 
-	// Never throws: every fault resolves into a QuotaFetch variant. `fetchMinimax`
-	// and `fetchZai` are already guarded internally, but an unexpected rejection
+	// Never throws: every fault resolves into a QuotaFetch variant. `fetchDeepseek`
+	// and `fetchCodex` are already guarded internally, but an unexpected rejection
 	// from either is caught right here at the single fold site, rather than
 	// duplicated into both fetchers, and folded in as `transient` exactly like a
 	// timeout. This matters because `session_start` awaits this via
@@ -874,11 +785,11 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	const refreshQuota = async () => {
 		const token = quotaGuard.begin();
 		const p = provider;
-		if (p !== "minimax" && p !== "zai" && p !== "openai-codex" && p !== "deepseek") {
+		if (p !== "openai-codex" && p !== "deepseek") {
 			quotaState = { kind: "none" };
 			return;
 		}
-		const fetched = await (p === "minimax" ? fetchMinimax() : p === "zai" ? fetchZai() : p === "deepseek" ? fetchDeepseek() : fetchCodex()).catch(
+		const fetched = await (p === "deepseek" ? fetchDeepseek() : fetchCodex()).catch(
 			(): QuotaFetch => ({ kind: "transient" }),
 		);
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight

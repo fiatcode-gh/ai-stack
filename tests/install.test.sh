@@ -61,7 +61,9 @@ make_fixture_repo() { # $1 dir  rest = opt-in bundles: reasonix | skills | pi
         printf '{}\n' > "$fxdir/pi/web-search.example.json"
         ;;
       *)
-        echo "make_fixture_repo: unknown bundle '$fxbundle'" >&2
+        # `exit 1` skips the summary block, so incrementing $fail here would be
+        # inert — the FAIL: prefix is what names the failure in the output.
+        echo "FAIL: make_fixture_repo: unknown bundle '$fxbundle'" >&2
         exit 1
         ;;
     esac
@@ -341,6 +343,16 @@ HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note2.out" 2>&1
 assert "note suppressed when config.toml already registers the path" \
   sh -c "! grep -qF 'note: add' \"$TMP/note2.out\""
 
+# The note is a pure read + info, never a write, so --dry-run must still show
+# it: it is the one line telling the user about a step install cannot perform.
+DRYNOTE_HOME="$TMP/drynote-home"
+mkdir -p "$DRYNOTE_HOME"
+HOME="$DRYNOTE_HOME" "$SCRIPT" install --reasonix --dry-run > "$TMP/drynote.out" 2>&1
+assert "install --dry-run still prints the [skills].paths note" \
+  grep -qF "note: add $ROOT/shared/skills" "$TMP/drynote.out"
+assert "install --dry-run wrote nothing while printing the note" \
+  sh -c "test ! -e \"$DRYNOTE_HOME/.reasonix\""
+
 # --- Sweep-05 Task 5: rx config matching hardening ---
 CMT_HOME="$TMP/cmt-home"
 mkdir -p "$CMT_HOME"
@@ -469,6 +481,37 @@ expect_rc 0 "single-quoted TOML literal-string form of the real path is accepted
 printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills/\"]" > "$T8_HOME/.reasonix/config.toml"
 expect_rc 0 "trailing-slash spelling of the real path is accepted" \
   env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
+
+# --- Sweep-10 Task 3: a registered path that does not exist on disk must FAIL.
+# Text-matching the config.toml line is not enough: reasonix loads zero skills
+# from a missing directory, so a green verify here is a false all-clear. The
+# fixture repo deliberately omits the `skills` bundle, so shared/skills is
+# absent while config.toml still names it.
+MISSFX_HOME="$TMP/missfx-home"
+MISSFX_REPO="$MISSFX_HOME/repo"
+make_fixture_repo "$MISSFX_REPO" reasonix
+HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" install --reasonix >/dev/null
+printf '%s\n' '[skills]' "paths = [\"$MISSFX_REPO/shared/skills\"]" \
+  > "$MISSFX_HOME/.reasonix/config.toml"
+expect_rc 1 "registered skills path that does not exist is rejected" \
+  env HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" verify --reasonix
+mkdir -p "$MISSFX_REPO/shared/skills"
+expect_rc 0 "same config.toml passes once the registered path exists" \
+  env HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" verify --reasonix
+
+# --- Sweep-10 Task 4a: a DANGLING symlink must be healed, not rejected.
+# link()'s guard is `[ -e ] && [ ! -L ]`. On a dangling link `-e` is false
+# (it follows the link to a missing target), so the guard does not fire and
+# `ln -sfn` re-points it. That healing is a property of `-e`, not of the
+# `! -L` arm — this assertion pins it so a future rewrite of the predicate
+# cannot silently turn healing into a hard failure.
+DANGLE_HOME="$TMP/dangle-home"
+mkdir -p "$DANGLE_HOME/.pi/agent"
+ln -s "$DANGLE_HOME/nonexistent-target" "$DANGLE_HOME/.pi/agent/AGENTS.md"
+expect_rc 0 "install heals a dangling AGENTS.md symlink instead of failing" \
+  env HOME="$DANGLE_HOME" "$SCRIPT" install --pi
+assert "healed AGENTS.md points at the repo GLOBAL.md" \
+  sh -c "[ \"\$(readlink -f \"$DANGLE_HOME/.pi/agent/AGENTS.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
 
 # --- Sweep-05 Task 9: malformed (non-array) value for extensions/skills/
 # packages in settings.json must fail LOUDLY naming the offending key, not

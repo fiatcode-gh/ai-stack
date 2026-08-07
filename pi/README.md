@@ -119,12 +119,8 @@ Alongside the skills, pi/ carries the harness glue:
 
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
-  length, and **provider-aware** usage gauges. On a `minimax` model it shows
-  MiniMax Token Plan block + weekly quota from
-  `www.minimax.io/v1/token_plan/remains`, authenticated with pi's stored MiniMax
-  key; on a `zai` model, GLM Coding Plan 5-hour + weekly quota from
-  `api.z.ai/api/monitor/usage/quota/limit`;
-  on an `openai-codex` model, Codex Plus plan usage (a single weekly window)
+  length, and **provider-aware** usage gauges. On an `openai-codex` model,
+  Codex Plus plan usage (a single weekly window)
   from `chatgpt.com/backend-api/codex/usage` — fetched through a `curl` child
   process because Cloudflare accepts curl's TLS fingerprint but challenges
   Node's, with the auth headers fed over stdin so the token never reaches
@@ -134,32 +130,24 @@ Alongside the skills, pi/ carries the harness glue:
   `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
   environment variable. On any other provider — including `qwen-token-plan`,
-  which has no API-key-reachable quota endpoint — no usage segments at all.
-  Percentages are always **remaining**, normalized across all providers —
-  Z.ai and Codex report _consumed_, so their numbers are inverted at the
-  reader boundary (and Codex's reset epoch converts seconds → ms). Faults
-  name their own fix instead of rendering an empty gap (`minimax key missing`,
-  `minimax auth failed`, `zai key missing`, `codex login missing`, `codex token
-expired`, `curl missing`, `deepseek key missing`, `deepseek auth failed`),
+  which has no API-key-reachable quota endpoint — no usage segments at all;
+  this repo's `settings.example.json` sets `defaultProvider` to
+  `openai-codex`, while the live `~/.pi/agent/settings.json` uses `deepseek`.
+  Percentages are always **remaining** — Codex reports _consumed_, so its
+  numbers are inverted at the reader boundary (and Codex's reset epoch
+  converts seconds → ms). DeepSeek reports no percentage at all, only a
+  balance. Faults
+  name their own fix instead of rendering an empty gap (`codex login missing`,
+  `codex token expired`, `codex auth failed`, `curl missing`,
+  `deepseek key missing`, `deepseek auth failed`),
   and a transient failure — including a Cloudflare
   challenge — keeps the last known values behind a `~`. Degrades full →
   compact → two lines as the terminal narrows, never dropping a segment. The
   stats row shows session token totals with the cache-hit rate as a session
   average plus the current turn — `CH72.0% (turn 90.0%)`, compact `CH72% T90%`;
   the turn rate accumulates per user request and resets on the next one.
-  pi-specific because all four quota sources are, so it lives here — not in
+  pi-specific because both quota sources are, so it lives here — not in
   the shared doctrine.
-
-  > **Two of those four gauges are currently dead code.** `minimax` and `zai`
-  > are no longer authenticated on this harness, and `qwen-token-plan` has no
-  > gauge — so in practice the right-hand group renders on `openai-codex` and on
-  > `deepseek` (the default provider in the live `~/.pi/agent/settings.json`;
-  > this repo's `settings.example.json` sets `defaultProvider` to
-  > `openai-codex`). The MiniMax and Z.ai fetchers, key
-  > readers and fault
-  > labels are described above because they are still in the file; they are kept
-  > deliberately until the provider set settles, then removed in one pass. See
-  > `../docs/superpowers/plans/2026-07-30-two-provider-ladder-collapse.md`.
 
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins

@@ -71,8 +71,8 @@ async function makeHarness() {
 	let branch = [];
 	let factory = null;
 	const ctx = {
-		// NOT one of {minimax, zai, openai-codex, deepseek}: refreshQuota
-		// must take its no-network early return.
+		// NOT one of {openai-codex, deepseek}: refreshQuota must take its
+		// no-network early return.
 		model: { provider: "qwen-token-plan", id: "qwen-token-plan/qwen3.8-max", name: "Qwen3.8 Max" },
 		sessionManager: { getEntries: () => entries, getBranch: () => branch },
 		getContextUsage: () => undefined,

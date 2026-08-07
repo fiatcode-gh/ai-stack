@@ -12,23 +12,15 @@ import {
 	formatCredit,
 	prettyModel,
 	parseNumstat,
-	parseMinimaxQuota,
 	classifyProviderFetch,
 	QUOTA_HTTP,
-	readMinimaxFetch,
-	readMinimaxKey,
 	readAuthKey,
-	MINIMAX_NO_KEY,
 	DEEPSEEK_NO_KEY,
-	parseZaiQuota,
 	parseDeepseekBalance,
 	parseCodexUsage,
-	readZaiKey,
 	readDeepseekKey,
 	readCodexToken,
-	readZaiFetch,
 	readDeepseekFetch,
-	ZAI_NO_KEY,
 	CODEX_NO_LOGIN,
 	CODEX_TOKEN_EXPIRED,
 	curlConfig,
@@ -46,8 +38,6 @@ import {
 } from "../pi/extensions/statusline.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const minimaxFixtures = path.join(here, "fixtures/minimax");
-const minimaxMid = readFileSync(path.join(minimaxFixtures, "token-plan-remains-mid-window.json"), "utf8");
 const throws = () => { throw new Error("ENOENT"); };
 
 let n = 0;
@@ -117,40 +107,13 @@ check("formatCredit zero", formatCredit({ currency: "USD", amount: 0 }) === "$0.
 
 // prettyModel
 check("model prefers name", prettyModel({ name: "Opus 4.8", id: "x" }) === "Opus 4.8");
-check("model strips provider prefix", prettyModel({ id: "minimax/MiniMax-M3" }) === "MiniMax-M3");
+check("model strips provider prefix", prettyModel({ id: "deepseek/deepseek-v3.2" }) === "deepseek-v3.2");
 check("model undefined", prettyModel(undefined) === "no model");
 
 // parseNumstat
 check("numstat sums", JSON.stringify(parseNumstat("4\t5\tfile\n2\t0\tother\n")) === JSON.stringify({ added: 6, removed: 5 }));
 check("numstat binary rows zero", JSON.stringify(parseNumstat("-\t-\timg.png\n")) === JSON.stringify({ added: 0, removed: 0 }));
 check("numstat empty", JSON.stringify(parseNumstat("")) === JSON.stringify({ added: 0, removed: 0 }));
-
-// parseMinimaxQuota
-const QUOTA_JSON = JSON.stringify({
-	model_remains: [
-		{ model_name: "general", current_interval_remaining_percent: 66, end_time: 1784091600000, current_weekly_remaining_percent: 23, weekly_end_time: 1784505600000 },
-		{ model_name: "video", current_interval_remaining_percent: 100, end_time: 1, current_weekly_remaining_percent: 100, weekly_end_time: 1 },
-	],
-});
-
-const q = parseMinimaxQuota(QUOTA_JSON);
-check("quota picks general row", q && q.kind === "windows" && q.windows.length === 2 && q.windows[0].remainingPct === 66 && q.windows[1].remainingPct === 23);
-check("quota end epochs", q && q.kind === "windows" && q.windows[0].endMs === 1784091600000 && q.windows[1].endMs === 1784505600000);
-check("quota malformed json -> null", parseMinimaxQuota("{not json") === null);
-check("quota no general row -> null", parseMinimaxQuota(JSON.stringify({ model_remains: [{ model_name: "video" }] })) === null);
-
-check("minimax direct fixture parses to two windows", (() => {
-	const q = parseMinimaxQuota(minimaxMid);
-	return q?.kind === "windows" && q.windows.length === 2;
-})());
-check("minimax direct fixture keeps remaining percentages and epoch-ms resets", (() => {
-	const q = parseMinimaxQuota(minimaxMid);
-	return q && q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[0].endMs === 1785319200000 &&
-		q.windows[1].remainingPct === 98 && q.windows[1].endMs === 1785715200000;
-})());
-
-check("MINIMAX_NO_KEY has a plain missing-key label", MINIMAX_NO_KEY.kind === "fatal" &&
-	MINIMAX_NO_KEY.full === "minimax key missing" && MINIMAX_NO_KEY.compact === "no key");
 
 // buildGroups / layout
 const plain = (toks) => toks.map((t) => t.text).join("");
@@ -225,17 +188,17 @@ check("layout gap==1 boundary stays full one line", gap1.length === 1 && gap1[0]
 // compact ladder, not just the raw rightFull/rightCompact token arrays — the
 // design doc's testing list promises this explicitly.
 const unavailLeft = [{ text: "left", color: null }];
-const unavailFull = [{ text: "minimax auth failed", color: null }];
-const unavailCompact = [{ text: "minimax auth", color: null }];
+const unavailFull = [{ text: "deepseek auth failed", color: null }];
+const unavailCompact = [{ text: "deepseek auth", color: null }];
 const unavailGroups = { leftFull: unavailLeft, leftCompact: unavailLeft, rightFull: unavailFull, rightCompact: unavailCompact };
 
-const unavailWide = layout(unavailGroups, 25, meas, trunc, plainPaint);
-check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("minimax auth failed")));
+const unavailWide = layout(unavailGroups, 26, meas, trunc, plainPaint);
+check("layout unavailable: full label rendered on a wide line", unavailWide.some((l) => l.includes("deepseek auth failed")));
 
-const unavailNarrow = layout(unavailGroups, 14, meas, trunc, plainPaint);
+const unavailNarrow = layout(unavailGroups, 15, meas, trunc, plainPaint);
 check(
 	"layout unavailable: compact label rendered on a narrow line",
-	unavailNarrow.some((l) => l.includes("minimax auth")) && !unavailNarrow.some((l) => l.includes("minimax auth failed")),
+	unavailNarrow.some((l) => l.includes("deepseek auth")) && !unavailNarrow.some((l) => l.includes("deepseek auth failed")),
 );
 
 // sumTokenStats / buildStatsLine
@@ -264,62 +227,6 @@ check("statsline full adds turn CH in parens", buildStatsLine(st, turnSt) === "�
 check("statsline compact adds terse turn CH", buildStatsLine(st, turnSt, true) === "↑300 ↓60 R900 W50 CH72% T90%");
 check("statsline turn with null hitRate adds no turn part", buildStatsLine(st, { input: 0, output: 5, cacheRead: 0, cacheWrite: 0, hitRate: null }) === "↑300 ↓60 R900 W50 CH72.0%");
 check("statsline turn CH shows even when session CH is absent", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 50, hitRate: null }, turnSt) === "↑100 W50 (turn 90.0%)");
-
-// parseZaiQuota — note Z.ai reports percent CONSUMED; we store REMAINING.
-const ZAI_JSON = JSON.stringify({
-	code: 200,
-	success: true,
-	data: {
-		level: "lite",
-		limits: [
-			{ type: "TIME_LIMIT", unit: 5, number: 1, usage: 100, remaining: 100, percentage: 0, nextResetTime: 1787592784986 },
-			{ type: "TOKENS_LIMIT", unit: 3, number: 5, percentage: 3, nextResetTime: 1785218214275 },
-			{ type: "TOKENS_LIMIT", unit: 6, number: 1, percentage: 30, nextResetTime: 1785519184998 },
-		],
-	},
-});
-
-const z = parseZaiQuota(ZAI_JSON);
-check("zai interval consumed 3 -> 97 remaining", z && z.kind === "windows" && z.windows[0].remainingPct === 97);
-check("zai weekly consumed 30 -> 70 remaining", z && z.kind === "windows" && z.windows[1].remainingPct === 70);
-check("zai reset epochs", z && z.kind === "windows" && z.windows[0].endMs === 1785218214275 && z.windows[1].endMs === 1785519184998);
-
-const zaiWith = (limits) => JSON.stringify({ data: { limits } });
-check(
-	"zai missing interval bucket -> null",
-	parseZaiQuota(zaiWith([{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 1 }])) === null,
-);
-check(
-	"zai missing weekly bucket -> null",
-	parseZaiQuota(zaiWith([{ type: "TOKENS_LIMIT", unit: 3, percentage: 3, nextResetTime: 1 }])) === null,
-);
-check(
-	"zai TIME_LIMIT only -> null",
-	parseZaiQuota(zaiWith([{ type: "TIME_LIMIT", unit: 5, percentage: 0, nextResetTime: 1 }])) === null,
-);
-check("zai malformed json -> null", parseZaiQuota("{not json") === null);
-check("zai no limits array -> null", parseZaiQuota(JSON.stringify({ data: {} })) === null);
-check(
-	"zai non-numeric percentage -> null",
-	parseZaiQuota(
-		zaiWith([
-			{ type: "TOKENS_LIMIT", unit: 3, percentage: "3", nextResetTime: 1 },
-			{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 2 },
-		]),
-	) === null,
-);
-check(
-	"zai boundary 0 consumed -> 100 remaining, 100 consumed -> 0 remaining",
-	(() => {
-		const b = parseZaiQuota(
-			zaiWith([
-				{ type: "TOKENS_LIMIT", unit: 3, percentage: 0, nextResetTime: 1 },
-				{ type: "TOKENS_LIMIT", unit: 6, percentage: 100, nextResetTime: 2 },
-			]),
-		);
-		return b && b.kind === "windows" && b.windows[0].remainingPct === 100 && b.windows[1].remainingPct === 0;
-	})(),
-);
 
 // parseCodexUsage — codex reports percent CONSUMED (flip to remaining) and
 // reset_at in epoch SECONDS (convert to ms). The Plus plan exposes a single
@@ -369,13 +276,12 @@ check("codex credits/spend_control absent entirely -> still parses", parseCodexU
 // readAuthKey — the one parameterized reader behind the per-provider wrappers.
 const authJson = (obj) => () => JSON.stringify(obj);
 check("readAuthKey reads an arbitrary provider's key", readAuthKey({ HOME: "/h" }, authJson({ moonshot: { type: "api_key", key: "msk-1" } }), "moonshot") === "msk-1");
-check("readAuthKey missing provider entry -> null", readAuthKey({ HOME: "/h" }, authJson({ zai: { key: "zk" } }), "moonshot") === null);
+check("readAuthKey missing provider entry -> null", readAuthKey({ HOME: "/h" }, authJson({ deepseek: { key: "dk" } }), "moonshot") === null);
 
-// One parameterized sweep replaces three byte-identical reader blocks: each
-// wrapper must target its own JSON key and share readAuthKey's fault behavior.
+// One parameterized sweep over the per-provider wrappers: each must target its
+// own JSON key and share readAuthKey's fault behavior. Only one wrapper is left,
+// but the loop stays so a re-added provider is covered by construction.
 for (const { label, read } of [
-	{ label: "minimax", read: readMinimaxKey },
-	{ label: "zai", read: readZaiKey },
 	{ label: "deepseek", read: readDeepseekKey },
 ]) {
 	const entry = (e) => () => JSON.stringify({ [label]: e, other: { type: "api_key", key: "nope" } });
@@ -393,19 +299,6 @@ for (const { label, read } of [
 	check(`${label} key non-string -> null`, read({ HOME: "/h" }, entry({ key: 42 })) === null);
 	check(`${label} key empty string -> null`, read({ HOME: "/h" }, entry({ key: "" })) === null);
 }
-
-// classifyProviderFetch — the shared status ladder behind the per-provider
-// classifiers. Labels and parser are injected.
-check("classifyProviderFetch 401 -> fatal with the injected labels", (() => {
-	const f = classifyProviderFetch(401, "", parseZaiQuota, { full: "x auth failed", compact: "x auth" });
-	return f.kind === "fatal" && f.full === "x auth failed" && f.compact === "x auth";
-})());
-check("classifyProviderFetch 200 runs the injected parser", (() => {
-	const f = classifyProviderFetch(200, ZAI_JSON, parseZaiQuota, { full: "x", compact: "x" });
-	return f.kind === "ok" && f.quota.kind === "windows";
-})());
-
-check("ZAI_NO_KEY is the fatal missing-credential marker", ZAI_NO_KEY.kind === "fatal" && ZAI_NO_KEY.full === "zai key missing" && ZAI_NO_KEY.compact === "no key");
 
 // parseDeepseekBalance / readDeepseekFetch / readDeepseekKey — DeepSeek is
 // credit-based: GET /user/balance returns one entry per currency, total as a
@@ -464,13 +357,23 @@ check("deepseek empty balance_infos -> null", parseDeepseekBalance(JSON.stringif
 check("deepseek missing balance_infos -> null", parseDeepseekBalance(JSON.stringify({ is_available: true })) === null);
 check("deepseek malformed json -> null", parseDeepseekBalance("{not json") === null);
 
-// One parameterized sweep replaces three structurally identical classifier
-// blocks: labels and parser are per-provider, the status ladder is shared.
+// classifyProviderFetch — the shared status ladder behind the per-provider
+// classifiers. Labels and parser are injected, so this asserts the ladder
+// itself, not any one provider's wrapper. Sequenced after DS_BALANCE because
+// it feeds that payload to the injected parser.
+check("classifyProviderFetch 401 -> fatal with the injected labels", (() => {
+	const f = classifyProviderFetch(401, "", parseDeepseekBalance, { full: "x auth failed", compact: "x auth" });
+	return f.kind === "fatal" && f.full === "x auth failed" && f.compact === "x auth";
+})());
+check("classifyProviderFetch 200 runs the injected parser", (() => {
+	const f = classifyProviderFetch(200, DS_BALANCE, parseDeepseekBalance, { full: "x", compact: "x" });
+	return f.kind === "ok" && f.quota.kind === "credit" && f.quota.balances[0].amount === 4.28;
+})());
+
+// One parameterized sweep over the per-provider classifier wrappers: labels and
+// parser are per-provider, the status ladder is shared. Only one wrapper is
+// left, but the loop stays so a re-added provider is covered by construction.
 for (const { label, read, valid, okCheck } of [
-	{ label: "minimax", read: readMinimaxFetch, valid: minimaxMid,
-		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 98 && q.windows[1].endMs === 1785715200000 },
-	{ label: "zai", read: readZaiFetch, valid: ZAI_JSON,
-		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 97 },
 	{ label: "deepseek", read: readDeepseekFetch, valid: DS_BALANCE,
 		okCheck: (q) => q.kind === "credit" && q.balances[0].amount === 4.28 },
 ]) {
@@ -483,10 +386,10 @@ for (const { label, read, valid, okCheck } of [
 		return f.kind === "fatal" && f.full === `${label} auth failed` && f.compact === `${label} auth`;
 	})());
 	check(`${label} HTTP 403 -> fatal auth failed`, read(403, "").kind === "fatal");
-	// Named one-by-one rather than bundled through .every(): before the dedup,
-	// zai's and deepseek's equivalents were individually named, so bundling
-	// would have made a regression on any single status surface as one generic
-	// FAIL that does not say which status broke.
+	// Named one-by-one rather than bundled through .every(): bundling would
+	// surface a regression on any single status as one generic FAIL that does
+	// not say WHICH status broke, and each of these is a distinct real failure
+	// mode (bad payload, billing, rate limit, outage, timeout).
 	for (const [what, fetched] of [
 		["malformed 200", read(200, "{not json")],
 		["402", read(402, "")],
@@ -499,16 +402,6 @@ for (const { label, read, valid, okCheck } of [
 
 // QUOTA_HTTP — the pure URL+headers table the default export's shared quota
 // fetcher consumes. GET requests carry no body, so no Content-Type.
-check("QUOTA_HTTP minimax: Bearer auth, no Content-Type on a GET", (() => {
-	const h = QUOTA_HTTP.minimax.buildHeaders("mk");
-	return QUOTA_HTTP.minimax.url === "https://www.minimax.io/v1/token_plan/remains" &&
-		h.Authorization === "Bearer mk" && !("Content-Type" in h);
-})());
-check("QUOTA_HTTP zai: raw key plus Accept-Language, no Content-Type", (() => {
-	const h = QUOTA_HTTP.zai.buildHeaders("zk");
-	return QUOTA_HTTP.zai.url === "https://api.z.ai/api/monitor/usage/quota/limit" &&
-		h.Authorization === "zk" && h["Accept-Language"] === "en-US,en" && !("Content-Type" in h);
-})());
 check("QUOTA_HTTP deepseek: Bearer auth, no Content-Type", (() => {
 	const h = QUOTA_HTTP.deepseek.buildHeaders("dk");
 	return QUOTA_HTTP.deepseek.url === "https://api.deepseek.com/user/balance" &&
@@ -523,11 +416,11 @@ const Q1 = { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000 }, 
 const Q2 = { kind: "windows", windows: [{ remainingPct: 10, endMs: 2_000_000 }, { remainingPct: 5, endMs: 200_000_000 }] };
 const OK1 = { kind: "ok", quota: Q1 };
 const TRANSIENT = { kind: "transient" };
-const FATAL = { kind: "fatal", full: "minimax auth failed", compact: "minimax auth" };
+const FATAL = { kind: "fatal", full: "deepseek auth failed", compact: "deepseek auth" };
 
 check("applyFetch ok replaces none", (() => { const s = applyFetch({ kind: "none" }, OK1); return s.kind === "ok" && s.quota === Q1; })());
 check("applyFetch ok replaces stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, { kind: "ok", quota: Q2 }); return s.kind === "ok" && s.quota === Q2; })());
-check("applyFetch fatal DISCARDS cached quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, FATAL); return s.kind === "unavailable" && s.full === "minimax auth failed" && !("quota" in s); })());
+check("applyFetch fatal DISCARDS cached quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, FATAL); return s.kind === "unavailable" && s.full === "deepseek auth failed" && !("quota" in s); })());
 check("applyFetch transient over ok -> stale keeps quota", (() => { const s = applyFetch({ kind: "ok", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
 check("applyFetch transient over stale -> stays stale", (() => { const s = applyFetch({ kind: "stale", quota: Q1 }, TRANSIENT); return s.kind === "stale" && s.quota === Q1; })());
 check("applyFetch transient over none -> unavailable", (() => { const s = applyFetch({ kind: "none" }, TRANSIENT); return s.kind === "unavailable" && s.full === "quota unavailable" && s.compact === "quota ?"; })());
@@ -541,8 +434,8 @@ const OKQ = { kind: "ok", quota: Q1 };
 check("ok renders gauges unprefixed", withQuota(OKQ) === "66.0% 16m | 23.0% 1d3h46m");
 check("stale prefixes a tilde", withQuota({ kind: "stale", quota: Q1 }).startsWith("~66.0%"));
 check("stale compact also prefixed", withQuotaCompact({ kind: "stale", quota: Q1 }).startsWith("~66%"));
-check("unavailable renders full label", withQuota({ kind: "unavailable", full: "minimax auth failed", compact: "minimax auth" }) === "minimax auth failed");
-check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable", full: "minimax auth failed", compact: "minimax auth" }) === "minimax auth");
+check("unavailable renders full label", withQuota({ kind: "unavailable", full: "deepseek auth failed", compact: "deepseek auth" }) === "deepseek auth failed");
+check("unavailable renders compact label", withQuotaCompact({ kind: "unavailable", full: "deepseek auth failed", compact: "deepseek auth" }) === "deepseek auth");
 check("none renders empty right group", buildGroups({ ...snap, quota: { kind: "none" } }).rightFull.length === 0);
 check("ok past first-window reset downgrades to stale", withQuota(OKQ, Q1.windows[0].endMs + 1).startsWith("~"));
 check("ok exactly at first-window reset is not yet stale", withQuota(OKQ, Q1.windows[0].endMs).startsWith("66.0%"));
@@ -626,28 +519,6 @@ check("guard: interleaved async — only the later-started operation's token is 
 	return a.current === false && b.current === true;
 })());
 
-// Z.ai omits nextResetTime on a TOKENS_LIMIT bucket whose percentage is 0 — a
-// window that has rolled over unused has no reset scheduled. Every capture taken
-// while building this extension was mid-window, so the field looked mandatory and
-// its absence threw away an otherwise-valid reading. Real payload, verbatim.
-const zaiFreshWindow = readFileSync(path.join(here, "fixtures/zai/quota-fresh-window.json"), "utf8");
-
-const zf = parseZaiQuota(zaiFreshWindow);
-check("zai fresh window parses despite the missing nextResetTime", zf?.kind === "windows");
-check("zai fresh window: 0 consumed -> 100 remaining", zf && zf.kind === "windows" && zf.windows[0].remainingPct === 100);
-check("zai fresh window: interval reset unknown -> null", zf && zf.kind === "windows" && zf.windows[0].endMs === null);
-check("zai fresh window: weekly still fully populated", zf && zf.kind === "windows" && zf.windows[1].remainingPct === 51 && zf.windows[1].endMs === 1785519184998);
-check("zai fresh window classifies ok, not transient", readZaiFetch(200, zaiFreshWindow).kind === "ok");
-
-// a bucket missing `percentage` is genuinely unusable — still null
-check(
-	"zai missing percentage (not just the reset) -> null",
-	parseZaiQuota(JSON.stringify({ data: { limits: [
-		{ type: "TOKENS_LIMIT", unit: 3, nextResetTime: 1 },
-		{ type: "TOKENS_LIMIT", unit: 6, percentage: 30, nextResetTime: 2 },
-	] } })) === null,
-);
-
 // rendering with an unknown reset: percentage stays, the countdown drops out
 const unknownReset = { kind: "windows", windows: [{ remainingPct: 100, endMs: null }, { remainingPct: 51, endMs: 200_000_000 }] };
 const rNull = plain(buildGroups({ ...snap, quota: { kind: "ok", quota: unknownReset }, now: 0 }).rightFull);
@@ -675,7 +546,7 @@ check(
 // and "missing" are distinct fatals because the fixes differ: expired
 // self-heals on the next codex turn (pi refreshes the store); missing needs
 // pi /login.
-const codexAuth = (entry) => () => JSON.stringify({ "openai-codex": entry, zai: { type: "api_key", key: "zk" } });
+const codexAuth = (entry) => () => JSON.stringify({ "openai-codex": entry, deepseek: { type: "api_key", key: "dk" } });
 const T_NOW = 1_000_000;
 
 check("codex token ok", (() => {
@@ -700,7 +571,7 @@ check("codex accountId absent -> tolerated as null", (() => {
 	return c.kind === "ok" && c.accountId === null;
 })());
 check("codex no openai-codex entry -> login missing", (() => {
-	const c = readCodexToken({ HOME: "/h" }, authJson({ zai: { key: "zk" } }), T_NOW);
+	const c = readCodexToken({ HOME: "/h" }, authJson({ deepseek: { key: "dk" } }), T_NOW);
 	return c.kind === "fatal" && c.full === "codex login missing" && c.compact === "no login";
 })());
 check("codex non-string access -> login missing", readCodexToken({ HOME: "/h" }, codexAuth({ access: 42 }), T_NOW).kind === "fatal");
@@ -812,7 +683,7 @@ check(
 );
 const gCredit = buildGroups({ ...snap, quota: { kind: "ok", quota: CREDIT } });
 check("credit token uses the usage slot", gCredit.rightFull.some((t) => t.text === "$4.28" && t.color === COLORS.usage));
-const gUnavail = buildGroups({ ...snap, quota: { kind: "unavailable", full: "zai auth failed", compact: "zai auth" } });
+const gUnavail = buildGroups({ ...snap, quota: { kind: "unavailable", full: "deepseek auth failed", compact: "deepseek auth" } });
 check("unavailable label uses the unavailable slot", gUnavail.rightFull[0].color === COLORS.unavailable);
 const gStale = buildGroups({ ...snap, quota: { kind: "stale", quota: snap.quota.quota } });
 check("stale marker uses the stale slot", gStale.rightFull[0].text === "~" && gStale.rightFull[0].color === COLORS.stale);
