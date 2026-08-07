@@ -315,5 +315,80 @@ check("default export is a function", typeof statusline === "function");
 	h.dispose();
 }
 
+// ---- Task 3a: tick's requestRender throw must not escape the interval ----
+// poll's callback is a promise chain ending in `.catch(() => {})`; tick's
+// is a plain synchronous callback with no such guard, so a throwing
+// tui.requestRender() would be an unhandled exception on the LIVE footer,
+// not only a stale one. The real setInterval fires on a 30s clock (TICK_MS),
+// far too slow to wait out here, so this intercepts global.setInterval during
+// footer mount to capture the tick callback itself — identified by its own 30s
+// clock, not by capture position (see below) — and invokes it directly and
+// synchronously, proving the callback body swallows the throw without waiting
+// on or depending on the real timer ever firing.
+//
+// The fake handles setInterval returns here are plain objects, not real
+// Timeouts, so dispose()'s clearInterval() calls receive them. That is
+// harmless: clearInterval ignores a value that is not a live timer. The two
+// assertions below therefore pin BOTH that the throw is swallowed AND that
+// requestRender was actually called — without the second, deleting the
+// requestRender() call from tick entirely would leave this check green.
+{
+	const h = await makeHarness();
+	const ctx = {
+		model: { provider: "yet-another", id: "yet-another/m", name: "M" },
+		sessionManager: { getEntries: () => [], getBranch: () => [] },
+		getContextUsage: () => undefined,
+		ui: { setFooter: (f) => { factory = f; } },
+	};
+	let factory = null;
+	await h.handlers.session_start({}, ctx);
+
+	let renderCalls = 0;
+	const tui = {
+		requestRender: () => {
+			renderCalls++;
+			throw new Error("render blew up");
+		},
+	};
+	const theme = { fg: (_slot, text) => text };
+	const footerData = { getGitBranch: () => null, onBranchChange: () => () => {} };
+
+	const originalSetInterval = global.setInterval;
+	const captured = [];
+	global.setInterval = (fn, ms) => {
+		captured.push({ fn, ms });
+		return { fake: captured.length };
+	};
+
+	let footer;
+	try {
+		footer = factory(tui, theme, footerData);
+	} finally {
+		global.setInterval = originalSetInterval;
+	}
+
+	check("footer mount captured exactly poll + tick intervals", captured.length === 2);
+	// Select tick by its OWN interval (TICK_MS = 30_000, vs poll's 60_000)
+	// rather than by capture position: picking captured[1] would silently
+	// start testing poll -- whose promise chain already .catch()es -- if the
+	// two setInterval calls were ever reordered, and the check would then
+	// pass no matter what tick does.
+	const tickEntries = captured.filter((c) => c.ms === 30_000);
+	check("exactly one captured interval runs on the 30s tick clock", tickEntries.length === 1);
+	const tickCallback = tickEntries[0].fn;
+
+	let threw = false;
+	try {
+		tickCallback();
+	} catch {
+		threw = true;
+	}
+	check("tick's throwing requestRender does not propagate out of the interval callback", !threw);
+	check("tick actually called requestRender (so the swallow is not vacuous)", renderCalls === 1);
+
+	footer.dispose();
+	h.dispose();
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

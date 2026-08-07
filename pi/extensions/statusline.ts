@@ -933,15 +933,27 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 				tui.requestRender();
 			});
 			const poll = setInterval(() => void refreshQuota().then(() => tui.requestRender()).catch(() => {}), POLL_MS);
-			const tick = setInterval(() => tui.requestRender(), TICK_MS);
+			const tick = setInterval(() => {
+				try {
+					tui.requestRender();
+				} catch {
+					// Swallow the same way poll's promise chain does: a throw inside
+					// a setInterval callback is an unhandled exception, and this
+					// fires on the LIVE footer, not only a stale one.
+				}
+			}, TICK_MS);
 			return {
 				dispose() {
 					unsubBranch();
 					clearInterval(poll);
 					clearInterval(tick);
-					// Only release the handle THIS footer installed: a stale
-					// dispose (old footer torn down after a new one mounted)
-					// must not kill the fresh footer's re-renders.
+					// Only release the handle THIS footer installed. On the
+					// installed pi (verified against pi-coding-agent 0.84.0),
+					// setExtensionFooter disposes the old footer BEFORE invoking
+					// the new factory, so "old footer torn down after a new one
+					// mounted" has no code path here — this guard is
+					// defence-in-depth against a host that reorders, not a fix
+					// for observed behaviour.
 					if (requestRender === mine) requestRender = null;
 				},
 				invalidate() {},
@@ -981,13 +993,14 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	});
 
 	// pi fires session_tree only from /tree navigation — rewind, undo, and
-	// branch-summary (verified against pi-coding-agent 0.83.0: one emission
-	// site, inside navigateTree). Subagent dispatch does NOT fire it, despite
-	// what pi/docs/FIELD-TEST-REPORT-I.md claims. That matters here: the
-	// unconditional reset below is only safe because this event cannot arrive
-	// mid-turn and discard usage the current turn legitimately accumulated.
-	// Neither message_start nor session_start fires alongside it, so without
-	// this handler both stats variables keep
+	// branch-summary (verified against pi-coding-agent 0.83.0, re-verified on
+	// the installed 0.84.0: one emission site, inside navigateTree). Subagent
+	// dispatch does NOT fire it — pi/docs/FIELD-TEST-REPORT-I.md's I-1 bullet
+	// once claimed otherwise and now carries the correction and its evidence.
+	// That matters here: the unconditional reset below is only safe because
+	// this event cannot arrive mid-turn and discard usage the current turn
+	// legitimately accumulated. Neither message_start nor session_start fires
+	// alongside it, so without this handler both stats variables keep
 	// describing a turn/session state a rewind just discarded. A rewound turn
 	// has no accumulated usage, exactly as session_start treats a fresh
 	// session; the session total is re-derived from the CURRENT entries via

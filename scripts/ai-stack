@@ -2,6 +2,9 @@
 # ai-stack — install/verify the ai-stack deployment into the pi and reasonix
 # harness config dirs. Idempotent and re-runnable. Linux (GNU readlink -f).
 # Repo root is derived from this script's location, so the checkout may move.
+# node is required for the pi settings.json merge in merge_pi_settings and
+# the check in check_pi_settings; both guard for its absence (install_pi
+# calls need_node before merging; check_pi_settings has its own fail).
 #
 #   scripts/ai-stack install [--pi|--reasonix] [--dry-run]
 #   scripts/ai-stack verify  [--pi|--reasonix]

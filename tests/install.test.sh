@@ -33,6 +33,40 @@ render_expected() { # $1 source  $2 dest — mirror the install-time checkout-pa
     }
   ' "$1" > "$2"
 }
+make_fixture_repo() { # $1 dir  rest = opt-in bundles: reasonix | skills | pi
+  # Common core, shared by every fixture-repo scaffold below: a copied-script
+  # technique so ROOT derives from the fixture, not the real checkout, plus
+  # the GLOBAL.md every install/verify path touches.
+  fxdir=$1; shift
+  mkdir -p "$fxdir/scripts" "$fxdir/shared/agents"
+  cp "$SCRIPT" "$fxdir/scripts/ai-stack"
+  # cp already preserves $SCRIPT's executable bit (verified: cp'd copies of a
+  # chmod +x source stay 755 on this filesystem), so this chmod is a no-op in
+  # practice. Kept explicit so the invocation-by-path technique below is
+  # self-evident without relying on that cp behaviour.
+  chmod +x "$fxdir/scripts/ai-stack"
+  printf 'fixture GLOBAL\n' > "$fxdir/shared/agents/GLOBAL.md"
+  for fxbundle in "$@"; do
+    case "$fxbundle" in
+      reasonix)
+        mkdir -p "$fxdir/reasonix"
+        printf 'fixture REASONIX\n' > "$fxdir/reasonix/REASONIX.md"
+        printf '{}\n' > "$fxdir/reasonix/settings.example.json"
+        ;;
+      skills)
+        mkdir -p "$fxdir/shared/skills"
+        ;;
+      pi)
+        mkdir -p "$fxdir/pi/agents"
+        printf '{}\n' > "$fxdir/pi/web-search.example.json"
+        ;;
+      *)
+        echo "make_fixture_repo: unknown bundle '$fxbundle'" >&2
+        exit 1
+        ;;
+    esac
+  done
+}
 
 # --- Task 1: skeleton ---
 expect_rc 2 "no subcommand exits 2" run
@@ -198,10 +232,25 @@ printf '%s\n' '{}' > "$TMP/.pi/agent/settings.json"
 run install --pi
 
 # --- Sweep-05 Task 1: node guard ---
-# A PATH directory containing every tool the script needs EXCEPT node.
+# A PATH directory used only for the `install --pi` / `verify --pi` node-guard
+# runs below, EXCEPT node itself. It is NOT "every tool the script needs":
+# `mktemp`/`rm` (ensure_tmp/cleanup_tmp) are absent because neither run reaches
+# the scratch-dir path at all. The other entries are listed defensively, not
+# because each is required — only `sh` (the `#!/usr/bin/env sh` shebang lookup
+# under this overridden PATH), `dirname`, and `readlink` (HERE/ROOT derivation)
+# were empirically confirmed load-bearing: removing any one of those reddens
+# the two assertions below, removing any of the rest does not.
+#
+# "Not required" is not the same as "not reached". `install --pi` does exit at
+# need_node before touching anything else, but `verify --pi` does NOT stop at
+# its node check: check_pi_settings calls `fail` and then `return 0`, so
+# verify_pi carries on into check_pi_websearch, whose `cmp -s` does run. So
+# `cmp` is reached and simply is not load-bearing — a missing `cmp` there
+# fails its own check, which cannot change an exit code the node failure has
+# already set to 1.
 FAKEBIN="$TMP/fakebin"
 mkdir -p "$FAKEBIN"
-for t in sh dirname mkdir ln cp cmp cat readlink sed awk grep; do
+for t in sh dirname mkdir ln cp cmp cat readlink awk; do
   ln -s "$(command -v "$t")" "$FAKEBIN/$t"
 done
 NONODE_HOME="$TMP/nonode-home"
@@ -267,12 +316,7 @@ mkdir -p "$RXFIX/var_home/u"
 ln -s "var_home/u" "$RXFIX/home_u"
 RXFIX_HOME="$RXFIX/home_u"
 FIXTURE_REPO="$RXFIX_HOME/repo"
-mkdir -p "$FIXTURE_REPO/scripts" "$FIXTURE_REPO/reasonix" "$FIXTURE_REPO/shared/agents" "$FIXTURE_REPO/shared/skills"
-cp "$SCRIPT" "$FIXTURE_REPO/scripts/ai-stack"
-chmod +x "$FIXTURE_REPO/scripts/ai-stack"
-printf 'fixture REASONIX\n' > "$FIXTURE_REPO/reasonix/REASONIX.md"
-printf '{}\n' > "$FIXTURE_REPO/reasonix/settings.example.json"
-printf 'fixture GLOBAL\n' > "$FIXTURE_REPO/shared/agents/GLOBAL.md"
+make_fixture_repo "$FIXTURE_REPO" reasonix skills
 HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" install --reasonix >/dev/null
 printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$RXFIX_HOME/.reasonix/config.toml"
 expect_rc 0 "reasonix config.toml ~/-form matches when HOME is a logical (symlinked) path" \
@@ -316,11 +360,7 @@ expect_rc 0 "uncommented paths line still accepted" \
 # Pure parameter expansion cannot be confused by any character in $HOME.
 HASH_HOME="$TMP/ho#me"
 HASH_REPO="$HASH_HOME/repo"
-mkdir -p "$HASH_REPO/scripts" "$HASH_REPO/shared/agents" "$HASH_REPO/shared/skills" "$HASH_REPO/reasonix"
-cp "$SCRIPT" "$HASH_REPO/scripts/ai-stack"
-printf '%s\n' '# fixture GLOBAL.md' > "$HASH_REPO/shared/agents/GLOBAL.md"
-printf '%s\n' '# fixture REASONIX.md' > "$HASH_REPO/reasonix/REASONIX.md"
-printf '%s\n' '{}' > "$HASH_REPO/reasonix/settings.example.json"
+make_fixture_repo "$HASH_REPO" reasonix skills
 HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" install --reasonix >/dev/null
 printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$HASH_HOME/.reasonix/config.toml"
 expect_rc 0 "valid ~/-form accepted when HOME contains '#'" \
@@ -333,10 +373,9 @@ expect_rc 1 "wrong ~/-form still rejected when HOME contains '#'" \
 # 6a: fixture repo whose settings.example.json has no skills/packages keys.
 # ROOT derives from the script's location, so a copied script sees the fixture.
 FR="$TMP/fakeroot"
-mkdir -p "$FR/scripts" "$FR/pi/agents" "$FR/shared/agents" "$FR/reasonix"
-cp "$SCRIPT" "$FR/scripts/ai-stack"
-printf '%s\n' '# fixture GLOBAL.md' > "$FR/shared/agents/GLOBAL.md"
-printf '%s\n' '{}' > "$FR/pi/web-search.example.json"
+make_fixture_repo "$FR" pi
+# pi/settings.example.json content here is unique to this site (a dummy
+# extension entry to exercise the merge-fabrication check below).
 printf '%s\n' '{"extensions":["~/x/ai-stack/pi/extensions/dummy.ts"]}' > "$FR/pi/settings.example.json"
 FR_HOME="$TMP/fakeroot-home"
 mkdir -p "$FR_HOME"
@@ -362,12 +401,7 @@ assert "second install run reports settings up-to-date" \
 # Fixture repo (copied-script technique, as used above) so a chmod'd source
 # file only ever affects this scratch tree, never the real repo.
 LEAKFR="$TMP/leakroot"
-mkdir -p "$LEAKFR/scripts" "$LEAKFR/reasonix" "$LEAKFR/shared/agents"
-cp "$SCRIPT" "$LEAKFR/scripts/ai-stack"
-chmod +x "$LEAKFR/scripts/ai-stack"
-printf 'fixture REASONIX\n' > "$LEAKFR/reasonix/REASONIX.md"
-printf '{}\n' > "$LEAKFR/reasonix/settings.example.json"
-printf 'fixture GLOBAL\n' > "$LEAKFR/shared/agents/GLOBAL.md"
+make_fixture_repo "$LEAKFR" reasonix
 LEAK_HOME="$TMP/leak-home"
 mkdir -p "$LEAK_HOME"
 # A dedicated TMPDIR makes the script's mktemp scratch area observable.
