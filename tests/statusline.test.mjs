@@ -34,7 +34,6 @@ import {
 	curlConfig,
 	splitCurlOutput,
 	readCodexFetch,
-	CODEX_AUTH_FAILED,
 	CURL_MISSING,
 	CODEX_UA,
 	applyFetch,

@@ -133,6 +133,15 @@ export interface Catalog {
 /**
  * Keyed by `Model.provider`. Only the providers authenticated on this harness
  * appear; every other provider deliberately has no entry.
+ *
+ * `deepseek` is the case that looks like an oversight and is not. It is
+ * authenticated AND the harness default, yet has no entry BY CHOICE
+ * (2026-08-07): its sessions are meant to stay single-tier, so `buildLadder`
+ * takes the uncurated path and every dispatch runs on the session's own model
+ * via the single-model directive. Do not add a `deepseek` catalog to "fix"
+ * dispatches all landing on one rung — that IS the intent, decided per
+ * provider. This is also why `7fb4033`'s note about restoring the deleted
+ * two-rung doctrine branch still has no pending consumer.
  */
 export const CATALOGS: Record<string, Catalog> = {
 	"openai-codex": {
