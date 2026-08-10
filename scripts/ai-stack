@@ -1,48 +1,31 @@
 #!/usr/bin/env sh
-# ai-stack — install/verify the ai-stack deployment into the pi and reasonix
-# harness config dirs. Idempotent and re-runnable. Linux (GNU readlink -f).
+# ai-stack — install/verify the ai-stack deployment into the pi harness config
+# dir. Idempotent and re-runnable. Linux (GNU readlink -f).
 # Repo root is derived from this script's location, so the checkout may move.
-# node is required for the pi settings.json merge in merge_pi_settings and
-# the check in check_pi_settings; both guard for its absence (install_pi
-# calls need_node before merging; check_pi_settings has its own fail).
+# node is required for the pi settings.json merge in merge_pi_settings and the
+# checks in check_pi_settings / check_pi_skills_paths; all three guard for its
+# absence (install_pi calls need_node before merging; the checks each fail).
 #
-#   scripts/ai-stack install [--pi|--reasonix] [--dry-run]
-#   scripts/ai-stack verify  [--pi|--reasonix]
+# Pi is the only tenant, so there is no tenant selection: `--pi` is accepted as
+# a no-op spelling of the default (it predates the reasonix drop and stays for
+# existing invocations). Claude Code is not installed from here — it reads
+# shared/ through its own local marketplace.
+#
+#   scripts/ai-stack install [--pi] [--dry-run]
+#   scripts/ai-stack verify  [--pi]
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
 ROOT=$(readlink -f "$ROOT")
 
-# Single script-level scratch dir + single EXIT trap. Do NOT add per-function
-# traps: POSIX sh has one trap per signal per shell, so a second `trap … EXIT`
-# would silently replace this one and whichever function ran first would leak.
-AI_TMP=""
-cleanup_tmp() {
-  if [ -n "$AI_TMP" ]; then rm -rf "$AI_TMP"; fi
-}
-trap cleanup_tmp EXIT
-
-ensure_tmp() { # create the scratch dir lazily, on first use — must not run in
-  # a command substitution subshell or the AI_TMP assignment is lost.
-  if [ -z "$AI_TMP" ]; then AI_TMP=$(mktemp -d); fi
-}
-
 PI_DIR="$HOME/.pi/agent"
 PI_WEB_DIR="$HOME/.pi"
-RX_DIR="$HOME/.reasonix"
 
 GLOBAL_MD="$ROOT/shared/agents/GLOBAL.md"
 PI_AGENTS_SRC="$ROOT/pi/agents"
 PI_SETTINGS_EX="$ROOT/pi/settings.example.json"
 PI_WEB_EX="$ROOT/pi/web-search.example.json"
-RX_REASONIX_MD="$ROOT/reasonix/REASONIX.md"
-RX_SETTINGS_EX="$ROOT/reasonix/settings.example.json"
-RX_CONFIG="$RX_DIR/config.toml"
-
-# Literal checkout path used inside the reasonix example files; rendered to
-# the derived $ROOT at install/verify time so a moved checkout keeps working.
-RX_PATH_LITERAL='~/Development/Projects/fiatcode/ai-stack'
 
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
@@ -68,12 +51,11 @@ link() { # $1 target  $2 linkname — refuse to clobber a real file or directory
 
 usage() {
   cat <<'EOF'
-usage: ai-stack {install|verify} [--pi|--reasonix] [--dry-run]
+usage: ai-stack {install|verify} [--pi] [--dry-run]
 
-  install    symlink/copy/merge the repo into the harness config dirs (idempotent)
+  install    symlink/merge the repo into the pi harness config dir (idempotent)
   verify     check the deployment matches the repo; exit 1 on any failure
-  --pi       only the pi harness (~/.pi)
-  --reasonix only the reasonix harness (~/.reasonix)
+  --pi       the pi harness (~/.pi) — the only tenant, so this is the default
   --dry-run  install only: print what would be done without writing
 EOF
 }
@@ -105,68 +87,6 @@ install_pi() {
     info "web-search.json up-to-date"
   else
     info "left $PI_WEB_DIR/web-search.json as-is (differs from example — pi's /curator may have rewritten it; not clobbered)"
-  fi
-}
-
-copy_if_differs() { # $1 dry  $2 source  $3 dest  $4 display name for source (optional)
-  src_label=${4:-$2}
-  if [ -f "$3" ] && cmp -s "$2" "$3"; then
-    info "up-to-date: $3"
-    return
-  fi
-  # Reuse the plain .bak name normally. If a .bak already exists and differs
-  # from what we're about to overwrite, a plain reuse would destroy a still-
-  # relevant backup (e.g. a user customization) on a second differing
-  # install — so timestamp the new backup instead. `date` has one-second
-  # granularity: two collisions within the same second reuse one name, an
-  # acceptable limitation for this human-facing safety net.
-  bak="$3.bak"
-  if [ -f "$3" ] && [ -f "$3.bak" ] && ! cmp -s "$3" "$3.bak"; then
-    bak="$3.bak.$(date +%Y%m%d%H%M%S)"
-  fi
-  if [ "$1" = 1 ]; then
-    if [ -f "$3" ]; then info "cp $3 $bak"; fi
-    info "cp $src_label $3"
-  else
-    if [ -f "$3" ]; then
-      cp "$3" "$bak"
-      info "backed up $3 -> $bak"
-    fi
-    cp "$2" "$3"
-    info "copied $src_label -> $3"
-  fi
-}
-
-render_rx() { # $1 source file — print its content with RX_PATH_LITERAL replaced by $ROOT
-  LIT="$RX_PATH_LITERAL" SUB="$ROOT" awk '
-    {
-      line = $0; out = ""
-      while ((i = index(line, ENVIRON["LIT"])) > 0) {
-        out = out substr(line, 1, i - 1) ENVIRON["SUB"]
-        line = substr(line, i + length(ENVIRON["LIT"]))
-      }
-      print out line
-    }
-  ' "$1"
-}
-
-install_reasonix() {
-  dry=$1
-  if [ "$dry" = 1 ]; then
-    info "mkdir -p $RX_DIR"
-  else
-    mkdir -p "$RX_DIR"
-  fi
-  ensure_tmp
-  rendered_md="$AI_TMP/install-REASONIX.md"
-  rendered_settings="$AI_TMP/install-settings.json"
-  render_rx "$RX_REASONIX_MD" > "$rendered_md"
-  render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
-  copy_if_differs "$dry" "$rendered_md" "$RX_DIR/REASONIX.md" "$RX_REASONIX_MD (rendered)"
-  copy_if_differs "$dry" "$rendered_settings" "$RX_DIR/settings.json" "$RX_SETTINGS_EX (rendered)"
-  copy_if_differs "$dry" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
-  if ! rx_config_registered; then
-    info "note: add $ROOT/shared/skills to [skills].paths in $RX_CONFIG — run 'scripts/ai-stack verify' for the exact line"
   fi
 }
 
@@ -321,118 +241,76 @@ check_pi_websearch() {
   fi
 }
 
+check_pi_skills_paths() {
+  # check_pi_settings proves settings.json NAMES every example skills entry; it
+  # says nothing about the disk. A registered path that is absent (or is a file)
+  # makes pi load zero skills from it while every text-level check still passes
+  # — a silently broken install, which is what this gate exists to catch. Each
+  # entry is resolved through the same ~/ -> $ROOT rendering install applies, so
+  # both spellings of the path are checked against the same directory.
+  if ! command -v node >/dev/null 2>&1; then
+    fail "node not found (needed to check registered skills paths)"
+    return 0
+  fi
+  missing=$(node - "$PI_SETTINGS_EX" "$ROOT" <<'JS'
+const fs = require('fs');
+const [exPath, root] = process.argv.slice(2);
+const ex = JSON.parse(fs.readFileSync(exPath, 'utf8'));
+const atRoot = p => p.replace(/^~\/[^]*?\/ai-stack(?=\/|$)/, root);
+const entries = Array.isArray(ex.skills) ? ex.skills : [];
+for (const e of entries) {
+  const p = atRoot(e);
+  let ok = false;
+  try { ok = fs.statSync(p).isDirectory(); } catch { ok = false; }
+  if (!ok) console.log(p);
+}
+JS
+  ) || { fail "could not read pi settings example to check skills paths"; return 0; }
+  if [ -n "$missing" ]; then
+    printf '%s\n' "$missing" | while IFS= read -r m; do
+      [ -n "$m" ] || continue
+      printf '  FAIL: pi settings.json registers %s, which is not a directory\n' "$m"
+    done
+    # The subshell above cannot update CHECKS/FAILS, so account for the whole
+    # group as one failed check here rather than losing the count to the pipe.
+    CHECKS=$((CHECKS+1)); FAILS=$((FAILS+1))
+    info "  fix: restore the directory, or correct the skills entry in pi/settings.example.json and re-run install"
+    return
+  fi
+  ok "pi settings.json skills paths all exist on disk"
+}
+
 verify_pi() {
   check_symlink "pi AGENTS.md -> shared/agents/GLOBAL.md" "$PI_DIR/AGENTS.md" "$GLOBAL_MD"
   check_symlink "pi agents/ -> pi/agents" "$PI_DIR/agents" "$PI_AGENTS_SRC"
   check_pi_settings
+  check_pi_skills_paths
   check_pi_websearch
-}
-
-check_copy() { # $1 label  $2 source  $3 deployed
-  if [ -f "$3" ]; then
-    if cmp -s "$2" "$3"; then ok "$1"; else fail "$1 (differs — run install)"; fi
-  else
-    fail "$1 (missing — run install)"
-  fi
-}
-
-rx_config_registered() {
-  # Accept both the absolute and the ~/ form of the skills path.
-  want1="$ROOT/shared/skills"
-  # ROOT is physical (readlink -f'd above), so the $HOME prefix we strip to
-  # build the ~/ form must be physical too, or a logical (symlinked) $HOME
-  # (e.g. Fedora Atomic's /home -> var/home) never matches and this always
-  # falls through to a bogus want2. Canonicalize locally only — $HOME itself
-  # must stay exactly as the user set it for every other consumer in this
-  # script (PI_DIR, PI_WEB_DIR, RX_DIR).
-  home_canon=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
-  want2="~/${want1#"$home_canon"/}"
-  awk -v w1="$want1" -v w2="$want2" '
-    # A whole quoted TOML array element, not a bare substring — a "paths"
-    # entry that merely CONTAINS the wanted path as a prefix (e.g. a sibling
-    # directory like shared/skills-backup) must not count as registering it.
-    # TOML quotes both ends of the element, so requiring the quote characters
-    # on both sides anchors the match to the complete element. One optional
-    # trailing slash is also accepted (an ordinary spelling of the same
-    # directory) — the closing quote must still follow immediately, so this
-    # cannot slide into matching a deeper path like shared/skills/backup.
-    function has_elem(line, w) {
-      return index(line, "\"" w "\"") || index(line, "'"'"'" w "'"'"'") ||
-        index(line, "\"" w "/\"") || index(line, "'"'"'" w "/'"'"'")
-    }
-    /^[[:space:]]*#/ { next }
-    /^\[skills\]/ { insec=1; next }
-    /^\[/ { insec=0; next }
-    insec && /paths[[:space:]]*=/ && (has_elem($0, w1) || has_elem($0, w2)) { found=1 }
-    END { exit found ? 0 : 1 }
-  ' "$RX_CONFIG" 2>/dev/null
-}
-
-check_rx_config() {
-  if ! rx_config_registered; then
-    fail "reasonix config.toml missing [skills].paths for shared/skills"
-    info "  fix: under a [skills] section in $RX_CONFIG, set:"
-    info "  paths = [\"$ROOT/shared/skills\"]"
-    return
-  fi
-  # Registration is a text match on config.toml; it says nothing about the
-  # disk. A registered path that is absent (or is a file) makes reasonix load
-  # zero skills while every text-level check still passes — a silent broken
-  # install, which is precisely what this gate exists to catch. Deliberately
-  # NOT folded into rx_config_registered: install_reasonix uses that predicate
-  # to decide whether to print "add ... to [skills].paths", and that note would
-  # be wrong for a path that IS registered.
-  if [ ! -d "$ROOT/shared/skills" ]; then
-    fail "reasonix config.toml registers $ROOT/shared/skills, which is not a directory"
-    info "  fix: restore the directory, or point [skills].paths in $RX_CONFIG at the real one"
-    return
-  fi
-  ok "reasonix config.toml [skills].paths registers shared/skills"
-}
-
-verify_reasonix() {
-  ensure_tmp
-  rendered_md="$AI_TMP/verify-REASONIX.md"
-  rendered_settings="$AI_TMP/verify-settings.json"
-  render_rx "$RX_REASONIX_MD" > "$rendered_md"
-  render_rx "$RX_SETTINGS_EX" > "$rendered_settings"
-  check_copy "reasonix REASONIX.md (rendered)" "$rendered_md" "$RX_DIR/REASONIX.md"
-  check_copy "reasonix settings.json (rendered)" "$rendered_settings" "$RX_DIR/settings.json"
-  check_copy "reasonix AGENTS.md (copy of shared/agents/GLOBAL.md)" "$GLOBAL_MD" "$RX_DIR/AGENTS.md"
-  check_rx_config
 }
 
 verify() {
   CHECKS=0; FAILS=0
-  if [ "$PI" = 1 ]; then verify_pi; fi
-  if [ "$RX" = 1 ]; then verify_reasonix; fi
-  if [ "$RX" = 1 ]; then
-    info "note: reasonix hooks load at boot — copied settings.json takes effect on next launch"
-  fi
+  verify_pi
   printf '%s checks, %s failed\n' "$CHECKS" "$FAILS"
   [ "$FAILS" -eq 0 ]
 }
 
-MODE=""; PI=0; RX=0; DRY=0
+# `--pi` is accepted and ignored: with pi the only tenant there is nothing to
+# select, and rejecting the flag would break invocations written before the
+# reasonix drop for no gain.
+MODE=""; DRY=0
 for arg in "$@"; do
   case "$arg" in
     install) MODE=install ;;
     verify)  MODE=verify ;;
-    --pi) PI=1 ;;
-    --reasonix) RX=1 ;;
+    --pi) ;;
     --dry-run) DRY=1 ;;
     *) badusage "unknown argument: $arg" ;;
   esac
 done
 [ -n "$MODE" ] || badusage "no subcommand given"
 if [ "$MODE" = verify ] && [ "$DRY" = 1 ]; then badusage "--dry-run applies to install only"; fi
-[ "$PI" = 0 ] && [ "$RX" = 0 ] && { PI=1; RX=1; }
 case "$MODE" in
-  install)
-    if [ "$PI" = 1 ]; then install_pi "$DRY"; fi
-    if [ "$RX" = 1 ]; then install_reasonix "$DRY"; fi
-    ;;
-  verify)
-    verify
-    ;;
+  install) install_pi "$DRY" ;;
+  verify)  verify ;;
 esac

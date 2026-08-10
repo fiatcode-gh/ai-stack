@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # tests/install.test.sh — exercises scripts/ai-stack against a scratch $HOME.
-# The real ~/.pi and ~/.reasonix are never touched: every run uses HOME=<tmp>.
+# The real ~/.pi is never touched: every run uses HOME=<tmp>.
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
@@ -21,19 +21,7 @@ assert() { # $1 name, rest = condition command
   if "$@"; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name"; fi
 }
 run() { HOME="$TMP" "$SCRIPT" "$@"; }
-render_expected() { # $1 source  $2 dest — mirror the install-time checkout-path rendering
-  LIT='~/Development/Projects/fiatcode/ai-stack' SUB="$ROOT" awk '
-    {
-      line = $0; out = ""
-      while ((i = index(line, ENVIRON["LIT"])) > 0) {
-        out = out substr(line, 1, i - 1) ENVIRON["SUB"]
-        line = substr(line, i + length(ENVIRON["LIT"]))
-      }
-      print out line
-    }
-  ' "$1" > "$2"
-}
-make_fixture_repo() { # $1 dir  rest = opt-in bundles: reasonix | skills | pi
+make_fixture_repo() { # $1 dir  rest = opt-in bundles: skills | pi
   # Common core, shared by every fixture-repo scaffold below: a copied-script
   # technique so ROOT derives from the fixture, not the real checkout, plus
   # the GLOBAL.md every install/verify path touches.
@@ -48,11 +36,6 @@ make_fixture_repo() { # $1 dir  rest = opt-in bundles: reasonix | skills | pi
   printf 'fixture GLOBAL\n' > "$fxdir/shared/agents/GLOBAL.md"
   for fxbundle in "$@"; do
     case "$fxbundle" in
-      reasonix)
-        mkdir -p "$fxdir/reasonix"
-        printf 'fixture REASONIX\n' > "$fxdir/reasonix/REASONIX.md"
-        printf '{}\n' > "$fxdir/reasonix/settings.example.json"
-        ;;
       skills)
         mkdir -p "$fxdir/shared/skills"
         ;;
@@ -76,12 +59,8 @@ expect_rc 2 "unknown subcommand exits 2" run bogus
 expect_rc 2 "verify --dry-run rejected" run verify --dry-run
 expect_rc 1 "verify on empty HOME fails" run verify
 run install --dry-run
-assert "dry-run creates nothing" sh -c "test ! -e \"$TMP/.pi\" && test ! -e \"$TMP/.reasonix\""
+assert "dry-run creates nothing" sh -c "test ! -e \"$TMP/.pi\""
 run install
-# Task 4's check_rx_config runs on every verify; install never writes
-# config.toml, so plant a valid [skills] one here for the earlier
-# "verify green" assertions (test-order coupling fix).
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
 assert "AGENTS.md is a symlink to GLOBAL.md" sh -c "test -L \"$TMP/.pi/agent/AGENTS.md\" && [ \"\$(readlink -f \"$TMP/.pi/agent/AGENTS.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
 assert "agents/ symlinks to pi/agents" sh -c "test -L \"$TMP/.pi/agent/agents\" && [ \"\$(readlink -f \"$TMP/.pi/agent/agents\")\" = \"$ROOT/pi/agents\" ]"
 expect_rc 0 "verify green after install" run verify
@@ -127,94 +106,9 @@ if (ext.length !== 1) { console.error("expected 1 ai-memory.ts entry, got " + ex
 if (ext[0] !== process.argv[2] + "/pi/extensions/ai-memory.ts") { console.error("entry not canonical: " + ext[0]); process.exit(1); }
 ' "$TMP/.pi/agent/settings.json" "$ROOT"
 
-# --- Task 3: reasonix copies ---
-run install
-render_expected "$ROOT/reasonix/REASONIX.md" "$TMP/expected-REASONIX.md"
-render_expected "$ROOT/reasonix/settings.example.json" "$TMP/expected-settings.json"
-assert "reasonix REASONIX.md is the rendered copy of reasonix/REASONIX.md" \
-  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
-assert "reasonix settings.json is the rendered copy of settings.example.json" \
-  cmp -s "$TMP/expected-settings.json" "$TMP/.reasonix/settings.json"
-assert "reasonix AGENTS.md is a copy of shared/agents/GLOBAL.md" \
-  cmp -s "$ROOT/shared/agents/GLOBAL.md" "$TMP/.reasonix/AGENTS.md"
-# The full reasonix deployment includes the config.toml skills registration;
-# plant it here so "verify green with reasonix installed" is a true statement.
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
-expect_rc 0 "verify green with reasonix installed" run verify
-printf '%s\n' 'corrupted' > "$TMP/.reasonix/REASONIX.md"
-expect_rc 1 "verify fails when reasonix REASONIX.md differs" run verify
-run install
-assert "install restores corrupted REASONIX.md" \
-  cmp -s "$TMP/expected-REASONIX.md" "$TMP/.reasonix/REASONIX.md"
-
-# --- Task 4: config.toml verify ---
-rm -f "$TMP/.reasonix/config.toml"
-set +e
-run verify > "$TMP/verify.out" 2>&1
-rc=$?
-set -e
-if [ "$rc" -eq 1 ] && grep -q 'paths = ' "$TMP/verify.out"; then
-  pass=$((pass+1)); echo "ok: verify fails and prints the paths fix without config.toml"
-else
-  fail=$((fail+1)); echo "FAIL: verify without config.toml (rc=$rc, fix line missing)"
-fi
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$TMP/.reasonix/config.toml"
-expect_rc 0 "verify green with correct config.toml" run verify
-
 # --- Sweep 01 Task 1: single-harness install exit codes ---
 expect_rc 0 "install --pi exits 0" run install --pi
-expect_rc 0 "install --reasonix exits 0" run install --reasonix
-expect_rc 0 "install (both) exits 0" run install
-
-# --- Sweep 01 Task 2: backup before overwriting customized reasonix files ---
-printf '%s\n' '{"my-custom-key": true}' > "$TMP/.reasonix/settings.json"
-run install --reasonix > "$TMP/backup.out" 2>&1
-assert "old customized settings.json preserved in .bak" \
-  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
-assert "new settings.json content installed over the customized one" \
-  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
-assert "install output mentions the backup" \
-  grep -q 'backed up' "$TMP/backup.out"
-assert "install output names the repo example, not a temp file" \
-  grep -q 'reasonix/settings.example.json (rendered)' "$TMP/backup.out"
-run install --reasonix
-assert "up-to-date re-run leaves the .bak untouched" \
-  grep -q 'my-custom-key' "$TMP/.reasonix/settings.json.bak"
-printf '%s\n' '{"my-custom-key-2": true}' > "$TMP/.reasonix/settings.json"
-run install --reasonix --dry-run > "$TMP/backup-dry.out" 2>&1
-assert "dry-run prints the would-be backup" \
-  grep -q '\.bak' "$TMP/backup-dry.out"
-assert "dry-run does not overwrite the customized file" \
-  grep -q 'my-custom-key-2' "$TMP/.reasonix/settings.json"
-assert "dry-run does not touch the existing .bak" \
-  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
-
-# --- Sweep 01 Task 2 fix round (Finding 1): a second differing install must
-# not clobber a .bak that already holds a different, still-relevant backup.
-# The my-custom-key-2 write above plus this install reproduce "the rendered
-# content changed again" without touching the repo's reasonix/ example files.
-run install --reasonix
-assert "second differing install leaves the original .bak untouched" \
-  grep -q '"my-custom-key": true' "$TMP/.reasonix/settings.json.bak"
-timestamped_bak=$(find "$TMP/.reasonix" -maxdepth 1 -name 'settings.json.bak.*' | head -n1)
-assert "second differing install timestamps a new backup instead of clobbering .bak" \
-  sh -c "[ -n \"$timestamped_bak\" ]"
-assert "the timestamped backup holds the second customization" \
-  grep -q '"my-custom-key-2": true' "$timestamped_bak"
-assert "the deployed file still gets updated to the current rendering" \
-  grep -q 'load-ai-memory.sh' "$TMP/.reasonix/settings.json"
-
-# --- Sweep 01 Task 3: derived repo root rendered into deployed reasonix files ---
-run install --reasonix
-assert "deployed settings.json points the hook at the derived root" \
-  grep -qF "$ROOT/shared/hooks/load-ai-memory.sh" "$TMP/.reasonix/settings.json"
-assert "deployed settings.json carries no literal example checkout path" \
-  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/settings.json\""
-assert "deployed REASONIX.md carries no literal example checkout path" \
-  sh -c "! grep -qF '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.reasonix/REASONIX.md\""
-assert "deployed REASONIX.md names the derived root" \
-  grep -qF "$ROOT" "$TMP/.reasonix/REASONIX.md"
-expect_rc 0 "verify --reasonix green on a rendered deployment" run verify --reasonix
+expect_rc 0 "install with no tenant flag exits 0" run install
 
 # --- Sweep 01 Task 4: unparseable pi settings.json must not be clobbered ---
 printf '%s\n' '{"defaultProvider": "deepseek",}' > "$TMP/.pi/agent/settings.json"
@@ -236,8 +130,9 @@ run install --pi
 # --- Sweep-05 Task 1: node guard ---
 # A PATH directory used only for the `install --pi` / `verify --pi` node-guard
 # runs below, EXCEPT node itself. It is NOT "every tool the script needs":
-# `mktemp`/`rm` (ensure_tmp/cleanup_tmp) are absent because neither run reaches
-# the scratch-dir path at all. The other entries are listed defensively, not
+# `mktemp`/`rm` are absent because the script no longer has a scratch-dir path
+# at all (it went with the reasonix rendering). The other entries are listed
+# defensively, not
 # because each is required — only `sh` (the `#!/usr/bin/env sh` shebang lookup
 # under this overridden PATH), `dirname`, and `readlink` (HERE/ROOT derivation)
 # were empirically confirmed load-bearing: removing any one of those reddens
@@ -307,80 +202,6 @@ HOME="$ALIAS_HOME2" "$SCRIPT" install --pi >/dev/null
 expect_rc 0 "verify via alias path is green after install via real path" \
   env HOME="$ALIAS_HOME2" "$TMP/repo-alias/scripts/ai-stack" verify --pi
 
-# --- Sweep-05 Task 3 fix round 1: check_rx_config's ~/-form must survive a
-# logical (symlinked) $HOME, not just a logical repo path. Scratch layout: a
-# physical home dir under one path, with a symlinked logical HOME pointing at
-# it, and a fixture repo nested inside that home so a "~/repo/..." shorthand
-# is meaningful — reproducing Fedora Atomic's /home -> var/home shape without
-# touching the real filesystem or hardcoding the real checkout path.
-RXFIX="$TMP/rxfix"
-mkdir -p "$RXFIX/var_home/u"
-ln -s "var_home/u" "$RXFIX/home_u"
-RXFIX_HOME="$RXFIX/home_u"
-FIXTURE_REPO="$RXFIX_HOME/repo"
-make_fixture_repo "$FIXTURE_REPO" reasonix skills
-HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" install --reasonix >/dev/null
-printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$RXFIX_HOME/.reasonix/config.toml"
-expect_rc 0 "reasonix config.toml ~/-form matches when HOME is a logical (symlinked) path" \
-  env HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" verify --reasonix
-# Negative direction: a ~/-form path pointing elsewhere must still be rejected.
-printf '%s\n' '[skills]' 'paths = ["~/elsewhere/shared/skills"]' > "$RXFIX_HOME/.reasonix/config.toml"
-expect_rc 1 "reasonix config.toml ~/-form pointing elsewhere is still rejected" \
-  env HOME="$RXFIX_HOME" "$FIXTURE_REPO/scripts/ai-stack" verify --reasonix
-
-# --- Sweep-05 Task 4: install surfaces the config.toml step ---
-NOTE_HOME="$TMP/note-home"
-mkdir -p "$NOTE_HOME"
-HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note.out" 2>&1
-assert "fresh install --reasonix prints the [skills].paths note" \
-  grep -qF "note: add $ROOT/shared/skills" "$TMP/note.out"
-expect_rc 1 "verify stays authoritative: still fails until config.toml is edited" \
-  env HOME="$NOTE_HOME" "$SCRIPT" verify --reasonix
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$NOTE_HOME/.reasonix/config.toml"
-expect_rc 0 "verify green once config.toml registers shared/skills" \
-  env HOME="$NOTE_HOME" "$SCRIPT" verify --reasonix
-HOME="$NOTE_HOME" "$SCRIPT" install --reasonix > "$TMP/note2.out" 2>&1
-assert "note suppressed when config.toml already registers the path" \
-  sh -c "! grep -qF 'note: add' \"$TMP/note2.out\""
-
-# The note is a pure read + info, never a write, so --dry-run must still show
-# it: it is the one line telling the user about a step install cannot perform.
-DRYNOTE_HOME="$TMP/drynote-home"
-mkdir -p "$DRYNOTE_HOME"
-HOME="$DRYNOTE_HOME" "$SCRIPT" install --reasonix --dry-run > "$TMP/drynote.out" 2>&1
-assert "install --dry-run still prints the [skills].paths note" \
-  grep -qF "note: add $ROOT/shared/skills" "$TMP/drynote.out"
-assert "install --dry-run wrote nothing while printing the note" \
-  sh -c "test ! -e \"$DRYNOTE_HOME/.reasonix\""
-
-# --- Sweep-05 Task 5: rx config matching hardening ---
-CMT_HOME="$TMP/cmt-home"
-mkdir -p "$CMT_HOME"
-HOME="$CMT_HOME" "$SCRIPT" install --reasonix >/dev/null
-printf '%s\n' '[skills]' "# paths = [\"$ROOT/shared/skills\"]" > "$CMT_HOME/.reasonix/config.toml"
-expect_rc 1 "commented-out paths line is rejected" \
-  env HOME="$CMT_HOME" "$SCRIPT" verify --reasonix
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$CMT_HOME/.reasonix/config.toml"
-expect_rc 0 "uncommented paths line still accepted" \
-  env HOME="$CMT_HOME" "$SCRIPT" verify --reasonix
-
-# --- Sweep-05 Task 5: a '#' in $HOME must not corrupt the ~/-form match ---
-# A repo living UNDER a '#'-containing $HOME. With the old sed expression
-# `s#^$HOME/##`, the '#' inside $HOME terminates the pattern early and the rest
-# begins a sed COMMENT, so the strip silently mangles want2 into garbage
-# (~/me/#me/repo/shared/skills) and a VALID ~/-form entry is falsely rejected.
-# Pure parameter expansion cannot be confused by any character in $HOME.
-HASH_HOME="$TMP/ho#me"
-HASH_REPO="$HASH_HOME/repo"
-make_fixture_repo "$HASH_REPO" reasonix skills
-HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" install --reasonix >/dev/null
-printf '%s\n' '[skills]' 'paths = ["~/repo/shared/skills"]' > "$HASH_HOME/.reasonix/config.toml"
-expect_rc 0 "valid ~/-form accepted when HOME contains '#'" \
-  env HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" verify --reasonix
-printf '%s\n' '[skills]' 'paths = ["~/somewhere-else/skills"]' > "$HASH_HOME/.reasonix/config.toml"
-expect_rc 1 "wrong ~/-form still rejected when HOME contains '#'" \
-  env HOME="$HASH_HOME" "$HASH_REPO/scripts/ai-stack" verify --reasonix
-
 # --- Sweep-05 Task 6: merge fabrication + write churn ---
 # 6a: fixture repo whose settings.example.json has no skills/packages keys.
 # ROOT derives from the script's location, so a copied script sees the fixture.
@@ -409,95 +230,24 @@ assert "second install run does not rewrite settings.json" test "$m1" = "$m2"
 assert "second install run reports settings up-to-date" \
   grep -q 'settings.json up-to-date' "$TMP/upd.out"
 
-# --- Sweep-05 Task 7: one script-level temp dir, single EXIT trap ---
-# Fixture repo (copied-script technique, as used above) so a chmod'd source
-# file only ever affects this scratch tree, never the real repo.
-LEAKFR="$TMP/leakroot"
-make_fixture_repo "$LEAKFR" reasonix
-LEAK_HOME="$TMP/leak-home"
-mkdir -p "$LEAK_HOME"
-# A dedicated TMPDIR makes the script's mktemp scratch area observable.
-LEAK_TMPDIR="$TMP/leak-tmpdir"
-mkdir -p "$LEAK_TMPDIR"
-
-# Make render_rx's source unreadable so install_reasonix dies (under set -eu)
-# after both mktemp calls but before the old trailing `rm -f` — the leak
-# window the fix must close.
-chmod 000 "$LEAKFR/reasonix/REASONIX.md"
-set +e
-HOME="$LEAK_HOME" TMPDIR="$LEAK_TMPDIR" "$LEAKFR/scripts/ai-stack" install --reasonix > "$TMP/leak.out" 2>&1
-rc=$?
-set -e
-chmod 644 "$LEAKFR/reasonix/REASONIX.md"
-leaked=$(find "$LEAK_TMPDIR" -mindepth 1 | wc -l)
-if [ "$rc" -ne 0 ] && [ "$leaked" -eq 0 ]; then
-  pass=$((pass+1)); echo "ok: failing install --reasonix leaves no orphaned temp files in TMPDIR"
-else
-  fail=$((fail+1)); echo "FAIL: failing install --reasonix leaked $leaked temp file(s) (rc=$rc)"; cat "$TMP/leak.out"
-fi
-
-# Happy path must also leave TMPDIR clean (proves the trap cleans up on
-# success too, not only on failure). Clear out whatever the failing run above
-# left behind first, so this measures only the successful run.
-rm -rf "${LEAK_TMPDIR:?}"/* 2>/dev/null || true
-HOME="$LEAK_HOME" TMPDIR="$LEAK_TMPDIR" "$LEAKFR/scripts/ai-stack" install --reasonix >/dev/null
-leaked2=$(find "$LEAK_TMPDIR" -mindepth 1 | wc -l)
-assert "successful install --reasonix also leaves TMPDIR clean" test "$leaked2" -eq 0
-
-# --- Sweep-05 Task 8: anchor config.toml [skills].paths match (whole quoted
-# element, not a substring) ---
-# The old awk test used index() — a bare substring search — so a paths entry
-# that merely CONTAINS the wanted path as a prefix (e.g. a "-backup" sibling)
-# falsely counted as registering it. The fix must match a whole quoted TOML
-# array element (double- or single-quoted) instead.
-T8_HOME="$TMP/t8-home"
-mkdir -p "$T8_HOME"
-HOME="$T8_HOME" "$SCRIPT" install --reasonix >/dev/null
-
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills-backup\"]" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 1 "config.toml entry that is only a superstring (…skills-backup) is rejected" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills\"]" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 0 "exact absolute-form entry is still accepted" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills-backup\", \"$ROOT/shared/skills\"]" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 0 "superstring entry alongside the real entry is still accepted" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared\"]" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 1 "a shorter prefix (…/shared, no /skills) is still rejected" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-printf '%s\n' '[skills]' "paths = ['$ROOT/shared/skills']" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 0 "single-quoted TOML literal-string form of the real path is accepted" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-# --- Sweep-05 Task 8 fix round 1: a trailing slash on the wanted path must
-# still be ACCEPTED. The old bare-index() code accepted this ordinary spelling
-# (reasonix treats "shared/skills/" as the same directory as "shared/skills");
-# the anchored has_elem() must not turn that into a false reject.
-printf '%s\n' '[skills]' "paths = [\"$ROOT/shared/skills/\"]" > "$T8_HOME/.reasonix/config.toml"
-expect_rc 0 "trailing-slash spelling of the real path is accepted" \
-  env HOME="$T8_HOME" "$SCRIPT" verify --reasonix
-
-# --- Sweep-10 Task 3: a registered path that does not exist on disk must FAIL.
-# Text-matching the config.toml line is not enough: reasonix loads zero skills
-# from a missing directory, so a green verify here is a false all-clear. The
-# fixture repo deliberately omits the `skills` bundle, so shared/skills is
-# absent while config.toml still names it.
-MISSFX_HOME="$TMP/missfx-home"
-MISSFX_REPO="$MISSFX_HOME/repo"
-make_fixture_repo "$MISSFX_REPO" reasonix
-HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" install --reasonix >/dev/null
-printf '%s\n' '[skills]' "paths = [\"$MISSFX_REPO/shared/skills\"]" \
-  > "$MISSFX_HOME/.reasonix/config.toml"
-expect_rc 1 "registered skills path that does not exist is rejected" \
-  env HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" verify --reasonix
-mkdir -p "$MISSFX_REPO/shared/skills"
-expect_rc 0 "same config.toml passes once the registered path exists" \
-  env HOME="$MISSFX_HOME" "$MISSFX_REPO/scripts/ai-stack" verify --reasonix
+# --- Reasonix-drop successor: the same existence gate, on the pi path.
+# Sweep 10 closed this hole for reasonix's config.toml. Pi registers the very
+# same shared/skills directory through settings.json's `skills` array, and
+# check_pi_settings only text-matches entries — so the identical false all-clear
+# was reachable through pi the whole time, and became the ONLY reachable one
+# once reasonix was dropped. The fixture omits the `skills` bundle, so
+# shared/skills is absent while settings.json still registers it.
+PIMISS_HOME="$TMP/pimiss-home"
+PIMISS_REPO="$PIMISS_HOME/repo"
+make_fixture_repo "$PIMISS_REPO" pi
+printf '%s\n' "{\"skills\":[\"$PIMISS_REPO/shared/skills\"]}" \
+  > "$PIMISS_REPO/pi/settings.example.json"
+HOME="$PIMISS_HOME" "$PIMISS_REPO/scripts/ai-stack" install --pi >/dev/null
+expect_rc 1 "pi: registered skills path that does not exist is rejected" \
+  env HOME="$PIMISS_HOME" "$PIMISS_REPO/scripts/ai-stack" verify --pi
+mkdir -p "$PIMISS_REPO/shared/skills"
+expect_rc 0 "pi: same settings.json passes once the registered path exists" \
+  env HOME="$PIMISS_HOME" "$PIMISS_REPO/scripts/ai-stack" verify --pi
 
 # --- Sweep-10 Task 4a: a DANGLING symlink must be healed, not rejected.
 # link()'s guard is `[ -e ] && [ ! -L ]`. On a dangling link `-e` is false
@@ -587,7 +337,7 @@ run install --pi >/dev/null
 # Sweep-05 Task 6/7: ROOT derives from the script's own location, so the
 # copy sees the fixture's example instead of the repo's.
 T9FR="$TMP/t9-fakeroot"
-mkdir -p "$T9FR/scripts" "$T9FR/pi/agents" "$T9FR/shared/agents" "$T9FR/reasonix"
+mkdir -p "$T9FR/scripts" "$T9FR/pi/agents" "$T9FR/shared/agents"
 cp "$SCRIPT" "$T9FR/scripts/ai-stack"
 printf '%s\n' '# fixture GLOBAL.md' > "$T9FR/shared/agents/GLOBAL.md"
 printf '%s\n' '{}' > "$T9FR/pi/web-search.example.json"
@@ -794,7 +544,7 @@ run install --pi >/dev/null
 # instead of the repo's. install_pi needs pi/web-search.example.json,
 # shared/agents/GLOBAL.md, and pi/agents/ to reach the merge at all.
 T10FR="$TMP/t10-fakeroot"
-mkdir -p "$T10FR/scripts" "$T10FR/pi/agents" "$T10FR/shared/agents" "$T10FR/reasonix"
+mkdir -p "$T10FR/scripts" "$T10FR/pi/agents" "$T10FR/shared/agents"
 cp "$SCRIPT" "$T10FR/scripts/ai-stack"
 printf '%s\n' '# fixture GLOBAL.md' > "$T10FR/shared/agents/GLOBAL.md"
 printf '%s\n' '{}' > "$T10FR/pi/web-search.example.json"

@@ -20,8 +20,7 @@ ai-stack/
 │   │   ├── frontend-design/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
-│   └── hooks/               shared loader plus the Claude session-start adapter (Reasonix wires the loader in via a SessionStart hook too)
-├── reasonix/                Reasonix-only adapter: REASONIX.md bootstrap + settings.example.json SessionStart hook (managed copies in ~/.reasonix/)
+│   └── hooks/               shared loader plus the Claude session-start adapter
 ├── pi/                      pi adapter: extensions, agent defs, settings.example.json, docs (see pi/README.md)
 ├── claude/marketplace/      Claude Code local marketplace
 │   ├── plugins/weft/
@@ -32,19 +31,18 @@ ai-stack/
 │   │   └── skills/          symlinks back into ../../../../../shared/skills/
 │   └── plugins/forgejo/
 │       └── skills/          symlinks back into ../../../../../shared/skills/
-├── scripts/                 the ai-stack install/verify CLI (pi symlinks + reasonix managed copies)
+├── scripts/                 the ai-stack install/verify CLI (pi symlinks + settings merge)
 ├── tests/                   test suite — run with `bash tests/run.sh`
 └── docs/                    specs and plans (docs/superpowers/{specs,plans}/)
 ```
 
 `shared/skills/` is the single source of truth — including the `flow-*`
-workflow set (slim superpowers-derived skills for cheap models, used by Pi
-and Reasonix; Claude Code keeps its full superpowers plugin instead). Claude
+workflow set (slim superpowers-derived skills for cheap models, used by Pi;
+Claude Code keeps its full superpowers plugin instead). Claude
 Code's marketplace paths inside this repo
 (`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to them,
 while Pi reads the whole directory in place through the settings.json `skills`
-array and Reasonix through `[skills].paths`. Edits happen in
-`shared/skills/`; every harness picks up the change.
+array. Edits happen in `shared/skills/`; every harness picks up the change.
 
 Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
 refers to the harness's native skill mechanism, and sibling-skill references
@@ -54,8 +52,8 @@ use bare names (`journal-update`, not `weft:journal-update`).
 
 `shared/agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, communication style, Context7 usage, the Flutter/Dart CI ritual, Python via `uv`, and Forgejo forge routing). Each harness reads its own native instruction file, so both paths symlink back to this one.
 
-Run `scripts/ai-stack install` to create the Pi symlinks (and the Reasonix managed
-copies); `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
+Run `scripts/ai-stack install` to create the Pi symlinks and merge its
+settings.json; `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
 `ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md`
 
 This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`$WEFT_GRAPH/pages/AI Memory.md` — typically `~/Documents/fiat-codex` — written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
@@ -124,20 +122,19 @@ Install:
 /plugin install forgejo@fiatcode
 ```
 
-### Shared skills — Pi and Reasonix
+### Shared skills
 
-No install step. The `skills` array in `pi/settings.example.json` and the
-`[skills].paths` entry in `~/.reasonix/config.toml` both register
+No install step. The `skills` array in `pi/settings.example.json` registers
 `shared/skills/` in place through native discovery, so a new directory under
 `shared/skills/` — including the `flow-*` workflow set — is live on the next
 session with nothing to re-link. The `flow-skills.ts` extension only injects
 its bootstrap (the always-on "check for a skill first" rule) at pi session
-start and after compaction; Reasonix gets the same rule from
-`reasonix/REASONIX.md`, deployed as a managed copy to
-`~/.reasonix/REASONIX.md`.
+start and after compaction.
 
-The whole deployment (symlinks, managed copies, config merge) is installed by
-`scripts/ai-stack install` and checked by `scripts/ai-stack verify`.
+The whole deployment (symlinks, settings merge) is installed by
+`scripts/ai-stack install` and checked by `scripts/ai-stack verify`. Verify
+also stats every registered `skills` path: a directory named in settings but
+missing on disk loads zero skills, and a text-only check would call that green.
 
 > This replaced a farm of `~/.agents/skills/<name>` symlinks (2026-08-01).
 > That path is the [Agent Skills standard](https://agentskills.io/specification)
@@ -187,62 +184,6 @@ What it does:
   the other harnesses.
 - **Not** a `pi install`-able package. ai-stack stays a directory repo so both
   harnesses share one artifact.
-
-### Reasonix
-
-Bootstrap for the [Reasonix](https://github.com/esengine/DeepSeek-Reasonix)
-harness: `reasonix/REASONIX.md` is the always-on "check the `flow-*` skill set
-before any response; process order design → plan → execute" rule. It is
-Reasonix-only (Claude Code and Pi never read it), so it lives in `reasonix/`,
-not `shared/`.
-
-Deploy it as a **managed copy**, not a symlink — Reasonix rejects instruction
-docs whose symlink resolves outside its home boundary (`~/.reasonix`), a
-symlink-escape guard verified with `reasonix doctor capabilities`
-(`instruction.document_symlink_escape`). The GLOBAL.md-style symlink works for
-Claude and Pi; it does not for Reasonix.
-
-`shared/agents/GLOBAL.md` is
-also deployed as a managed copy to `~/.reasonix/AGENTS.md` (Reasonix reads it
-natively every session); the script keeps it in sync too.
-
-Skills need no symlink: `shared/skills/` is registered through
-`[skills].paths` in `~/.reasonix/config.toml` and appears in the pinned skill
-index on the next launch.
-
-**Memory hub** — `reasonix/settings.example.json` is the Reasonix port of
-`pi/extensions/ai-memory.ts` (pi) and `shared/hooks/load-ai-memory.sh` (Claude
-Code). Reasonix is a Go binary with no extension API, so instead of an
-extension it runs the **shared loader as a `SessionStart` hook**: on session
-start the hook's plain stdout — the `# Stored AI memory` header plus the
-`## Global` section and the one `## [[Project]]` section matching the current
-repo — is injected into the next user turn as
-`<hook-context event="SessionStart">`, with the same silent no-op when
-`$WEFT_GRAPH` is unset/missing/empty. Hooks live in **settings.json, not
-`config.toml`** — per the shipped `reasonix.example.toml` ("They are NOT
-configured here"); the desktop Settings → Hooks editor reads/writes the same
-file. Deploy the example as a managed copy to `~/.reasonix/settings.json`
-(global, always loaded; a project copy would go in
-`<workspace>/.reasonix/settings.json`). Hooks load at boot, so the copy only
-takes effect on the next Reasonix launch — `/new` starts a new conversation but
-does not re-read hooks.
-
-Both `reasonix/REASONIX.md` and `reasonix/settings.example.json` are installed
-as managed copies by `scripts/ai-stack install` (re-copying after an edit is
-just re-running install).
-
-Both example files contain the literal checkout path
-`~/Development/Projects/fiatcode/ai-stack`; install renders that literal to
-the repo's actual location before copying, so the deployed file is
-deliberately not byte-identical to the repo example (this is what lets the
-checkout live anywhere and still move without breaking the deployment). When
-install is about to replace a deployed file whose content differs from the
-current rendering — a customization, or an upstream example change — it backs
-up the existing file to `<dest>.bak` first, so nothing is silently lost; if a
-different `.bak` from an earlier customization is already there, the new one
-is timestamped (`<dest>.bak.<timestamp>`) instead of overwriting it. A
-`.bak` (or `.bak.<timestamp>`) file appearing in `~/.reasonix` after an
-install is this safety net, not a bug — check it before deleting it.
 
 ## Identity
 

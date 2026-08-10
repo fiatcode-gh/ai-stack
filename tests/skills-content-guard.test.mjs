@@ -11,8 +11,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const skillsDir = path.resolve(here, "../shared/skills");
 
 // Harness names, retired-tool paths, and Claude-only references that must
-// never appear in shared skill content. shared/skills serves Claude Code, Pi,
-// and Reasonix alike; logseq/config.edn was deleted when the Logseq desktop
+// never appear in shared skill content. shared/skills serves Claude Code and Pi
+// alike; logseq/config.edn was deleted when the Logseq desktop
 // app was retired. "Edit"/"Write" are matched in their backticked tool-name
 // form ("`Edit`", "`Write`"), never bare — the bare words are common English
 // verbs used in legitimate prose ("Write the failing test") and banning them

@@ -17,8 +17,8 @@ implementer plus one combined reviewer per task, always sequential.
 
 > The set used to be `pi-*` under `pi/skills/`, registered by the extension;
 > promoting it to `../shared/skills/flow-*` (2026-08-04) made it the one
-> canonical copy consumed by Pi and Reasonix alike — see the top-level
-> [README](../README.md#shared-skills--pi-and-reasonix).
+> canonical copy consumed by Pi and Claude Code alike — see the top-level
+> [README](../README.md#shared-skills).
 
 > This reverses the earlier "just run upstream superpowers" decision (see
 > History). Upstream on pi had three problems in daily use: ~3,200 lines of
@@ -176,7 +176,7 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   including the `flow-*` workflow set — is live next session with no
   re-linking. Claude Code reads the same `../shared/skills/` sources through
   its local marketplace. The former `~/.agents/skills/` symlink farm is
-  retired (see the top-level [README](../README.md#shared-skills--pi-and-reasonix)
+  retired (see the top-level [README](../README.md#shared-skills)
   for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
   `flow-skills.ts` + `qwen-token-plan-catalog.ts` (the workflow layer: the
