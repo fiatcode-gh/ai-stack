@@ -85,5 +85,28 @@ for (const file of files) {
 		check(`${rel}: no "${bad}"`, !text.includes(bad));
 }
 
+// Cross-reference integrity: conventions.md delegates two structural migrations
+// to retrofit by name ("retrofit's Cleanup treats stray tab/4-space nesting as a
+// scan target", and `## See also` as a plain-text heading). A promise pointing at
+// a rule that isn't there is worse than silence — the reader follows the pointer
+// and finds nothing. These two pin the pointed-at rules, which is why they assert
+// on retrofit's Structure section specifically rather than anywhere in the file.
+const retrofit = readFileSync(
+	path.join(skillsDir, "retrofit", "SKILL.md"),
+	"utf8",
+);
+const structure = retrofit.slice(
+	retrofit.indexOf("*Structure (Logseq outline"),
+	retrofit.indexOf("This structural migration is"),
+);
+check(
+	"retrofit Structure: carries the tab-indentation scan target conventions.md promises",
+	/\btabs?\b/i.test(structure),
+);
+check(
+	"retrofit Structure: carries the `See also` heading-split rule",
+	structure.includes("See also"),
+);
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
