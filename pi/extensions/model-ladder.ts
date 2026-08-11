@@ -63,21 +63,22 @@
  * 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes credit
  * deduction coefficients only on the console subscription page, and every
  * qwen-token-plan entry reports cost 0 (the Token Plan is a subscription).
- * qwen3.8-max is the GA release of the preview generation; its preview sibling
- * qwen3.8-max-preview is still entitled (verified 2026-08-03) and selectable
- * via /model, but deliberately not ranked — the GA supersedes it as the
- * dispatch flagship. The preview's limited-time 10x Boost and night discount
- * stay unencoded in the rungs for the same reason as before: a limited-time
- * credit claim injected into every system prompt goes stale silently. The plan
- * also grants glm-5.2 and deepseek-v4-pro, both deliberately unlisted: neither
- * can be ranked against the Qwen rungs from any published source. glm-5.2 was
- * additionally the zai top rung while zai was authenticated here, keeping one
- * model name out of two quota pools; that reason expired with zai, the ranking
- * one did not. The plan grants eight text models; pi's bundled catalog is
- * replaced by `qwen-token-plan-catalog.ts` (see that file's header for the
- * dated probe), so `/model` already lists only the entitlement. The "Dispatch
- * only models from this list" clause is the belt to those suspenders.
- * Verified 2026-08-03 against GET /compatible-mode/v1/models on the live key.
+ * qwen3.8-max is the GA release of the preview generation and the dispatch
+ * flagship; its preview sibling qwen3.8-max-preview left the plan on
+ * 2026-08-11 (verified against the live probe), so the GA needs no sibling
+ * ranking note. The preview's limited-time 10x Boost and night discount
+ * stayed unencoded in the rungs for the same reason as always: a limited-time
+ * credit claim injected into every system prompt goes stale silently. The
+ * plan also grants glm-5.2 and deepseek-v4-pro, both deliberately unlisted:
+ * neither can be ranked against the Qwen rungs from any published source.
+ * glm-5.2 was additionally the zai top rung while zai was authenticated here,
+ * keeping one model name out of two quota pools; that reason expired with
+ * zai, the ranking one did not. The plan grants seven text models; pi's
+ * bundled catalog is replaced by `qwen-token-plan-catalog.ts` (see that
+ * file's header for the dated probe), so `/model` already lists only the
+ * entitlement. The "Dispatch only models from this list" clause is the belt
+ * to those suspenders.
+ * Verified 2026-08-11 against GET /compatible-mode/v1/models on the live key.
  *
  * The single-model directive therefore covers two distinct cases, and the text
  * is deliberately identical for both — it asserts only "dispatch on this

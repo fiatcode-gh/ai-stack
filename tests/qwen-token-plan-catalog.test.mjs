@@ -1,7 +1,9 @@
 // Tests for pi/extensions/qwen-token-plan-catalog.ts. Dependency-free: Node's
 // native TS type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/qwen-token-plan-catalog.test.mjs
-import catalogExtension, { CATALOG } from "../pi/extensions/qwen-token-plan-catalog.ts";
+import catalogExtension, {
+	CATALOG,
+} from "../pi/extensions/qwen-token-plan-catalog.ts";
 
 let n = 0;
 let fails = 0;
@@ -14,13 +16,13 @@ function check(name, cond) {
 	}
 }
 
-// The entitlement snapshot, verified 2026-08-03 against GET
+// The entitlement snapshot, verified 2026-08-11 against GET
 // /compatible-mode/v1/models on the live key. Exact-string allowlist: any
 // drift here must be deliberate, with the probe re-run and the extension
-// header re-dated.
+// header re-dated. qwen3.8-max-preview left the plan on 2026-08-11 — the GA
+// qwen3.8-max (entitled since 2026-08-03) superseded it.
 const ENTITLED_TEXT_MODELS = [
 	"qwen3.8-max",
-	"qwen3.8-max-preview",
 	"qwen3.7-max",
 	"qwen3.7-plus",
 	"qwen3.6-flash",
@@ -30,8 +32,10 @@ const ENTITLED_TEXT_MODELS = [
 ];
 
 check(
-	"catalog has exactly the eight entitled text models",
-	CATALOG.map((m) => m.id).sort().join(",") === [...ENTITLED_TEXT_MODELS].sort().join(","),
+	"catalog has exactly the seven entitled text models",
+	CATALOG.map((m) => m.id)
+		.sort()
+		.join(",") === [...ENTITLED_TEXT_MODELS].sort().join(","),
 );
 
 // No id outside the entitlement may appear. The bundled catalog's Team extras
@@ -49,6 +53,7 @@ const FORBIDDEN = [
 	"wan2.7-image",
 	"wan2.7-image-pro",
 	"qwen-audio-3.0-tts-plus",
+	"qwen-audio-3.0-realtime-plus",
 ];
 const ids = CATALOG.map((m) => m.id);
 for (const id of FORBIDDEN) {
@@ -58,10 +63,20 @@ for (const id of FORBIDDEN) {
 // Common shape: subscription pricing, reasoning on, completions API, the
 // Singapore gateway, 1M context.
 for (const m of CATALOG) {
-	check(`${m.id}: zero cost (subscription)`, m.cost.input === 0 && m.cost.output === 0 && m.cost.cacheRead === 0 && m.cost.cacheWrite === 0);
+	check(
+		`${m.id}: zero cost (subscription)`,
+		m.cost.input === 0 &&
+			m.cost.output === 0 &&
+			m.cost.cacheRead === 0 &&
+			m.cost.cacheWrite === 0,
+	);
 	check(`${m.id}: reasoning enabled`, m.reasoning === true);
 	check(`${m.id}: openai-completions`, m.api === "openai-completions");
-	check(`${m.id}: Singapore token-plan gateway`, m.baseUrl === "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1");
+	check(
+		`${m.id}: Singapore token-plan gateway`,
+		m.baseUrl ===
+			"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+	);
 	check(`${m.id}: 1M context`, m.contextWindow === 1000000);
 }
 
@@ -71,10 +86,22 @@ for (const m of CATALOG) {
 const flash = CATALOG.find((m) => m.id === "deepseek-v4-flash-0731");
 check("flash-0731: maxTokens 393216", flash.maxTokens === 393216);
 check("flash-0731: text-only input", flash.input.join(",") === "text");
-check("flash-0731: thinkingFormat deepseek", flash.compat.thinkingFormat === "deepseek");
-check("flash-0731: reasoning content replayed on assistant messages", flash.compat.requiresReasoningContentOnAssistantMessages === true);
-check("flash-0731: long cache retention", flash.compat.supportsLongCacheRetention === true);
-check("flash-0731: reasoning_effort supported", flash.compat.supportsReasoningEffort === true);
+check(
+	"flash-0731: thinkingFormat deepseek",
+	flash.compat.thinkingFormat === "deepseek",
+);
+check(
+	"flash-0731: reasoning content replayed on assistant messages",
+	flash.compat.requiresReasoningContentOnAssistantMessages === true,
+);
+check(
+	"flash-0731: long cache retention",
+	flash.compat.supportsLongCacheRetention === true,
+);
+check(
+	"flash-0731: reasoning_effort supported",
+	flash.compat.supportsReasoningEffort === true,
+);
 check(
 	"flash-0731: thinking levels high/max only",
 	flash.thinkingLevelMap.high === "high" &&
@@ -85,24 +112,44 @@ check(
 		flash.thinkingLevelMap.xhigh === null,
 );
 
-// qwen3.8-max mirrors its preview sibling (GA release, no published delta pi
-// cares about).
+// qwen3.8-max: the plan's GA flagship (entitled since 2026-08-03). The
+// preview sibling left the plan 2026-08-11, so there is no sibling entry to
+// mirror anymore; assert the GA's shape directly.
 const ga = CATALOG.find((m) => m.id === "qwen3.8-max");
-const preview = CATALOG.find((m) => m.id === "qwen3.8-max-preview");
-check(
-	"qwen3.8-max mirrors qwen3.8-max-preview",
-	JSON.stringify({ ...ga, id: null, name: null }) === JSON.stringify({ ...preview, id: null, name: null }),
-);
 check("qwen3.8-max named Qwen3.8 Max", ga.name === "Qwen3.8 Max");
+check("qwen3.8-max: maxTokens 131072", ga.maxTokens === 131072);
+check(
+	"qwen3.8-max: reasoning_effort supported",
+	ga.compat.supportsReasoningEffort === true,
+);
+check(
+	"qwen3.8-max: thinking levels low/medium/xhigh only",
+	ga.thinkingLevelMap.low === "low" &&
+		ga.thinkingLevelMap.medium === "medium" &&
+		ga.thinkingLevelMap.xhigh === "xhigh" &&
+		ga.thinkingLevelMap.minimal === null &&
+		ga.thinkingLevelMap.high === null &&
+		ga.thinkingLevelMap.max === null,
+);
 
 // Composed path: the default export registers the catalog on the bundled
 // provider id and overrides nothing else.
 let registered = null;
-catalogExtension({ registerProvider: (name, config) => { registered = { name, config }; } });
+catalogExtension({
+	registerProvider: (name, config) => {
+		registered = { name, config };
+	},
+});
 check("registers on qwen-token-plan", registered?.name === "qwen-token-plan");
 check("registers exactly the catalog", registered?.config?.models === CATALOG);
-check("registers no apiKey override", !("apiKey" in (registered?.config ?? {})));
-check("registers no baseUrl override", !("baseUrl" in (registered?.config ?? {})));
+check(
+	"registers no apiKey override",
+	!("apiKey" in (registered?.config ?? {})),
+);
+check(
+	"registers no baseUrl override",
+	!("baseUrl" in (registered?.config ?? {})),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

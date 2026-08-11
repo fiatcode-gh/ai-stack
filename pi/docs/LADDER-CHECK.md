@@ -111,7 +111,7 @@ not loaded, not that the catalog is wrong. Check `pi list`, then the
 
 ## Provider notes
 
-`qwen-token-plan` grants eight text models; the `qwen-token-plan-catalog.ts`
+`qwen-token-plan` grants seven text models; the `qwen-token-plan-catalog.ts`
 extension replaces pi's bundled catalog so `/model` already lists only what
 the plan entitles. A manual `/model` pick will therefore stay inside the
 entitlement. The ladder's "Dispatch only models from this list" clause is the

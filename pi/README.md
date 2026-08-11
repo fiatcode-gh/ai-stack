@@ -82,12 +82,13 @@ Alongside the skills, pi/ carries the harness glue:
   > Token Plan is ordered on Qwen's own naming — generation
   > (3.8 > 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes
   > credit deduction coefficients only on the console subscription page and
-  > every `qwen-token-plan` entry reports `cost: 0`. The preview sibling
-  > `qwen3.8-max-preview` is entitled but unranked — its badges
-  > ("Limited-time 10x Boost", "Night 20% Off") are recorded here and in
-  > the module comment, never in the injected rungs, so a temporary credit claim
-  > cannot go stale inside a system prompt. The real currency is plan quota,
-  > which the registry does not carry.
+  > every `qwen-token-plan` entry reports `cost: 0`. The preview generation's
+  > limited-time badges ("Limited-time 10x Boost", "Night 20% Off") were
+  > recorded here and in the module comment, never in the injected rungs, so a
+  > temporary credit claim cannot go stale inside a system prompt; the preview
+  > itself left the plan on 2026-08-11, leaving GA `qwen3.8-max` as the
+  > flagship. The real currency is plan quota, which the registry does not
+  > carry.
 
   > **Qwen Token Plan specifics.** pi 0.83.0 ships the `qwen-token-plan`
   > provider natively — its bundled `baseUrl` already points at
@@ -95,13 +96,13 @@ Alongside the skills, pi/ carries the harness glue:
   > auth prefers a stored credential over `$QWEN_TOKEN_PLAN_API_KEY`. Access
   > requires `pi /login qwen-token-plan` plus the `qwen-token-plan-catalog.ts`
   > extension (listed below), which replaces pi's bundled fifteen-model catalog
-  > with the subscription's eight-model entitlement via `pi.registerProvider`.
+  > with the subscription's seven-model entitlement via `pi.registerProvider`.
   > That override deliberately accepts a drift obligation: the file header
   > carries the verification date and a re-verify probe command to run when the
   > plan changes. One trap remains documented rather than patched, because
   > patching it would mean the same `pi.registerProvider` override and no safe
-  > in-line fix exists. Both `qwen3.8-max` and its preview sibling accept
-  > `enable_thinking: false` (verified 2026-08-03; the earlier `/thinking off`
+  > in-line fix exists. `qwen3.8-max` accepts `enable_thinking: false`
+  > (verified 2026-08-03; the earlier `/thinking off`
   > `400` is no longer reproducible), while `high` maps _up_ to `xhigh`
   > through the `thinkingLevelMap`. There is also **no usage gauge** on this
   > provider:
@@ -111,7 +112,7 @@ Alongside the skills, pi/ carries the harness glue:
 
 - **`extensions/qwen-token-plan-catalog.ts`** — replaces pi's bundled
   fifteen-model Team Edition catalog for `qwen-token-plan` with the
-  subscription's verified Personal Edition entitlement (eight text models),
+  subscription's verified Personal Edition entitlement (seven text models),
   so `/model` offers exactly what the plan grants — including
   `deepseek-v4-flash-0731`, which pi does not bundle — and nothing it does
   not. Hand-curated and dated in the file header; re-verify with the probe
