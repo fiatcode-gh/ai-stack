@@ -25,7 +25,11 @@ approves the design. This applies to every project, however simple.
 7. Self-check the spec: no TBD or TODO, no contradictions, no requirement
    that can be read two ways. Fix problems inline.
 8. Ask the user to review the spec file. Wait for approval.
-9. Then read flow-writing-plans and follow it.
+9. Then offer two ways forward and wait for the answer: (1) plan here -
+   read flow-writing-plans; (2) hand the labor to another session, which
+   writes the plan itself - read flow-handover.
+   Default to (1) unless the work is large, should run on a cheaper
+   model, or this session must stay clean for review.
 
 ## Rules
 

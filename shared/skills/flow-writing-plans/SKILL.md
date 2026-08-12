@@ -41,5 +41,9 @@ it. Save it to `docs/flow/plans/YYYY-MM-DD-<name>.md` and commit.
 - Keep tasks small: minutes of work, not hours.
 - After writing, check the plan against the spec section by section.
   Every requirement needs a task. Fix gaps before showing the user.
-- Stop after saving the plan. Ask the user to approve it, then read
-  flow-executing-plans and follow it.
+- Stop after saving the plan. Ask the user to approve it. Then
+  offer two ways forward and wait for the answer: (1) execute here -
+  read flow-executing-plans; (2) hand the labor to another session -
+  read flow-handover.
+  Default to (1) unless the plan is large, should run on a cheaper
+  model, or this session must stay clean for review.

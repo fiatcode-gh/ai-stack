@@ -1,0 +1,78 @@
+---
+name: flow-handover
+description: Use when the labor work for an approved spec or plan should run in a separate session, or when that session reports back - emit a starter prompt, then verify the result
+---
+
+# Handing over the labor work
+
+Two phases, one skill. Phase 1 hands the labor to a second session.
+Phase 2 verifies what came back. The same session does both.
+
+Default: small and medium plans stay here under flow-executing-plans.
+Hand over when the plan is large, when the labor should run on a
+cheaper model, or when this session must stay clean for review.
+
+## Phase 1 - hand over
+
+1. Pick the branch name. Record the base commit: `git rev-parse HEAD`.
+2. Append `docs/flow/reports/` to `.git/info/exclude` if missing. Local
+   and uncommitted; the report is temporary, so never use `.gitignore`.
+3. Print the starter prompt below as chat text. Never write it to a file.
+4. End by stating three facts: branch name, base commit, report path.
+   Lost them later? The topic name gives the branch and the report path;
+   `git merge-base <base branch> <branch>` gives the base commit.
+5. Stop. Wait for the user to say the labor session is done.
+
+Report path: `docs/flow/reports/YYYY-MM-DD-<topic>-report.md`, same
+topic name as the spec and the plan.
+
+## Starter prompt - fill every angle bracket, print the rest verbatim
+
+    Work in <repo path>. Run `git checkout -b <branch>` first - that is
+    the only branch, and a later skill saying to create one means this one.
+    Spec: <spec path>. Plan: <plan path, or "none - write it first">.
+
+    Read <skills-dir>/flow-using-skills/SKILL.md and follow it. No plan
+    yet? Read flow-writing-plans, write the plan, get the user's
+    approval. Then read flow-executing-plans and flow-tdd, and
+    implement the plan task by task.
+    Do NOT merge, push, open a pull request, run flow-finishing, hand
+    this work on again, or delete the report. Integration belongs to the
+    session that sent you. Plan wrong, or blocked? Stop and ask the
+    user. Never improvise a different design.
+
+    Last act: write <report path>. Half a page. Cover only what git
+    cannot show: (1) deviations from spec or plan and why, (2) anything
+    blocked or left undone, (3) decisions the plan did not cover,
+    (4) known weak spots. No test output, no commit hashes, no file
+    lists - the verifying session takes those from the repository.
+
+## Phase 2 - verify
+
+EVIDENCE FIRST, REPORT SECOND. A report read first frames everything
+after it. The report is a set of claims, never proof.
+
+1. Confirm you are on `<branch>` with a clean tree. Then run the full
+   test suite. Read flow-verification and obey it.
+2. Run `git diff <base>..<branch>` and read the whole diff.
+3. Check the diff against the spec and the plan, task by task:
+   everything required, nothing extra.
+4. Only now read the report. Use it to find claims the evidence does
+   not support, and to collect what it admits was left undone. No
+   report at all? The labor session stopped early - ask the user.
+
+Clean? Delete the report file, then read flow-finishing and follow it.
+Leave the `.git/info/exclude` line: one local line, prevents accidents.
+
+Not clean? Print a fix prompt as chat text - the starter prompt's shape
+minus the branch creation and the plan step, plus every finding verbatim
+with `file:line`.
+Maximum 2 fix rounds, then stop and ask the user whether to fix here
+or cut scope.
+
+## Rules
+
+- A failed verification keeps the report on disk.
+- Never trust the report over the repository.
+- Both sessions share one checkout. Do not edit files in it while the
+  labor session works.

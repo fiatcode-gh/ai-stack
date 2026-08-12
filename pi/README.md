@@ -8,7 +8,7 @@ on Claude Code.
 ## What runs the workflow
 
 The pi workflow layer is the **slim `flow-*` skill set**, the shared
-canonical set in [`shared/skills/`](../shared/skills/) (eight slim skills)
+canonical set in [`shared/skills/`](../shared/skills/) (nine slim skills)
 distilled from
 [obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
 small models pi runs on — short imperative rules, no Claude Code tool
