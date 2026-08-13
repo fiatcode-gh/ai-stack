@@ -150,6 +150,59 @@ Alongside the skills, pi/ carries the harness glue:
   pi-specific because both quota sources are, so it lives here — not in
   the shared doctrine.
 
+- **`extensions/thinking-collapse.ts`** — keeps thinking readable while it
+  streams, then trims it to its tail once the message is done. pi ships one
+  binary switch (`ctrl+t` / `hideThinkingBlock`): thinking is either fully
+  visible or a static label, live and past alike. This splits that along the axis
+  that matters — a block being written is worth reading, a block already written
+  is worth its conclusion. Streaming blocks show their last 10 **visual** lines
+  under a `▸ Thinking · N lines hidden` header, so the block's height stays
+  bounded and the conversation above it stays on screen. A finished block keeps
+  the same tail under a total and a truncation cue, then how long it ran:
+
+  ```
+  ▸ Thinking · 42 lines
+  ... 32 earlier lines hidden, alt+t to expand
+  <the last 10 lines>
+
+  Took 12.3s
+  ```
+
+  A block that already fits the window is left alone, gaining only the duration.
+  `alt+t` expands everything and re-folds it (`ctrl+t` keeps its built-in
+  meaning). Counts are wrapped lines measured at pi's own render width, because
+  one long paragraph is a single source line but forty lines of scrolling. Built
+  on `registerMarkdownTransformer`, so no pi internals are patched and the session
+  file and model context keep the full text; `ui.setHiddenThinkingLabel()` is
+  called purely as a repaint lever — on `alt+t` and again on `message_end`, since
+  pi's `Markdown` component caches rendered lines by (text, width) and would
+  otherwise leave a block drawn before its duration was known.
+
+  > **The duration is measured here, because pi renders no timing anywhere in its
+  > TUI** — not for thinking, not for tool rows. A contiguous run of
+  > `thinking_delta` events on `message_update` is one span, closed by any other
+  > delta or by `message_end`; that measures the thinking stream itself, not the
+  > prefill and queue wait before the first token. The transformer is handed text
+  > and nothing else — no message, no id — so spans are stored against a digest of
+  > each thinking run's text, grouped exactly as `assistant-message.js` groups it.
+  > Restored history has no timing at all (pi's session file stores one timestamp
+  > per message, not per span), and a span/run count mismatch stores nothing: the
+  > line is omitted rather than showing a fabricated or whole-turn number.
+
+  > The window sanitizes each line so it costs exactly one rendered line, and
+  > that is what keeps its height fixed. Markdown collapses a run of blank lines
+  > into one, drops a leading one, and promotes an indented or marker-led line to
+  > another kind of block — so a naive window renders one line shorter or four
+  > taller depending on what is rolling through it, which reads as the block
+  > twitching up and down while the model thinks. Blank lines become a
+  > non-breaking space, leading block markup is escaped (on the delimiter for
+  > ordered lists, since a markdown escape only covers punctuation), indentation
+  > is clamped below the code-block threshold, and one column is reserved so an
+  > escaped line cannot outgrow the width. `../tests/thinking-collapse-render.test.mjs`
+  > holds that line against pi's real renderer — constant height across all 1024
+  > blank-line patterns and every frame of a streaming pathological block — and
+  > skips when pi is not installed.
+
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
   `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
@@ -180,9 +233,9 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   retired (see the top-level [README](../README.md#shared-skills)
   for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `flow-skills.ts` + `qwen-token-plan-catalog.ts` (the workflow layer: the
-  `flow-using-skills` bootstrap injection, plus the provider catalog
-  replacement).
+  `flow-skills.ts` + `qwen-token-plan-catalog.ts` + `thinking-collapse.ts` (the
+  workflow layer: the `flow-using-skills` bootstrap injection, plus the provider
+  catalog replacement and the thinking fold).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
