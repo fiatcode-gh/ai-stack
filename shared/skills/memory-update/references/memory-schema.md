@@ -7,16 +7,34 @@ single weft page, `${WEFT_GRAPH}/pages/AI Memory.md`. This is
 better — kept separate from the human-facing journal/knowledge pages that
 `journal-update` writes.
 
-## Structure — sections carry scope
+## Structure — four homes, chosen by retrieval
 
-The hub is a flat list of one-line bullets grouped under `##` section headers.
-**The section a bullet lives under is its scope** — there is no per-bullet scope
-property:
+Agent-facing memory lives in four homes. The home is chosen by **how the memory
+gets retrieved**, not by what it is about:
 
-- `## Global — workflow & preferences` — memories that apply everywhere, every
+- **Doctrine** (`shared/agents/GLOBAL.md` in the ai-stack repo) — standing rules
+  the user follows on every machine. Hand-authored, loaded natively by every
+  harness, highest instruction authority, no size cap. **Not written by this
+  skill:** propose the exact text and let the user apply it.
+- **The injected hub** (`${WEFT_GRAPH}/pages/AI Memory.md`) — only what the user
+  would regret not knowing *before they thought to ask*. Small and slow-growing
+  by design, because it is injected into every session and the injection channel
+  has a size budget.
+- **Project pages** (`${WEFT_GRAPH}/pages/<Project>.md`) — how to work in this
+  project: conventions, tool shims, gotchas. Fetched on the doctrine rule that
+  tells the agent to read a project's page before substantive work. Append under
+  that page's `## Gotchas worth remembering` heading.
+- **Graduated pages** (`pages/AI Memory___<slug>.md`) — a procedure grown past
+  one line, reached from a hub pointer that names its trigger.
+
+Inside the hub, the section a bullet lives under is its scope — there is no
+per-bullet scope property:
+
+- `## Global — workflow & preferences` — landmines that apply everywhere, every
   tool, every project.
-- `## [[Project]]` — memories scoped to one project; the header is a wiki-link to
-  that project's page.
+- `## [[Project]]` — that project's landmines; the header is a wiki-link to the
+  project's page. Small: one or two bullets, not a knowledge dump. The bulk of
+  what is known about a project belongs on its page.
 - `## Harness: [[Name]]` — memories true only inside one AI harness: a tool
   quirk, a plugin that only exists there, a setting in that tool's own config.
   The header is a wiki-link to that harness's page (`[[Claude]]`, `[[pi]]`).

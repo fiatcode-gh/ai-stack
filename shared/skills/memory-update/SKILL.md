@@ -1,6 +1,6 @@
 ---
 name: memory-update
-description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a one-line bullet under its scope section (`## Global`, a `## [[Project]]` section, or a per-harness section). Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
+description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Routes the memory to one of four homes depending on whether the agent could know to ask for it — hand-authored doctrine, the always-injected hub page pages/AI Memory.md, the relevant project's own page, or a graduated detail page. Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
 ---
 
 # weft — Memory Update
@@ -71,12 +71,26 @@ near-duplicate is the main failure mode; prefer editing.
 
 ### Step 3 — Compose the bullet
 
-Match the schema. **Pick the section = scope**, choosing between three:
-`## Global` for a fact that applies everywhere; `## Harness: [[Name]]` for a
-fact that is only true inside the harness you are running in; else the
-`## [[Project]]` section.
+Match the schema. **Route the memory by how it will be retrieved**, not by what
+it is about:
 
-The Global-versus-Harness call has one rule:
+> **Would they regret not knowing this before they thought to ask?**
+>
+> **Yes** → the hub. `## Harness: [[Name]]` if it is a fact about one tool; a
+> `## [[Project]]` section if it is a landmine specific to one project;
+> `## Global` otherwise.
+>
+> **No — they will know when it matters** → not the hub. A standing rule they
+> follow everywhere → propose doctrine text for them to apply. How to work in
+> one project → that project's page, under `## Gotchas worth remembering`. A
+> procedure longer than one line → a graduated `AI Memory/<slug>` page plus a
+> hub pointer that names its trigger.
+
+The test is the **trigger**, not the topic. "Never `podman prune` here" is a
+landmine because nothing warns you first. "Set `DOCKER_HOST` for Testcontainers"
+is not, because you know when you are running that suite.
+
+Within the hub, the Global-versus-Harness call has one rule:
 
 > **File it under the harness** when the fact is *about the tool* — its
 > bundled binaries, its config file, its plugins, its subagent behaviour.
@@ -84,11 +98,15 @@ The Global-versus-Harness call has one rule:
 > name is local — describe the practice, and keep the tool's name as a
 > parenthetical example.
 
+When the call is genuinely close, favour the hub. A misclassified landmine fails
+silently, and the injected layer has headroom to absorb the error.
+
 Check `ls "${WEFT_GRAPH}/pages/"` so the project or harness name matches an
 existing page (don't fork it); if the section doesn't exist yet, you'll add a
-bare heading in Step 5. Getting the section right matters — injection is
-scope-sliced, so a misfiled memory won't load where it's needed, and a tool
-quirk filed under `## Global` loads where it is false.
+bare heading in Step 5. Getting the home right matters — injection is
+scope-sliced and budgeted, so a misfiled memory won't load where it's needed, a
+tool quirk filed under `## Global` loads where it is false, and situational bulk
+filed in the hub crowds out the landmines.
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
 (`references/voice.md`). One line, no `::` properties. Optionally end with
@@ -105,12 +123,27 @@ write is final. If they push back on wording or scope, fix it.
 
 ### Step 5 — Write
 
-Append the new bullet under its section (or edit in place). If the target
-section doesn't exist yet, add its bare heading first, then the bullet under it
-— `## [[Project]]` for a project, `## Harness: [[Name]]` for a harness. A new
-harness section goes after `## Global` and before the first `## [[Project]]`
-section; a new project section goes with the other project sections. Never
-commit, never sync (`references/conventions.md`).
+**Writing to the hub.** Append the new bullet under its section (or edit in
+place). If the target section doesn't exist yet, add its bare heading first,
+then the bullet under it — `## [[Project]]` for a project, a per-harness heading
+for a harness. A new harness section goes after `## Global` and before the first
+`## [[Project]]` section; a new project section goes with the other project
+sections.
+
+**Writing to a project page.** Append the bullet under that page's
+`## Gotchas worth remembering` heading. If the page has no such heading, add it
+immediately before `## See also` — that is where the convention sits on the pages
+that already have it. Read the page first: it often already covers the fact in
+fuller prose, in which case there is nothing to write. Match the page's register,
+and wiki-link tool and project names the way the surrounding bullets do.
+
+**Proposing doctrine.** Never edit `GLOBAL.md` from this skill. Show the user the
+exact prose to add and which section it belongs under, and let them apply it. If
+the memory is being *moved* out of the hub into doctrine, confirm the doctrine
+text is in place before removing the hub bullet — otherwise the rule exists in
+neither file.
+
+Never commit, never sync (`references/conventions.md`).
 
 ## What to never do
 

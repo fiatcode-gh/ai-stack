@@ -13,6 +13,12 @@ Handoff and session prompts must embed this full execution workflow (plan → de
 
 A subagent's "verified" on a registry, version, or API-shape claim is hearsay. Re-check the literal response yourself before shipping destructive edits — a subagent's confidence scales with how detailed its report sounds, not with whether the call was actually run.
 
+When delegating a task to a subagent, run both reviews (spec, then quality) per task — do not skip on "trivial" tasks. But scale the ceremony to the task: do trivial one or two line edits directly, or bundle them, and reserve the full implementer-plus-two-reviewers pass for diffs of roughly thirty lines or more, or for real logic.
+
+For a "this used to work" bug, do a regression bisect (git log plus dependency bumps) before proposing a forward fix.
+
+When building a skill, prefer a light vibe-check and real-world field trials over a full eval harness — mark it stable after two or three clean field uses, and defer description tuning until there are real mis-triggers.
+
 ## TDD Discipline
 
 For every feature or bug fix:
@@ -45,6 +51,15 @@ Never use the `§` section-sign in prose, docs or specs — write "section 8", n
 Discuss approach and principles in prose before handing over a scope multiple-choice. Open with an opinionated read, and reserve the structured multiple-choice prompt (`AskUserQuestion` in Claude Code, `rpiv-ask-user-question` in pi) for converging *after* that.
 
 Stakeholder-facing comments (ClickUp, pull requests, and the like) must be short, plain prose — no bold-heavy multi-option menus.
+
+## Weft graph
+
+The weft graph (`${WEFT_GRAPH}`, typically `~/Documents/fiat-codex`) is where durable project state lives.
+
+- Before substantive work in a project, read that project's page in `${WEFT_GRAPH}/pages/` for working constraints and gotchas.
+- Persist durable project state, backlog, and conventions there via the weft skills, as a `[[X Backlog]]` or project page — not in harness-native project-memory files, and not in an in-repo `docs/backlog.md`.
+- Close a TODO in the graph as soon as it is finished: flip `TODO` to `DONE` and hang a result sub-bullet under it, in the same session, without being asked. A completed item left open is stale state.
+- Name personal-collection projects with a `*-stack` suffix (server-stack, ai-stack), and mirror the canonical `[[X Stack]]` page name in the graph.
 
 ## Context7 MCP
 

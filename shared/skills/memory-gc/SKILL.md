@@ -58,27 +58,44 @@ Injection is scope-sliced: every session gets the intro + `## Global`; a
 
 - **`## Global` is the expensive real estate.** Every bullet there taxes every
   session in every tool. It gets the strict pass.
-- **Project and harness sections are cheap** — they load only where they're
-  relevant. GC them opportunistically (dupes, dead facts), but don't burn
-  consent-loop cycles trimming a section that rarely injects.
+- **Project and harness sections are small by design** — one or two landmines
+  each, not a knowledge dump. A project section that has grown past a couple of
+  bullets is itself the defect: the bulk belongs on the project's page.
 - **`## Other` is free** — recall-only, never injected. It's the demotion
   target for "true but shouldn't load anywhere by default".
 
-Two audits belong in every Global pass, alongside the five verdicts:
+## The pass's first question is placement, not staleness
 
-- **Misfiled harness facts.** A Global bullet that is only true inside one
-  harness — naming that tool's config file, bundled binaries, plugins, or
-  subagent behaviour — belongs under `## Harness: [[Name]]`. Propose the move.
-  If the *practice* travels and only the tool's name is local, propose a
-  reword that keeps it Global instead. This is not only budget: a tool quirk
-  left in `## Global` is injected into harnesses where it is false, which is
-  worse than the bloat.
-- **Hardened doctrine.** A Global bullet that has become a stable, always-apply
-  rule the user follows on every machine is doctrine, not memory. It belongs
-  in `shared/agents/GLOBAL.md` — the promotion path documented in that repo's
-  README, which nothing enforces automatically. Propose promoting it and
-  dropping the bullet. Do not edit the doctrine file from this skill; hand the
-  user the exact text to add.
+Injection is reserved for what the user **cannot know to ask about**. So the
+common defect is no longer a stale bullet — it is situational knowledge that
+crept into an injected section. Ask this before the five verdicts:
+
+- **A bullet you would only need once you were already in the situation** does
+  not belong in the hub. "Set `DOCKER_HOST` for Testcontainers" is situational —
+  you know when you are running that suite. It belongs on the project's page
+  under `## Gotchas worth remembering`, or on a graduated page behind a pointer
+  that names its trigger. Propose the move. Read the destination page first: it
+  often already covers the fact in fuller prose, in which case the hub bullet is
+  simply redundant and can go.
+- **A bullet that is a standing rule the user follows everywhere** is doctrine,
+  not memory. It belongs in `shared/agents/GLOBAL.md`. Propose the exact text and
+  hand it over; never edit that file from this skill, and confirm it has landed
+  before removing the hub bullet.
+- **A fact about one tool** belongs under a per-harness heading, never
+  `## Global` — in `## Global` it is injected into harnesses where it is false,
+  which is worse than the bloat. If the *practice* travels and only the tool's
+  name is local, propose a reword that keeps it Global instead.
+
+Report the injected slice size at the start of every pass, so growth is visible
+before it becomes truncation rather than after:
+
+```bash
+sh ~/Development/Projects/fiatcode/ai-stack/shared/hooks/load-ai-memory.sh claude | wc -c
+```
+
+When a call is genuinely close, leave the bullet injected. A misclassified
+landmine fails silently, and that failure is worse than a few hundred wasted
+bytes.
 
 ## The five verdicts
 

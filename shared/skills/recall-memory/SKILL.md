@@ -35,31 +35,38 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 ## When to use
 
 Every harness's session-start memory injection (the Claude hook adapter, the
-Pi extension) delivers a
-**scope-sliced** baseline each session — the `## Global` section, plus the one
-`## [[Project]]` section matching the current working directory, plus the one
-`## Harness: [[Name]]` section matching the harness you are running in. So you
-normally have global memory, *this* project's memory and *your own* harness's
-memory without this skill, but **not** other projects' or other harnesses'
-sections. Invoke it when you need *more* than that baseline:
+Pi extension) delivers a **scope-sliced** baseline each session — the
+`## Global` section, plus the one `## [[Project]]` section matching the current
+working directory, plus the one `## Harness: [[Name]]` section matching the
+harness you are running in.
 
+**That baseline is deliberately small.** It carries only what the user would
+regret not knowing *before they thought to ask* — landmines. The bulk of what is
+known lives elsewhere and is **not** injected, which makes this skill the normal
+retrieval path rather than a fallback. Invoke it for:
+
+- **A project's working constraints** — how to work in this project, its tool
+  shims, its conventions and gotchas. These live on the project's own page at
+  `${WEFT_GRAPH}/pages/<Project>.md`, usually under
+  `## Gotchas worth remembering`, and are never injected. Doctrine tells you to
+  read that page before substantive work in a project; this is how.
 - **Another project's memory** — you're asking about project B while working in
-  project A's directory, so B's section was never injected. This is the most
-  common reason now that injection is scoped.
+  project A's directory, so B's hub section was never injected.
 - **Another harness's memory** — the user is asking what a different AI tool
   knows, or you are editing that tool's configuration and want the facts
   recorded against it. Its section was never injected here.
 - A relevant bullet points to a graduated `[[AI Memory/<slug>]]` page and you
-  need that page's detail.
+  need that page's detail. Hub pointers name their trigger, so the pointer tells
+  you when to follow it.
 - The baseline wasn't loaded this session (a tool without the hook/extension, the
   hook didn't fire, or the cwd matched no section) and you need the hub itself.
 - The user explicitly asks you to check the live hub.
 
 Do **not** invoke it — and don't offer to "pull the full detail" — just to
-re-read bullets already in your context. If the topic is the current project or
-global, and the relevant bullets carry no `[[AI Memory/<slug>]]` pointer, the
-baseline is already complete for that topic; answer from it directly. The hook
-reloads fresh every session, so the baseline is never stale mid-session.
+re-read bullets already in your context. If the relevant bullets carry no
+pointer and no project page is in play, the baseline is already complete for that
+topic; answer from it directly. The hook reloads fresh every session, so the
+baseline is never stale mid-session.
 
 ## Process
 
@@ -91,6 +98,10 @@ awk '/^(- )?## Harness: \[\[Claude/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB
 
 # or just search the text
 grep -in '<topic>' "$HUB"
+
+# a PROJECT PAGE needs no recipe at all — it is a whole-file read, and the
+# working constraints are usually under "## Gotchas worth remembering".
+cat "${WEFT_GRAPH}/pages/<Project>.md"
 ```
 
 A memory applies if it's under `## Global`, under the `## [[Project]]` section
