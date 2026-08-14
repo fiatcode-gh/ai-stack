@@ -35,6 +35,7 @@ import {
 	BRANCH_SYMBOL,
 	sumTokenStats,
 	buildStatsLine,
+	hasWidgetAbove,
 } from "../pi/extensions/statusline.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -698,6 +699,45 @@ const painted = layout(
 );
 check("layout paints via the injected painter", painted[0] === "<text>M</text>");
 check("layout passes the token's slot to the painter", markPaintCalls.includes("text"));
+
+// ---- hasWidgetAbove: is a belowEditor widget mounted directly above us? ----
+// Models pi's dock as the footer sees it through `tui.children`: a flat list
+// ending in [..., widgetContainerBelow, footerContainer], where the footer
+// component itself lives INSIDE footerContainer. pi leaves
+// widgetContainerBelow childless when no belowEditor widget is registered,
+// which is exactly the signal read here.
+const footerSelf = { render: () => [] };
+const container = (...kids) => ({ children: kids });
+const dock = (...nodes) => nodes;
+
+check(
+	"a childless container above the footer means no widget",
+	hasWidgetAbove(dock(container(), container(footerSelf)), footerSelf) === false,
+);
+check(
+	"a container holding a widget above the footer means a widget",
+	hasWidgetAbove(dock(container({ render: () => ["fleet"] }), container(footerSelf)), footerSelf) === true,
+);
+// Every fallback below must read as "no widget", i.e. leave the bar exactly
+// as it renders today — an unrecognised dock must never invent a blank line.
+check("no dock at all (tui without a children list) means no widget", hasWidgetAbove(undefined, footerSelf) === false);
+check(
+	"a footer that is not mounted in the dock means no widget",
+	hasWidgetAbove(dock(container(), container({ render: () => [] })), footerSelf) === false,
+);
+check("a footer with nothing above it means no widget", hasWidgetAbove(dock(container(footerSelf)), footerSelf) === false);
+check(
+	"a footer mounted directly on the dock is found too",
+	hasWidgetAbove(dock(container({ render: () => ["fleet"] }), footerSelf), footerSelf) === true,
+);
+// A previous sibling that is a leaf component, not a container, says nothing
+// about widgets — pi's editor/status rows would otherwise read as "always a
+// widget" if the dock were ever restructured.
+check(
+	"a non-container above the footer means no widget",
+	hasWidgetAbove(dock({ render: () => ["editor"] }, container(footerSelf)), footerSelf) === false,
+);
+check("a null entry in the dock is skipped, not thrown on", hasWidgetAbove(dock(null, container(footerSelf)), footerSelf) === false);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

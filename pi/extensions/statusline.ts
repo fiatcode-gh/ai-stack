@@ -12,7 +12,9 @@
  * Single line, left/right justified; degrades full -> compact -> two lines as
  * the terminal narrows, never dropping a segment. The stats row shows session
  * token totals plus the cache-hit rate as a session average and per current
- * turn (CH … (turn …)).
+ * turn (CH … (turn …)). When a `belowEditor` widget is mounted directly above
+ * the bar — pi gives that container no spacer of its own — the bar opens a
+ * blank line over itself so the two do not touch (see `hasWidgetAbove`).
  *
  * Pure formatters/layout are exported and unit-tested via Node TS type-stripping
  * (only `import type` at module scope). All runtime pi/pi-tui use lives inside
@@ -613,6 +615,46 @@ export function layout(
 }
 
 /**
+ * Is a `belowEditor` widget mounted directly above the footer?
+ *
+ * pi stacks its dock as status -> widgetsAbove -> editor -> widgetsBelow ->
+ * footer, and gives only widgetsAbove a spacer of its own (verified against
+ * @earendil-works/pi-coding-agent 0.84.1, `renderWidgetContainer`:
+ * `spacerWhenEmpty`/`leadingSpacer` are true for the above container and false
+ * for the below one). So a `belowEditor` widget — pi-subagents' FleetView,
+ * pi-lens — renders flush against this bar with nothing between them, and the
+ * bar has to open that line itself.
+ *
+ * Nothing in `ReadonlyFooterDataProvider` reports widgets, and each extension
+ * gets its OWN `ctx.ui` object, so intercepting `setWidget` would only ever see
+ * this extension's own calls. What the footer factory does get is the live
+ * `tui`, whose `children` is the flat dock list in BOTH regular and fullscreen
+ * mode (fullscreen additionally sets a layout root over the same instances, but
+ * `mountInteractiveTui` adds every component as a child either way). So the bar
+ * locates itself in that list — it is mounted inside `footerContainer`, not
+ * directly on the dock — and asks whether the node before it holds anything.
+ * A childless container is pi's own representation of "no widget registered".
+ *
+ * `children` is read structurally rather than against a `Container` type
+ * because `Component` does not declare it. Every unrecognised shape answers
+ * false, so an unfamiliar dock leaves the bar exactly as it renders today
+ * instead of inventing a blank line: no child list on the tui, footer not found
+ * in it, footer first with nothing above, or a previous sibling that is a leaf
+ * component rather than a container.
+ */
+export function hasWidgetAbove(children: unknown, self: unknown): boolean {
+	if (!Array.isArray(children)) return false;
+	const childrenOf = (node: unknown): unknown[] | null => {
+		if (typeof node !== "object" || node === null) return null;
+		const kids = (node as { children?: unknown }).children;
+		return Array.isArray(kids) ? kids : null;
+	};
+	const index = children.findIndex((node) => node === self || (childrenOf(node)?.includes(self) ?? false));
+	if (index <= 0) return false;
+	return (childrenOf(children[index - 1])?.length ?? 0) > 0;
+}
+
+/**
  * Monotonic generation guard for superseding in-flight async work.
  *
  * `begin()` starts a new generation and returns its token; `isCurrent(token)`
@@ -853,7 +895,7 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 					// fires on the LIVE footer, not only a stale one.
 				}
 			}, TICK_MS);
-			return {
+			const self = {
 				dispose() {
 					unsubBranch();
 					clearInterval(poll);
@@ -883,15 +925,22 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 					const inner = Math.max(0, width - 2);
 					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth, paint);
 					const pad = (s: string) => ` ${s} `;
-					if (tokenStats.input === 0 && tokenStats.cacheRead === 0 && tokenStats.output === 0 && tokenStats.cacheWrite === 0) {
-						return mainLines.map(pad);
+					const rows = [...mainLines];
+					if (tokenStats.input > 0 || tokenStats.cacheRead > 0 || tokenStats.output > 0 || tokenStats.cacheWrite > 0) {
+						let statsText = buildStatsLine(tokenStats, turnStats);
+						if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, turnStats, true);
+						if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
+						rows.push(paint(COLORS.stats, statsText));
 					}
-					let statsText = buildStatsLine(tokenStats, turnStats);
-					if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, turnStats, true);
-					if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
-					return [...mainLines, paint(COLORS.stats, statsText)].map(pad);
+					const lines = rows.map(pad);
+					// pi puts no spacer between a belowEditor widget and this bar,
+					// so open one here — unpadded, since a blank line has nothing to
+					// frame. Re-checked every frame: the FleetView unmounts itself as
+					// soon as its last agent finishes, and the gap has to close with it.
+					return hasWidgetAbove(tui.children, self) ? ["", ...lines] : lines;
 				},
 			};
+			return self;
 		});
 	});
 

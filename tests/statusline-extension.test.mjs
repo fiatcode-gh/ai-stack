@@ -80,7 +80,15 @@ async function makeHarness() {
 	};
 	const theme = { fg: (_slot, text) => text }; // identity painter: painted == plain
 	const footerData = { getGitBranch: () => "main", onBranchChange: () => () => {} };
-	const tui = { requestRender: () => {} };
+	// pi's dock as the footer sees it through `tui.children` (verified against
+	// @earendil-works/pi-coding-agent 0.84.1): a flat list whose last two
+	// entries are the belowEditor widget container and the footer container.
+	// startSession() mounts the footer INSIDE footerContainer, the same way
+	// setExtensionFooter does, so the extension has to walk the tree to find
+	// itself rather than being handed its own position.
+	const widgetContainerBelow = { children: [] };
+	const footerContainer = { children: [] };
+	const tui = { requestRender: () => {}, children: [widgetContainerBelow, footerContainer] };
 	const footers = [];
 	return {
 		handlers,
@@ -111,8 +119,14 @@ async function makeHarness() {
 		startSession: async () => {
 			await handlers.session_start({}, ctx);
 			const footer = factory(tui, theme, footerData);
+			footerContainer.children = [footer];
 			footers.push(footer);
 			return footer;
+		},
+		// Mount/unmount a fake belowEditor widget (pi-subagents' FleetView is
+		// the live one) in the container directly above the footer.
+		setWidgetAbove: (shown) => {
+			widgetContainerBelow.children = shown ? [{ render: () => ["fleet"] }] : [];
 		},
 		dispose: () => { for (const f of footers) f.dispose(); },
 	};
@@ -150,6 +164,37 @@ check("default export is a function", typeof statusline === "function");
 	const after = footer.render(120);
 	check("turn_end shows session totals in the stats row", after.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")));
 	check("turn_end shows the per-turn cache-hit rate", after.some((l) => l.includes("(turn 90.0%)")));
+	h.dispose();
+}
+
+// ---- Blank line above the bar when a widget sits directly above it ----
+// pi renders widgetContainerBelow flush against the footer — no spacer, unlike
+// widgetContainerAbove which gets a leading one. So whenever a belowEditor
+// widget is mounted (pi-subagents' FleetView, pi-lens), the bar touches it.
+// The footer opens a blank line of its own in exactly that case, and must
+// leave the widget-less bar byte-identical to what it renders today.
+{
+	const h = await makeHarness();
+	const footer = await h.startSession();
+	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
+	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+
+	const bare = footer.render(120);
+	check("no widget above: the bar opens on its first content line", bare[0] !== "");
+	check("no widget above: precondition, the bar has a main row and a stats row", bare.length === 2);
+
+	h.setWidgetAbove(true);
+	const spaced = footer.render(120);
+	check("a widget above opens a blank line over the bar", spaced[0] === "");
+	check("the blank line is added, not substituted for content", spaced.length === bare.length + 1);
+	check("the bar's own content is untouched by the blank line", spaced.slice(1).join("\n") === bare.join("\n"));
+	check("only one blank line is opened, not one per rendered row", spaced.filter((l) => l === "").length === 1);
+	check("the blank line carries no padding of its own", spaced[0].length === 0);
+
+	// Live, without remounting: the FleetView clears itself the moment its last
+	// agent finishes, and the bar has to close the gap on the very next frame.
+	h.setWidgetAbove(false);
+	check("the blank line is dropped again when the widget clears", footer.render(120).join("\n") === bare.join("\n"));
 	h.dispose();
 }
 
