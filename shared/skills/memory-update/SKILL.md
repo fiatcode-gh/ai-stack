@@ -90,6 +90,15 @@ The test is the **trigger**, not the topic. "Never `podman prune` here" is a
 landmine because nothing warns you first. "Set `DOCKER_HOST` for Testcontainers"
 is not, because you know when you are running that suite.
 
+**One refinement, and it disqualifies more candidates than you would expect:**
+if the action that trips the landmine always passes through a skill, that skill
+is the better home — the warning then arrives exactly when it fires and never
+needs injecting. A rule about writing to the graph belongs in the graph skills'
+shared conventions, not in the hub, because nothing writes to the graph except
+through them. Before filing a landmine, ask whether its triggering action has
+such a chokepoint. Only file it in the hub when the action can originate
+anywhere.
+
 Within the hub, the Global-versus-Harness call has one rule:
 
 > **File it under the harness** when the fact is *about the tool* — its

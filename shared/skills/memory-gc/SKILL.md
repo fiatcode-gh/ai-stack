@@ -85,6 +85,13 @@ crept into an injected section. Ask this before the five verdicts:
   `## Global` — in `## Global` it is injected into harnesses where it is false,
   which is worse than the bloat. If the *practice* travels and only the tool's
   name is local, propose a reword that keeps it Global instead.
+- **A landmine whose triggering action always passes through a skill** belongs in
+  that skill, not in the hub. The warning then arrives exactly when it fires,
+  and injecting it is pure duplication. A rule about writing to the graph, for
+  instance, belongs in the graph skills' shared conventions — nothing writes to
+  the graph except through them. Check the skill first: the rule is often already
+  there in fuller form, in which case the hub bullet is simply redundant and can
+  go with nothing to move.
 
 Report the injected slice size at the start of every pass, so growth is visible
 before it becomes truncation rather than after:

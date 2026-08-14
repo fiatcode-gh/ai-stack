@@ -69,6 +69,27 @@ Because almost all new learning is situational, routing it away from the
 injected layer keeps that layer roughly constant while the store as a whole
 keeps growing. That is the property the current design lacks.
 
+### 2.0.1 Refinement — landmines with a chokepoint
+
+A landmine still does not belong in the injected layer if **the action that
+trips it always passes through a skill.** The skill is then the better home: the
+warning arrives exactly when it fires, and injecting it as well is pure
+duplication.
+
+The worked case, found after this design was first written: the rule about
+backticking literal `[[link]]` examples in the graph. It reads as a textbook
+landmine — write an unbackticked example and you have silently spawned a real
+link and a spurious backlink, with nothing to tell you. But nothing writes to
+the graph except through the graph skills, and their shared
+`journal-update/references/conventions.md` already carried the rule in fuller
+form, symlinked into all six of them. The hub bullet was redundant, not
+load-bearing.
+
+So the question to ask of any landmine candidate is whether its triggering
+action has a chokepoint. Only file it in the hub when the action can originate
+anywhere — which is why colour vision, the git identity, the tooling location
+and the untracked-docs rule all stay: none of them has one.
+
 ### 2.1 The principle cuts across sections, not along them
 
 The obvious version of this change — "dissolve the project sections" — is wrong,
