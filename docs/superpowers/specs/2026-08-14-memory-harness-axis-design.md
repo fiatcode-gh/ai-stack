@@ -307,19 +307,35 @@ to survive a manual re-wrap.
   a red build, from the forbidden `Claude Code` literal. Mitigated by the
   explicit instruction in section 7.
 
-## 10. Follow-up (out of scope, tracked separately)
+## 10. Follow-up — RETRACTED 2026-08-14, no work needed
 
-`shared/agents/GLOBAL.md` has the same harness-mixing problem, further
-advanced. It is one file symlinked into both `~/.claude/CLAUDE.md` and
-`~/.pi/agent/AGENTS.md` (`scripts/ai-stack:75`), and lines 35–46 instruct the
-agent to call Context7 MCP tools. `pi/settings.example.json` configures no MCP
-servers at all, and
-`docs/superpowers/specs/2026-06-28-ai-stack-pi-adapter-design.md:42` records
-that Context7 tool references were deliberately stripped from the shared
-SKILL.md files for exactly this reason — then left standing in the doctrine
-file pi reads natively.
+**This section originally claimed `shared/agents/GLOBAL.md` had the same
+harness-mixing problem, on the grounds that its Context7 MCP section instructs
+pi to call tools it has no server for. That claim was false and is withdrawn.**
 
-That is 12 of 66 lines, proportionally worse than the hub's 4 of 31, with no
-axis at all. It cannot reuse this mechanism: the hub is sliced, `GLOBAL.md` is
-symlinked whole. Fixing it needs its own design — a split file with
-per-harness symlink targets, or a harness appendix — and its own spec.
+pi does have Context7. `~/.pi/agent/mcp.json` declares an
+`@upstash/context7-mcp` server, `pi-mcp-adapter` is in the live
+`~/.pi/agent/settings.json` packages, and `~/.pi/agent/mcp-cache.json` (written
+2026-08-06) holds the connected tools under exactly the names the doctrine uses —
+`resolve-library-id` and `query-docs`. The section is correct in both harnesses.
+
+The error was reading `pi/settings.example.json`, seeing no MCP servers, and
+treating a shipped template as the live configuration. It is neither live nor
+current — pi's MCP servers live in a separate `mcp.json`, and the example was a
+month stale. `docs/superpowers/specs/2026-06-28-ai-stack-pi-adapter-design.md:42`
+was cited in support, but it records a decision from June, before pi had MCP
+support at all.
+
+A section-by-section pass then found nothing else harness-specific in the file:
+Communication names both harnesses' prompt tools, Forgejo points at a skill in
+`shared/skills/` that reaches both, and everything else is practice-level. So
+`GLOBAL.md` is already what it claims to be, and no split is warranted.
+
+There is a structural reason to expect that holds. Doctrine is by definition
+rules the user follows on every machine; a rule true in only one harness fails
+that definition and is a fact about a tool, which is what the hub's
+`## Harness: [[Name]]` sections exist for. Pressure that would force a
+`GLOBAL.md` split tends to resolve into a hub memory instead.
+
+Recorded rather than deleted, so a future session does not rediscover the
+retracted claim from the git history and act on it.

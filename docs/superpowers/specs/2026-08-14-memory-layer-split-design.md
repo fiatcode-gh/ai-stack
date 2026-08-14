@@ -249,17 +249,30 @@ and a project page that has gained notes is harmless before the rule exists.
 - **`GLOBAL.md` growth.** Doctrine is loaded natively but is not free. At 5,711
   bytes it is fine; it is the right home for standing rules, not a landfill for
   hub overflow.
-- **`GLOBAL.md`'s own harness mixing is unsolved** and this design pushes more
-  content into it. See section 9.
+- **`GLOBAL.md` growth.** Doctrine is loaded natively but is not free, and this
+  design pushes more content into it. (An earlier version of this list also
+  claimed `GLOBAL.md` had an unsolved harness-mixing problem — that claim was
+  false and is retracted in section 9.)
 
 ## 9. Dependencies and open questions
 
-**Blocking nothing, but now more pressing:** `GLOBAL.md` has the harness-mixing
-problem the hub just had. Twelve of its lines instruct the agent to call
-Context7 MCP tools that pi does not have configured. Promoting doctrine into it
-makes that file more load-bearing for both harnesses. It needs its own design —
-a split file with per-harness symlink targets, or a harness appendix — and it
-cannot reuse the slicing mechanism, because `GLOBAL.md` is symlinked whole.
+**RETRACTED 2026-08-14.** This section originally claimed `GLOBAL.md` had the
+harness-mixing problem the hub just had, because twelve of its lines instruct the
+agent to call Context7 MCP tools pi supposedly lacks. **That claim was false.**
+pi has Context7 — `~/.pi/agent/mcp.json` declares the server, `pi-mcp-adapter`
+is in its live packages, and its MCP cache holds `resolve-library-id` and
+`query-docs` under exactly the names the doctrine uses. The error was treating
+`pi/settings.example.json` as the live configuration; MCP servers live in a
+separate file and the example was a month stale.
+
+A section-by-section pass found nothing else harness-specific in `GLOBAL.md`, so
+no split is warranted and the follow-up is closed. Full retraction, with the
+structural reason to expect it stays closed, is in section 10 of
+`2026-08-14-memory-harness-axis-design.md`.
+
+What survives from the original concern is only the growth point, already listed
+in section 8: doctrine is loaded natively on every session in both harnesses, so
+it is the right home for standing rules and not a landfill for hub overflow.
 
 **Open:** whether project-situational memory should eventually be auto-loaded
 again by pointing the injector at the *project page* rather than a hub section.

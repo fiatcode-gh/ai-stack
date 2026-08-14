@@ -1,0 +1,9 @@
+{
+  "_comment": "Copy to ~/.pi/agent/mcp.json and replace the placeholder API key. Requires npm:pi-mcp-adapter in settings.json packages (it is in settings.example.json). Deliberately NOT copied by scripts/ai-stack install: the placeholder key would produce a live config that looks wired but silently fails, and install's do-not-clobber rule would then leave that broken file in place. Copy it by hand, once.",
+  "mcpServers": {
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp", "--api-key", "ctx7sk-REPLACE-WITH-YOUR-KEY"]
+    }
+  }
+}

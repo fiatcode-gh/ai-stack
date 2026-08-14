@@ -21,6 +21,7 @@
     "npm:pi-lens",
     "npm:@hypabolic/pi-hypa",
     "npm:@ayulab/pi-rewind",
-    "npm:pi-cache-optimizer"
+    "npm:pi-cache-optimizer",
+    "npm:pi-mcp-adapter"
   ]
 }
