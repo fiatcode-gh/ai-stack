@@ -247,6 +247,45 @@ else
 	fail "whitespace-only hub: hook emits nothing" "  output was: $out"
 fi
 
+# --- harness axis -----------------------------------------------------------
+
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK" claude)
+expect_has "harness claude: own harness section present" CLAUDEHARNESS_MARK "$out"
+expect_omit "harness claude: other harness section absent" PIHARNESS_MARK "$out"
+expect_has "harness claude: global still present" GLOBAL_MARK "$out"
+expect_has "harness claude: project still present" WEFT_MARK "$out"
+
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK" pi)
+expect_has "harness pi: own harness section present" PIHARNESS_MARK "$out"
+expect_omit "harness pi: other harness section absent" CLAUDEHARNESS_MARK "$out"
+
+# no argument at all -> no harness section, everything else unchanged
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK")
+expect_omit "no harness arg: no harness section" CLAUDEHARNESS_MARK "$out"
+expect_omit "no harness arg: no other harness section" PIHARNESS_MARK "$out"
+expect_has "no harness arg: global unaffected" GLOBAL_MARK "$out"
+
+# empty and whitespace-only arguments both normalise to "" and match nothing —
+# never a section literally named "## Harness:"
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK" "")
+expect_omit "empty harness arg: behaves as absent" CLAUDEHARNESS_MARK "$out"
+
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="weft" sh "$HOOK" "   ")
+expect_omit "whitespace-only harness arg: behaves as absent" CLAUDEHARNESS_MARK "$out"
+
+# the two axes cannot collide
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="claude" sh "$HOOK")
+expect_has "project key claude: pulls the project section" CLAUDEPROJ_MARK "$out"
+expect_omit "project key claude: does not pull the harness section" CLAUDEHARNESS_MARK "$out"
+
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="nonesuch" sh "$HOOK" claude)
+expect_has "harness key claude: pulls the harness section" CLAUDEHARNESS_MARK "$out"
+expect_omit "harness key claude: does not pull the project section" CLAUDEPROJ_MARK "$out"
+
+# normalisation applies to the harness key too
+out=$(WEFT_GRAPH="$FIXTURE" WEFT_PROJECT="nonesuch" sh "$HOOK" CLAUDE)
+expect_has "harness key normalises: CLAUDE" CLAUDEHARNESS_MARK "$out"
+
 printf '\n'
 if [ "$fails" -eq 0 ]; then
 	printf 'PASS — all checks green\n'

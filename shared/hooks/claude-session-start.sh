@@ -6,6 +6,6 @@
 # session, only forgo the baseline (recall-memory still works on demand).
 command -v jq >/dev/null 2>&1 || exit 0
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-CONTENT=$("$DIR/load-ai-memory.sh")
+CONTENT=$("$DIR/load-ai-memory.sh" claude)
 [ -z "$CONTENT" ] && exit 0
 printf '%s' "$CONTENT" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}'

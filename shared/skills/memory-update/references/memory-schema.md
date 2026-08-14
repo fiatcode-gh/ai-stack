@@ -17,6 +17,10 @@ property:
   tool, every project.
 - `## [[Project]]` — memories scoped to one project; the header is a wiki-link to
   that project's page.
+- `## Harness: [[Name]]` — memories true only inside one AI harness: a tool
+  quirk, a plugin that only exists there, a setting in that tool's own config.
+  The header is a wiki-link to that harness's page (`[[Claude]]`, `[[pi]]`).
+  Injected only when that harness is the one running.
 - `## Other` — recall-only catch-all for orphans that are neither global nor tied
   to a project. It matches no project key, so injection never emits it; it's
   reachable only via `recall-memory`. Use sparingly.
@@ -53,15 +57,30 @@ Each memory is one top-level bullet, one line, in the user's terse register (see
 ## Scope-sliced injection
 
 Every harness's session-start memory injection (the Claude hook adapter, the
-Pi extension) doesn't inject the whole hub — it
-slices it to the **current project**: always the intro + `## Global` section, plus
-the one `## [[Project]]` section matching the working directory (`$WEFT_PROJECT`,
-else the git repo directory name; normalised match, so `fruit-tracker` resolves
-`## [[Fruit Tracker]]`). Other projects' sections load on demand via
+Pi extension) doesn't inject the whole hub — it slices it on **two flat,
+independent axes**:
+
+- always the intro + the `## Global` section;
+- plus the one `## [[Project]]` section matching the working directory
+  (`$WEFT_PROJECT`, else the git repo directory name; normalised match, so
+  `fruit-tracker` resolves `## [[Fruit Tracker]]`);
+- plus the one `## Harness: [[Name]]` section matching the harness that is
+  running.
+
+The axes are flat, not crossed: there is no "in harness X, on project Y" scope.
+A memory that would need one goes in the project section with an inline
+qualifier.
+
+The two axes cannot collide. `## Harness: [[Claude]]` normalises to
+`harnessclaude`, which can never equal the normalised project key `claude`, so
+a repository directory named `claude` pulls only its own project section.
+
+Other projects' and other harnesses' sections load on demand via
 `recall-memory`. Practical consequence for writing: **put a memory under the
 right section, or it won't be injected where it's needed** — a project fact filed
 under `## Global` bloats every session; a global preference filed under a project
-never loads elsewhere.
+never loads elsewhere; and a tool quirk filed under `## Global` is injected into
+harnesses where it is false.
 
 ## Plaintext-first — the recall path never needs weft
 

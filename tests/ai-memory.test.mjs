@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { sliceHubForProject, projectKey, memoryBlock, MEMORY_HEADER } from "../pi/extensions/ai-memory.ts";
+import { sliceHub, projectKey, memoryBlock, MEMORY_HEADER, HARNESS } from "../pi/extensions/ai-memory.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const graph = path.join(here, "fixtures/graph");
@@ -26,7 +26,7 @@ function check(name, cond) {
 	}
 }
 
-let s = sliceHubForProject(hub, "weft");
+let s = sliceHub(hub, "weft", "");
 check("weft: global present", s.includes("GLOBAL_MARK"));
 check("weft: weft section present", s.includes("WEFT_MARK"));
 check("weft: fruit tracker absent", !s.includes("FRUIT_MARK"));
@@ -34,36 +34,36 @@ check("weft: Other never injected", !s.includes("OTHER_MARK"));
 check("weft: Global Fruit leak fixture absent", !s.includes("GBLFRT_MARK"));
 check("weft: Globalization leak fixture absent", !s.includes("GLOBALIZATION_MARK"));
 
-check("spaced override: fruit present", sliceHubForProject(hub, "Fruit Tracker").includes("FRUIT_MARK"));
-check("kebab override: fruit present", sliceHubForProject(hub, "fruit-tracker").includes("FRUIT_MARK"));
+check("spaced override: fruit present", sliceHub(hub, "Fruit Tracker", "").includes("FRUIT_MARK"));
+check("kebab override: fruit present", sliceHub(hub, "fruit-tracker", "").includes("FRUIT_MARK"));
 
 // The exact-Global rule must not orphan Global-prefixed PROJECT sections:
 // they stay reachable by their own key, they just stop leaking everywhere.
 check(
 	"global-fruit key: Global-prefixed project reachable",
-	sliceHubForProject(hub, "global-fruit").includes("GBLFRT_MARK"),
+	sliceHub(hub, "global-fruit", "").includes("GBLFRT_MARK"),
 );
 
 // A bare "## Global" heading (no em-dash descriptor) must still inject —
 // pins the fix against a naive literal-equality-on-the-raw-name change.
 const bareHub = fs.readFileSync(path.join(here, "fixtures/graph-bare-global/pages/AI Memory.md"), "utf8");
-s = sliceHubForProject(bareHub, "nonesuch");
+s = sliceHub(bareHub, "nonesuch", "");
 check("bare Global heading: still injected", s.includes("BAREGLOBAL_MARK"));
 check("bare Global heading: weft absent", !s.includes("WEFT_MARK"));
 
-s = sliceHubForProject(hub, "nonesuch");
+s = sliceHub(hub, "nonesuch", "");
 check("unknown: global present", s.includes("GLOBAL_MARK"));
 check("unknown: weft absent", !s.includes("WEFT_MARK"));
 check("unknown: fruit absent", !s.includes("FRUIT_MARK"));
 
-s = sliceHubForProject(hub, "");
+s = sliceHub(hub, "", "");
 check("empty key: global present", s.includes("GLOBAL_MARK"));
 check("empty key: weft absent", !s.includes("WEFT_MARK"));
 
 // backward compat: legacy bulleted "- ## " headings still slice
 const bulleted =
 	"- intro\n- ## Global\n- GLOBAL_MARK g\n- ## [[weft]]\n- WEFT_MARK w\n- ## [[Fruit Tracker]]\n- FRUIT_MARK f\n";
-s = sliceHubForProject(bulleted, "weft");
+s = sliceHub(bulleted, "weft", "");
 check("bulleted headings: global present", s.includes("GLOBAL_MARK"));
 check("bulleted headings: weft present", s.includes("WEFT_MARK"));
 check("bulleted headings: fruit absent", !s.includes("FRUIT_MARK"));
@@ -169,7 +169,7 @@ try {
 
 // memoryBlock — the harness-neutral "read hub, slice, format or bail" step
 const env = { WEFT_GRAPH: graph, WEFT_PROJECT: "weft" };
-const block = memoryBlock(env, here);
+const block = memoryBlock(env, here, "");
 check("memoryBlock: carries the shared header", block.startsWith(MEMORY_HEADER));
 check("memoryBlock: global present", block.includes("GLOBAL_MARK"));
 check("memoryBlock: scoped project present", block.includes("WEFT_MARK"));
@@ -177,15 +177,15 @@ check("memoryBlock: other project absent", !block.includes("FRUIT_MARK"));
 
 check(
 	"memoryBlock: null when WEFT_GRAPH unset",
-	memoryBlock({}, here) === null,
+	memoryBlock({}, here, "") === null,
 );
 check(
 	"memoryBlock: null when hub missing",
-	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/nonesuch") }, here) === null,
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/nonesuch") }, here, "") === null,
 );
 check(
 	"memoryBlock: falls back to git repo name when no override",
-	memoryBlock({ WEFT_GRAPH: graph }, here).includes("GLOBAL_MARK"),
+	memoryBlock({ WEFT_GRAPH: graph }, here, "").includes("GLOBAL_MARK"),
 );
 
 // Peer pin for the shell hook's header-only fix: when the hub is non-empty
@@ -193,20 +193,61 @@ check(
 // and memoryBlock must return null — never a header-only block.
 check(
 	"memoryBlock: null when nothing matches (no Global, unknown project)",
-	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-unmatched"), WEFT_PROJECT: "nonesuch" }, here) === null,
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-unmatched"), WEFT_PROJECT: "nonesuch" }, here, "") === null,
 );
 
 // Peer pin: a whitespace-only intro (blank text, spanning more than one line,
-// above a heading that never matches) trims to "" via sliceHubForProject's
+// above a heading that never matches) trims to "" via sliceHub's
 // .trim(), so memoryBlock must return null — never a header carrying a blank
 // body. The shell hook's raw slice does NOT trim on its own; this is what its
 // whitespace-stripping guard exists to catch, for whitespace of any shape
 // (single line, multiple lines joined by a newline the slice didn't strip).
 check(
 	"memoryBlock: null when the only emitted content is whitespace",
-	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-whitespace-only"), WEFT_PROJECT: "nonesuch" }, here) ===
+	memoryBlock({ WEFT_GRAPH: path.join(here, "fixtures/graph-whitespace-only"), WEFT_PROJECT: "nonesuch" }, here, "") ===
 		null,
 );
+
+// --- harness axis ---------------------------------------------------------
+
+let h = sliceHub(hub, "weft", "claude");
+check("harness claude: own harness section present", h.includes("CLAUDEHARNESS_MARK"));
+check("harness claude: other harness section absent", !h.includes("PIHARNESS_MARK"));
+check("harness claude: global still present", h.includes("GLOBAL_MARK"));
+check("harness claude: project still present", h.includes("WEFT_MARK"));
+
+h = sliceHub(hub, "weft", "pi");
+check("harness pi: own harness section present", h.includes("PIHARNESS_MARK"));
+check("harness pi: other harness section absent", !h.includes("CLAUDEHARNESS_MARK"));
+
+h = sliceHub(hub, "weft", "");
+check("empty harness key: no harness section", !h.includes("CLAUDEHARNESS_MARK"));
+check("empty harness key: no other harness section", !h.includes("PIHARNESS_MARK"));
+check("empty harness key: global unaffected", h.includes("GLOBAL_MARK"));
+
+// norm() strips whitespace, so a whitespace-only key must behave as absent —
+// not match a section literally named "## Harness:".
+h = sliceHub(hub, "weft", "   ");
+check("whitespace-only harness key: behaves as absent", !h.includes("CLAUDEHARNESS_MARK"));
+
+// The two axes cannot collide: "Harness: Claude" normalises to
+// "harnessclaude", which can never equal norm("claude").
+h = sliceHub(hub, "claude", "");
+check("project key claude: pulls the project section", h.includes("CLAUDEPROJ_MARK"));
+check("project key claude: does not pull the harness section", !h.includes("CLAUDEHARNESS_MARK"));
+
+h = sliceHub(hub, "nonesuch", "claude");
+check("harness key claude: pulls the harness section", h.includes("CLAUDEHARNESS_MARK"));
+check("harness key claude: does not pull the project section", !h.includes("CLAUDEPROJ_MARK"));
+
+// Normalisation applies to the harness key too, both sides of the match.
+check("harness key normalises: CLAUDE", sliceHub(hub, "nonesuch", "CLAUDE").includes("CLAUDEHARNESS_MARK"));
+
+check("HARNESS constant is pi", HARNESS === "pi");
+
+const hblock = memoryBlock({ WEFT_GRAPH: graph, WEFT_PROJECT: "weft" }, here, HARNESS);
+check("memoryBlock: harness section present for its own harness", hblock.includes("PIHARNESS_MARK"));
+check("memoryBlock: other harness section absent", !hblock.includes("CLAUDEHARNESS_MARK"));
 
 console.log("");
 if (fails === 0) console.log(`PASS — ${n} checks green`);

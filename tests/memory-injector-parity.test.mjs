@@ -70,24 +70,30 @@ function writeHub(name, content) {
 // every case below pins a real key or deliberately tests the unset-graph
 // path). Captures $? directly off the unpiped spawnSync result -- there is no
 // pipeline here to obscure it.
-function runShell(graph, key) {
+function runShell(graph, key, harness) {
 	const env = { ...process.env };
 	if (graph === undefined) delete env.WEFT_GRAPH;
 	else env.WEFT_GRAPH = graph;
 	if (key === undefined) delete env.WEFT_PROJECT;
 	else env.WEFT_PROJECT = key;
-	const res = spawnSync("sh", [HOOK], { env, encoding: "buffer" });
+	// `harness` of undefined means "invoke with NO argument at all", which is a
+	// different input from an empty-string argument. Both must pair with a ""
+	// harness key on the TypeScript side, and both are asserted below.
+	const args = harness === undefined ? [HOOK] : [HOOK, harness];
+	const res = spawnSync("sh", args, { env, encoding: "buffer" });
 	if (res.error) throw res.error;
 	return { stdout: res.stdout, status: res.status };
 }
 
 // Runs the TypeScript side in-process with a minimal env object -- only the
 // two keys memoryBlock actually reads.
-function runTs(graph, key) {
+function runTs(graph, key, harness) {
 	const env = {};
 	if (graph !== undefined) env.WEFT_GRAPH = graph;
 	if (key !== undefined) env.WEFT_PROJECT = key;
-	return memoryBlock(env, sandbox);
+	// The TypeScript peer has no "absent argument" state — a missing harness
+	// is the empty key, which is exactly what the shell does with no $1.
+	return memoryBlock(env, sandbox, harness ?? "");
 }
 
 // --- the empirically-determined formatting relationship ---------------------
@@ -360,7 +366,7 @@ function runShellCwd(cwd, graph) {
 function runTsCwd(cwd, graph) {
 	const env = {};
 	if (graph !== undefined) env.WEFT_GRAPH = graph;
-	return memoryBlock(env, cwd);
+	return memoryBlock(env, cwd, "");
 }
 
 // Hub carrying Global, the ONE project section expected to match, and a
@@ -545,7 +551,7 @@ function runTsCwdKey(cwd, graph, key) {
 	const env = {};
 	if (graph !== undefined) env.WEFT_GRAPH = graph;
 	if (key !== undefined) env.WEFT_PROJECT = key;
-	return memoryBlock(env, cwd);
+	return memoryBlock(env, cwd, "");
 }
 
 // Shared git fixture for ws-1/ws-2: a real repo whose derived key
@@ -660,6 +666,51 @@ const wsGraph = writeHub(
 	const shellResult = runShell("   ", "fruit-tracker");
 	const tsBlock = runTs("   ", "fruit-tracker");
 	assertParity("ws-5 WEFT_GRAPH whitespace only", shellResult, tsBlock);
+}
+
+// --- harness axis parity -----------------------------------------------------
+// The two peers each have their own green suite, so this is the only place
+// the harness axis is checked for AGREEMENT rather than for correctness.
+{
+	const hub =
+		"Intro prose above every heading. Not real memories.\n" +
+		"\n" +
+		"## Global — workflow & preferences\n" +
+		"- GLOBAL_MARK always-injected\n" +
+		"\n" +
+		"## Harness: [[Claude]]\n" +
+		"- CLAUDEHARNESS_MARK one harness only\n" +
+		"\n" +
+		"## Harness: [[pi]]\n" +
+		"- PIHARNESS_MARK another harness only\n" +
+		"\n" +
+		"## [[claude]]\n" +
+		"- CLAUDEPROJ_MARK project section colliding with a harness key\n";
+	const graph = writeHub("harness-axis", hub);
+
+	// matching harness key
+	assertParity("harness claude", runShell(graph, "nonesuch", "claude"), runTs(graph, "nonesuch", "claude"));
+	assertParity("harness pi", runShell(graph, "nonesuch", "pi"), runTs(graph, "nonesuch", "pi"));
+
+	// no argument on the shell side pairs with "" on the TypeScript side
+	assertParity("harness absent", runShell(graph, "nonesuch"), runTs(graph, "nonesuch"));
+
+	// an explicitly empty argument must behave identically to no argument
+	assertParity("harness empty string", runShell(graph, "nonesuch", ""), runTs(graph, "nonesuch", ""));
+
+	// whitespace-only: norm() collapses it to "" on both sides
+	assertParity("harness whitespace only", runShell(graph, "nonesuch", "   "), runTs(graph, "nonesuch", "   "));
+
+	// the two axes must not collide, identically on both sides
+	assertParity("project key claude, no harness", runShell(graph, "claude"), runTs(graph, "claude"));
+	assertParity(
+		"harness claude, unmatched project",
+		runShell(graph, "nonesuch", "claude"),
+		runTs(graph, "nonesuch", "claude"),
+	);
+
+	// both axes matching at once
+	assertParity("project and harness both match", runShell(graph, "claude", "claude"), runTs(graph, "claude", "claude"));
 }
 
 console.log("");

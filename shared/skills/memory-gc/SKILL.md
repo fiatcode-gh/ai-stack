@@ -53,15 +53,32 @@ obviously dead one", stop and propose.
 ## Where the budget is — Global first
 
 Injection is scope-sliced: every session gets the intro + `## Global`; a
-`## [[Project]]` section loads only inside that project. Consequence:
+`## [[Project]]` section loads only inside that project; a
+`## Harness: [[Name]]` section loads only inside that harness. Consequence:
 
 - **`## Global` is the expensive real estate.** Every bullet there taxes every
   session in every tool. It gets the strict pass.
-- **Project sections are cheap** — they load only where they're relevant. GC
-  them opportunistically (dupes, dead facts), but don't burn consent-loop
-  cycles trimming a section that rarely injects.
+- **Project and harness sections are cheap** — they load only where they're
+  relevant. GC them opportunistically (dupes, dead facts), but don't burn
+  consent-loop cycles trimming a section that rarely injects.
 - **`## Other` is free** — recall-only, never injected. It's the demotion
   target for "true but shouldn't load anywhere by default".
+
+Two audits belong in every Global pass, alongside the five verdicts:
+
+- **Misfiled harness facts.** A Global bullet that is only true inside one
+  harness — naming that tool's config file, bundled binaries, plugins, or
+  subagent behaviour — belongs under `## Harness: [[Name]]`. Propose the move.
+  If the *practice* travels and only the tool's name is local, propose a
+  reword that keeps it Global instead. This is not only budget: a tool quirk
+  left in `## Global` is injected into harnesses where it is false, which is
+  worse than the bloat.
+- **Hardened doctrine.** A Global bullet that has become a stable, always-apply
+  rule the user follows on every machine is doctrine, not memory. It belongs
+  in `shared/agents/GLOBAL.md` — the promotion path documented in that repo's
+  README, which nothing enforces automatically. Propose promoting it and
+  dropping the bullet. Do not edit the doctrine file from this skill; hand the
+  user the exact text to add.
 
 ## The five verdicts
 

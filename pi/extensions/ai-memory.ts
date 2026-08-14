@@ -2,15 +2,19 @@
  * ai-stack — ai-memory extension (pi adapter for the weft AI memory hub)
  *
  * Reads ${WEFT_GRAPH}/pages/AI Memory.md and appends it to the system prompt on
- * every turn, sliced to the current project: always the page intro + the
+ * every turn, sliced on two flat, independent axes: always the page intro + the
  * "## Global" section, plus the one "## [[Project]]" section matching the current
- * project. Other projects load on demand via the recall-memory skill.
+ * project, plus the one "## Harness: [[Name]]" section matching the harness that
+ * is running (this one — see HARNESS below). Other projects' and other harnesses'
+ * sections load on demand via the recall-memory skill.
  *
  * IMPORTANT — this file is one of TWO peer implementations of that slicing
  * contract, not the definition of it. The other is the awk in
  * hooks/load-ai-memory.sh, which serves Claude Code and Codex through their
  * session-start adapters. Neither is canonical; they must stay in step, and a
- * change to the slice rules here is incomplete until the awk matches. The shell
+ * change to the slice rules here is incomplete until the awk matches. That
+ * obligation covers BOTH axes — project and harness — not just the project one
+ * the contract started with. The shell
  * side mirrors this file's *mechanism*, not just its results — see the
  * worktree-vs-submodule note on mainRepoFromGitfile below, which
  * hooks/load-ai-memory.sh reproduces deliberately.
@@ -36,6 +40,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 /** Header the injected block always carries — identical across harnesses. */
 export const MEMORY_HEADER =
 	"# Stored AI memory (from the weft AI memory hub — recall-memory skill for depth)";
+
+/** This extension is only ever loaded by pi, so it names itself. */
+export const HARNESS = "pi";
 
 /** Lowercase, alphanumerics only — so "fruit-tracker" ⇔ "Fruit Tracker". */
 function norm(s: string): string {
@@ -130,21 +137,43 @@ function hubPath(env: NodeJS.ProcessEnv): string | null {
 
 /**
  * Slice the hub to the intro + "## Global" section, plus the one
- * "## [[Project]]" section matching `key`. Section headers are bare markdown
- * headings ("## "), with legacy Logseq bulleted headings ("- ## ") still
- * accepted for backward compatibility. The Global section (heading name, cut
- * at the first em-dash descriptor, normalising to exactly "global") always
- * emits; everything else only on a name match. Mirrors the awk in
- * hooks/load-ai-memory.sh.
+ * "## [[Project]]" section matching `projectKey`, plus the one
+ * "## Harness: [[Name]]" section matching `harnessKey`. Section headers are
+ * bare markdown headings ("## "), with legacy Logseq bulleted headings
+ * ("- ## ") still accepted for backward compatibility. The Global section
+ * (heading name, cut at the first em-dash descriptor, normalising to exactly
+ * "global") always emits; the other two only on a name match.
+ *
+ * The three scopes are flat and independent — there is no project-by-harness
+ * intersection.
+ *
+ * A harness section is matched as "harness" + norm(key), so a project
+ * directory named "claude" can never pull "## Harness: [[Claude]]": the two
+ * normalise to "claude" and "harnessclaude" respectively. That is why the
+ * prefix is part of the format rather than decoration, and why no explicit
+ * collision check is needed.
+ *
+ * Both keys are guarded on their NORMALISED form, not their raw one. norm()
+ * strips whitespace along with every other non-alphanumeric, so a blank or
+ * whitespace-only key normalises to "" and matches nothing. A raw != ""
+ * test would let a whitespace-only harness key through to match a section
+ * named "## Harness:".
+ *
+ * Mirrors the awk in shared/hooks/load-ai-memory.sh.
  */
-export function sliceHubForProject(content: string, key: string): string {
-	const nkey = norm(key);
+export function sliceHub(content: string, projectKey: string, harnessKey: string): string {
+	const nkey = norm(projectKey);
+	const nharness = norm(harnessKey);
 	let emit = true; // page intro (before the first header) always emits
 	const out: string[] = [];
 	for (const line of content.split("\n")) {
 		if (/^(- )?## /.test(line)) {
 			const name = line.replace(/^(- )?## /, "").replace(/\[\[|\]\]/g, "");
-			emit = isGlobalSection(name) || (nkey !== "" && norm(name) === nkey);
+			const nname = norm(name);
+			emit =
+				isGlobalSection(name) ||
+				(nkey !== "" && nname === nkey) ||
+				(nharness !== "" && nname === `harness${nharness}`);
 		}
 		if (emit) out.push(line);
 	}
@@ -157,7 +186,7 @@ export function sliceHubForProject(content: string, key: string): string {
  * unset, hub absent, unreadable, or empty after slicing. A missing graph must
  * forgo the baseline, never break the session.
  */
-export function memoryBlock(env: NodeJS.ProcessEnv, cwd: string): string | null {
+export function memoryBlock(env: NodeJS.ProcessEnv, cwd: string, harness: string): string | null {
 	const hub = hubPath(env);
 	if (!hub) return null;
 	let content: string;
@@ -166,13 +195,13 @@ export function memoryBlock(env: NodeJS.ProcessEnv, cwd: string): string | null 
 	} catch {
 		return null;
 	}
-	const sliced = sliceHubForProject(content, projectKey(cwd, env));
+	const sliced = sliceHub(content, projectKey(cwd, env), harness);
 	return sliced ? `${MEMORY_HEADER}\n\n${sliced}` : null;
 }
 
 export default function (pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event) => {
-		const block = memoryBlock(process.env, process.cwd());
+		const block = memoryBlock(process.env, process.cwd(), HARNESS);
 		if (!block) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n${block}\n` };
 	});

@@ -1,6 +1,6 @@
 ---
 name: memory-update
-description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a one-line bullet under its scope section (`## Global` or `## [[Project]]`). Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
+description: Write a durable AI memory into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — a fact the agent should recall in future sessions and other AI tools (a preference, a working-style correction, a project constraint, an external reference). Writes to the single hub page pages/AI Memory.md as a one-line bullet under its scope section (`## Global`, `## [[Project]]`, or `## Harness: [[Name]]`). Trigger explicitly when the user says "remember this", "add to memory", "note my preference", "don't forget that"; and proactively OFFER to write when the user states a standing preference, corrects how you work, or a durable project constraint emerges mid-session — show the diff and wait for approval, never write silently. Do not trigger for one-off facts, this-session-only context, or anything already on the hub (update in place instead). This is agent-facing memory, distinct from the human worklog that journal-update writes.
 ---
 
 # weft — Memory Update
@@ -71,12 +71,24 @@ near-duplicate is the main failure mode; prefer editing.
 
 ### Step 3 — Compose the bullet
 
-Match the schema. **Pick the section = scope:** `## Global` for a fact that
-applies everywhere, else the `## [[Project]]` section. Check
-`ls "${WEFT_GRAPH}/pages/"` so the project name matches an existing page (don't
-fork it); if the project has no section yet, you'll add a bare `## [[Project]]`
-heading in Step 5. Getting the section right matters — injection is scope-sliced,
-so a misfiled memory won't load where it's needed.
+Match the schema. **Pick the section = scope**, choosing between three:
+`## Global` for a fact that applies everywhere; `## Harness: [[Name]]` for a
+fact that is only true inside the harness you are running in; else the
+`## [[Project]]` section.
+
+The Global-versus-Harness call has one rule:
+
+> **File it under the harness** when the fact is *about the tool* — its
+> bundled binaries, its config file, its plugins, its subagent behaviour.
+> **Keep it Global and reword it** when the *practice* travels and only the
+> name is local — describe the practice, and keep the tool's name as a
+> parenthetical example.
+
+Check `ls "${WEFT_GRAPH}/pages/"` so the project or harness name matches an
+existing page (don't fork it); if the section doesn't exist yet, you'll add a
+bare heading in Step 5. Getting the section right matters — injection is
+scope-sliced, so a misfiled memory won't load where it's needed, and a tool
+quirk filed under `## Global` loads where it is false.
 
 Write the bullet text in the user's register — terse, lowercase, engineer-direct
 (`references/voice.md`). One line, no `::` properties. Optionally end with
@@ -94,9 +106,11 @@ write is final. If they push back on wording or scope, fix it.
 ### Step 5 — Write
 
 Append the new bullet under its section (or edit in place). If the target
-`## [[Project]]` section doesn't exist yet, add the bare `## [[Project]]` heading,
-then the bullet under it. Never commit, never sync
-(`references/conventions.md`).
+section doesn't exist yet, add its bare heading first, then the bullet under it
+— `## [[Project]]` for a project, `## Harness: [[Name]]` for a harness. A new
+harness section goes after `## Global` and before the first `## [[Project]]`
+section; a new project section goes with the other project sections. Never
+commit, never sync (`references/conventions.md`).
 
 ## What to never do
 

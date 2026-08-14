@@ -1,12 +1,26 @@
 #!/usr/bin/env sh
-# Emits the weft AI Memory hub for session-start context injection, sliced to
-# the current project. Always emits the page intro + the Global section
-# (heading name, cut at the first em-dash descriptor, must normalise to
-# exactly "global" — never a prefix match);
+# Usage: load-ai-memory.sh [harness]
+#
+# Emits the weft AI Memory hub for session-start context injection, sliced on
+# TWO flat, independent axes — project and harness. Always emits the page intro
+# + the Global section (heading name, cut at the first em-dash descriptor, must
+# normalise to exactly "global" — never a prefix match);
 # additionally emits the one "## [[Project]]" section whose name matches the
-# current project. Every other section — other projects, "## Other" — is left
+# current project, and the one "## Harness: [[Name]]" section whose name matches
+# the optional harness argument. Every other section — other projects, other
+# harnesses, "## Other" — is left
 # for the recall-memory skill to pull on demand, keeping the always-injected
 # baseline scoped to what the current session is actually about.
+#
+# The axes never cross: there is no project-by-harness intersection scope, and
+# they cannot collide either, because a harness section is matched as "harness"
+# concatenated with the normalised key ("## Harness: [[Claude]]" ⇒
+# "harnessclaude"), which no project key can ever equal.
+#
+# This script stays harness-NEUTRAL: it is told which harness is running, it
+# never derives or guesses one. $1 absent or empty ⇒ no harness section, which
+# is exactly the pre-harness behaviour. shared/hooks/claude-session-start.sh
+# passes "claude"; pi has its own peer implementation (see below).
 #
 # Project key: $WEFT_PROJECT wins (per-repo escape hatch), else the git repo
 # directory name — a linked worktree resolves back to its main repository, so it
@@ -51,6 +65,19 @@ WEFT_PROJECT=$(trim_ws "${WEFT_PROJECT:-}")
 # (env.WEFT_GRAPH?.trim()), and matching it is the point of this change.
 WEFT_GRAPH=$(trim_ws "${WEFT_GRAPH:-}")
 
+# Harness key: supplied by the adapter as $1 ("claude", "pi", "codex"), never
+# derived and never read from the environment. Unlike $WEFT_PROJECT there is
+# nothing to derive and therefore nothing to correct, so an env override would
+# only add an invisible second place for a known-correct value to go wrong.
+# Absent or empty means "no harness section" — which is what keeps this script
+# honest as the harness-neutral loader its header claims to be.
+#
+# No trim_ws here, deliberately: norm() inside the awk strips whitespace along
+# with every other non-alphanumeric, so a whitespace-only key normalises to ""
+# and matches nothing. Guarding the NORMALISED key is what makes that true on
+# both sides of the peer contract — see the matching note in the awk below.
+harness="${1:-}"
+
 HUB="${WEFT_GRAPH}/pages/AI Memory.md"
 [ -s "$HUB" ] || exit 0
 
@@ -92,13 +119,20 @@ fi
 # TypeScript peer's memoryBlock, which .trim()s the slice before comparing it
 # to null: a bare `[ -n "$body" ]` test would not have caught that shape.
 # (printf re-adds the final newline.)
-body=$(awk -v key="$key" '
+body=$(awk -v key="$key" -v harness="$harness" '
 	function norm(s) { gsub(/[^a-zA-Z0-9]/, "", s); return tolower(s) }
 	function isglobal(s, i) { i = index(s, "—"); if (i) s = substr(s, 1, i - 1); return norm(s) == "global" }
-	BEGIN { emit = 1; nkey = norm(key) }
+	BEGIN { emit = 1; nkey = norm(key); nharness = norm(harness) }
 	/^(- )?## / {
 		name = $0; sub(/^(- )?## /, "", name); gsub(/\[\[|\]\]/, "", name)
-		emit = isglobal(name) || (nkey != "" && norm(name) == nkey)
+		nname = norm(name)
+		# Three flat, independent scopes. A harness section is matched as
+		# "harness" concatenated with the normalised key, so a project named
+		# "claude" (norm "claude") can never pull "## Harness: [[Claude]]"
+		# (norm "harnessclaude"). The prefix IS the collision check.
+		emit = isglobal(name) \
+			|| (nkey != "" && nname == nkey) \
+			|| (nharness != "" && nname == "harness" nharness)
 	}
 	{ if (emit) print }
 ' "$HUB")

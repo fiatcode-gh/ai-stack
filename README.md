@@ -56,7 +56,7 @@ Run `scripts/ai-stack install` to create the Pi symlinks and merge its
 settings.json; `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
 `ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md`
 
-This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`$WEFT_GRAPH/pages/AI Memory.md` — typically `~/Documents/fiat-codex` — written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
+This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`$WEFT_GRAPH/pages/AI Memory.md` — typically `~/Documents/fiat-codex` — written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb, three ways: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory; a fact true only inside one harness (a tool quirk, a plugin only that tool has, a setting in its own config) → that harness's `## Harness: [[Name]]` section of AI Memory, which is injected only when that tool is the one running. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
 
 ## Tenants
 
@@ -80,7 +80,7 @@ Install:
 
 After any `SKILL.md` edit, run `/reload-plugins`.
 
-The plugin also ships a `SessionStart` hook (`claude/marketplace/plugins/weft/hooks/hooks.json`, which invokes `${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh` — a symlink into `shared/hooks/`) that injects the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `shared/hooks/load-ai-memory.sh` output. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
+The plugin also ships a `SessionStart` hook (`claude/marketplace/plugins/weft/hooks/hooks.json`, which invokes `${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh` — a symlink into `shared/hooks/`) that injects the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `shared/hooks/load-ai-memory.sh` output, invoking it as `load-ai-memory.sh claude`. The loader is harness-neutral precisely *because* the harness name is an argument rather than something it derives: it slices the hub on two flat axes — the current project, and the harness it was told it is serving. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
 
 ### Claude Code — `frontend-design` plugin
 
@@ -178,7 +178,9 @@ What it does:
 - **Memory hub** — `pi/extensions/ai-memory.ts` is the pi port of
   `shared/hooks/load-ai-memory.sh`. It subscribes to `before_agent_start` and
   appends the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md` —
-  typically `~/Documents/fiat-codex`) to the system prompt on every turn.
+  typically `~/Documents/fiat-codex`) to the system prompt on every turn,
+  sliced to the current project and to its own harness — it names itself via
+  the exported `HARNESS` constant, the peer of the shell loader's argument.
   Silent no-op when the hub is missing or empty — same failure-mode contract
   as the shell hook. `recall-memory` is the on-demand depth layer, same as on
   the other harnesses.

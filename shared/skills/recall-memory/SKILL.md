@@ -36,14 +36,19 @@ Do **not** fall back to a hardcoded default — that is the failure mode this en
 
 Every harness's session-start memory injection (the Claude hook adapter, the
 Pi extension) delivers a
-**scope-sliced** baseline each session — the `## Global` section plus the one
-`## [[Project]]` section matching the current working directory. So you normally
-have global memory and *this* project's memory without this skill, but **not**
-other projects' sections. Invoke it when you need *more* than that baseline:
+**scope-sliced** baseline each session — the `## Global` section, plus the one
+`## [[Project]]` section matching the current working directory, plus the one
+`## Harness: [[Name]]` section matching the harness you are running in. So you
+normally have global memory, *this* project's memory and *your own* harness's
+memory without this skill, but **not** other projects' or other harnesses'
+sections. Invoke it when you need *more* than that baseline:
 
 - **Another project's memory** — you're asking about project B while working in
   project A's directory, so B's section was never injected. This is the most
   common reason now that injection is scoped.
+- **Another harness's memory** — the user is asking what a different AI tool
+  knows, or you are editing that tool's configuration and want the facts
+  recorded against it. Its section was never injected here.
 - A relevant bullet points to a graduated `[[AI Memory/<slug>]]` page and you
   need that page's detail.
 - The baseline wasn't loaded this session (a tool without the hook/extension, the
@@ -80,13 +85,18 @@ awk '/^(- )?## \[\[Fruit Tracker/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
 # does not match "Globalization", "Global-notes", or "Global stuff".
 awk '/^(- )?## Global[[:space:]]*(—|$)/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
 
+# a harness section is pulled by the same recipe — the header is an ordinary
+# "## " heading, so nothing new is needed here.
+awk '/^(- )?## Harness: \[\[Claude/{on=1;print;next} /^(- )?## /{on=0} on' "$HUB"
+
 # or just search the text
 grep -in '<topic>' "$HUB"
 ```
 
-A memory applies if it's under `## Global` or under the `## [[Project]]` section
-for the project being worked on. Ignore `{{query}}` blocks — they're
-human-browsing sugar, not data.
+A memory applies if it's under `## Global`, under the `## [[Project]]` section
+for the project being worked on, or under the `## Harness: [[Name]]` section for
+the harness in question. Ignore `{{query}}` blocks — they're human-browsing
+sugar, not data.
 
 ### Step 3 — Follow promoted pages
 
