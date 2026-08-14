@@ -9,6 +9,10 @@ Follow this sequence for all non-trivial work:
 3. **Plan** — Break into small, independently executable tasks.
 4. **Implement** — Execute one task at a time.
 
+Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks.
+
+A subagent's "verified" on a registry, version, or API-shape claim is hearsay. Re-check the literal response yourself before shipping destructive edits — a subagent's confidence scales with how detailed its report sounds, not with whether the call was actually run.
+
 ## TDD Discipline
 
 For every feature or bug fix:
@@ -17,6 +21,10 @@ For every feature or bug fix:
 2. Confirm the test fails (red)
 3. Write the minimal implementation to make it pass (green)
 4. Refactor if needed, confirm tests still pass
+
+Treat test code as clean code: structure test bodies as `// arrange`, `// act`, `// assert`; keep the file readable even without the comments; decouple repeated setup into shared helper functions or types rather than copy-pasting.
+
+A required-phrase test over hard-wrapped prose asserts the wrap, not the phrase — a golden string that spans a line break fails silently, and reading never catches it. Keep asserted phrases short enough to survive a manual re-flow, or match against whitespace-collapsed text.
 
 ## Commit Convention
 
@@ -31,6 +39,12 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:
 ## Communication
 
 Reader is a non-native English speaker: short plain sentences, no idioms, expand abbreviations on first use, keep technical names exact.
+
+Never use the `§` section-sign in prose, docs or specs — write "section 8", not "§8". Same reason abbreviations get expanded on first use: it reads as noise rather than shorthand.
+
+Discuss approach and principles in prose before handing over a scope multiple-choice. Open with an opinionated read, and reserve the structured multiple-choice prompt (`AskUserQuestion` in Claude Code, `rpiv-ask-user-question` in pi) for converging *after* that.
+
+Stakeholder-facing comments (ClickUp, pull requests, and the like) must be short, plain prose — no bold-heavy multi-option menus.
 
 ## Context7 MCP
 
@@ -48,6 +62,7 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
 ## Flutter / Dart projects
 
 - If the project root has `.fvmrc` or `.fvm/`, the Flutter SDK is pinned via fvm. In that case, prefix all flutter and dart commands with `fvm`
+- Projects using BLoC: test the presentation layer only at the BLoC level (events → states) — no widget or page tests; verify the user interface manually on device
 - Before committing:
   - Run `flutter test` project-wide to match what CI checks.
   - Run `flutter analyze`, try to fix errors and warnings to match what CI checks.
