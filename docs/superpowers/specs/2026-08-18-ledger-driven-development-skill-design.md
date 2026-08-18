@@ -1,0 +1,173 @@
+# Ledger-driven development — Claude-only skill (design)
+
+Date: 2026-08-18
+
+## Problem
+
+The ledger-driven architect workflow exists in three places, at three levels of maturity, and none of them is loadable as a skill.
+
+1. `$WEFT_GRAPH/pages/AI Memory___Ledger-Driven Architect Workflow.md` — the distilled loop (discuss, decide, hand off, record), the ledger document layout, and the status markers. Roughly 15 lines. Correct but skeletal.
+2. `FruitTracker/rest-api/docs/rbac/RBAC-EPIC-LEDGER.md` — the first run. Cross-repo, 46 decision entries.
+3. `FruitTracker/rest-api/docs/ca1/` — the mature run. A 2487-line ledger with 132 decision entries, per-story specs, recon documents, build-session prompts, and `SESSION-HANDOFF-CONTINUATION.md` carrying 20 numbered standing rules.
+
+The graph page captures the loop. The CA1 artifacts capture the **method** — the evidence discipline that made the loop produce correct work. That method is the part a fresh session most needs and the part currently hardest to load: it is buried in one work repository, in a gitignored directory, mixed with FruitTracker specifics.
+
+This skill extracts the method, leaves the specifics behind, and makes it invocable.
+
+## Scope
+
+Full engagement lifecycle: bootstrap, re-orient, recon, spec, build prompt, verify, record and hand off. One skill with a routing table, four reference files. Not one skill per phase — the phases all mutate a single artifact, the ledger, so in-skill routing beats several skill descriptions competing to trigger.
+
+Generic only. No project names in the skill. FruitTracker's ledgers remain the live reference the user reads by convention, not embedded content.
+
+## Why Claude-only, and where it lives
+
+`tests/skills-content-guard.test.mjs` forbids the strings `Claude Code`, `Skill tool`, and backticked `Edit` / `Write` anywhere under `shared/skills/`. This workflow cannot be described honestly without naming git worktrees, subagents, peer sessions, and the plan-then-execute skill pair. Pi also reads all of `shared/skills/` in place through its settings `skills` array, so placing it there would ship it to a harness that cannot run it.
+
+So the skill needs a new canonical tier, rooted where the harness-neutrality contract does not apply:
+
+```
+claude/skills/ledger-driven-development/
+  SKILL.md
+  references/ledger-skeleton.md
+  references/recon-and-spec.md
+  references/build-prompt.md
+  references/verification-doctrine.md
+
+claude/marketplace/plugins/ledger-driven-development/
+  .claude-plugin/plugin.json
+  skills/ledger-driven-development -> ../../../../skills/ledger-driven-development
+```
+
+This preserves the repository's standing rule — one canonical source, consumed in place through a symlink, no harness-private copies — while moving the root from `shared/` to `claude/` to mark the skill as harness-bound. The plugin is registered in `claude/marketplace/.claude-plugin/marketplace.json` under category `developer-tools`.
+
+Plugin and skill share the name, so invocation reads `ledger-driven-development:ledger-driven-development`. Clunky, but consistent with `blog-post:blog-post` and `forgejo:forgejo` already in the marketplace.
+
+## Reconciling with GLOBAL.md
+
+Doctrine says durable project state belongs in the weft graph, not an in-repo backlog file. The skill must state the boundary explicitly or it reads as contradicting doctrine:
+
+- The epic ledger is **not** a backlog. It is decision history and session continuity.
+- It lives gitignored beside the code it cites, because build sessions read it by absolute path and its entries quote file paths and line numbers.
+- The weft graph still owns the project page, the cross-project backlog, and the durable gotchas.
+- AI-generated planning documents stay local and untracked, per the existing `[[Kuwot]]` memory.
+
+## The seven phases
+
+`SKILL.md` carries the operating model, the routing table, and the cross-cutting rules. Each phase names the reference file to read.
+
+### 1. Re-orient — always first
+
+Read in this order: the current RESUME snapshot, the epic status table, the tail of the decision log, open questions, the environment-traps block. The ledger outranks any conversation summary, including one this session wrote.
+
+The ledger directory is shared mutable state. Another architect session may be live. Re-read the decision-log tail immediately before appending, and never renumber another session's entry. Reference: `ledger-skeleton.md`.
+
+### 2. Bootstrap — new epic
+
+Pick the domain slug. Create the gitignored ledger home. Write the preamble naming the canonical source of findings and who maintains the ledger. Probe the project to fill the environment-traps block. Reference: `ledger-skeleton.md`.
+
+### 3. Recon — before any spec
+
+Measure at source. Do not inherit a number from the ledger or from a previous session. The recon document leads with a verdict and closes with an explicit statement of what it did not check. Reference: `recon-and-spec.md`.
+
+### 4. Spec — the story specification
+
+Goal, precedent to follow, files new and changed, per-item contract, the behaviour arguments that must land in documentation, the test plan including controls expected to stay green, hazards, follow-ups to log, definition of done. Reference: `recon-and-spec.md`.
+
+### 5. Build prompt — the handoff artifact
+
+Carries its own hygiene checklist and the back-channel protocol. Reference: `build-prompt.md`.
+
+### 6. Verify the return
+
+Evidence first, report second. Read the diff and run the tests before reading the worker's report, because a report read first frames everything after it. Check claims with an instrument the worker did not use. Re-run its downgrades, not only its wins. Reference: `verification-doctrine.md`.
+
+### 7. Record and hand off
+
+Append the decision entry. Update the status table. Regenerate the RESUME snapshot and mark the previous one superseded. Regenerate the continuation handoff at roughly 50 percent context. Flush decided-but-unwritten state before compacting. Reference: `ledger-skeleton.md`.
+
+### Cross-cutting, non-negotiable
+
+- The architect session writes planning artifacts only, never production code.
+- External writes — pushing, opening a pull request, requesting a reviewer, merging, replying to a review thread, anything to a stakeholder — need the user's explicit go, per round.
+
+## Handoff topology and the back-channel
+
+Default is **user-brokered**: the architect prepares the worktree and the prompt, the user starts the worker session. This matches the decision already recorded in the CA1 ledger — do not auto-launch a build agent. Architect-spawned worktree subagents (`Agent` with `isolation: "worktree"`, backgrounded, then messaged) are documented as an opt-in variant, not the default.
+
+Peer sessions are real: `ListAgents` lists other local sessions, `SendMessage` addresses them by name, and the channel is bidirectional. A worker can report a spec error mid-flight instead of building around it.
+
+This changes the artifact. Today's build prompts are one-shot, so everything the worker could need must be in the prompt. With a live channel the prompt gains three things:
+
+1. **When to message back** — a spec claim looks wrong, a gate turns out not to be real, the work is blocked on a decision. Versus when to decide alone and report at the end. Without this line the worker either pings constantly or stays silent.
+2. **What the architect will not answer over the channel** — no authorization for pushes, pull requests, reviewer requests, merges, or stakeholder messages. Those need the user's explicit go, per round.
+3. **Corrections land in the ledger first.** A mid-flight correction settled in chat is an undocumented decision. The ledger is durable memory precisely because it survives compaction and session death; a back-channel bypasses it. Any correction that changes the spec is written as a decision entry *before* the worker proceeds.
+
+### Handshake
+
+Session names are auto-generated and unstable, and several sessions in the same repository can be live at once — so a worker running `ListAgents` cannot tell which peer is the architect. The architect embeds a handshake token in the prompt naming the epic and its own role. The worker opens every message with that token, and the architect ignores messages without it.
+
+## Composition with superpowers
+
+Delegate, never restate. Each delegation carries a one-sentence inline fallback so the workflow still runs when superpowers is absent.
+
+| Phase | Delegates to |
+|---|---|
+| Forks feeding a spec | `brainstorming` |
+| Worktree preparation | `using-git-worktrees` |
+| Embedded in the build prompt | `writing-plans`, then `subagent-driven-development` plus `test-driven-development` |
+| Worker's closing self-check | `verification-before-completion` |
+| Verify the return | own doctrine, plus `flow-handover`'s evidence-first rule |
+
+Relationship to `shared/skills/flow-handover`, which already does a two-phase hand-over then verify: `flow-handover` is one plan, one session, one report. Ledger-driven is an epic of many stories with durable decision history. Same discipline, different scale. The skill states this so neither duplicates the other.
+
+## The environment-traps slot
+
+`build-prompt.md` holds an **empty** environment-traps section plus two rules:
+
+- Every build prompt restates the project's traps block verbatim.
+- A trap is added only after it burned a real session.
+
+FruitTracker's Gradle sandbox failure, Podman shim, and Kotlin daemon out-of-memory become a one-line illustration of the shape, never the content.
+
+## The evidence doctrine
+
+`verification-doctrine.md` carries about a dozen project-neutral rules distilled from the 20 in `SESSION-HANDOFF-CONTINUATION.md`. Every Gradle, ArchUnit, and ClickUp specific is dropped; the sharp phrasing that makes them memorable is kept. The core set:
+
+- Every claim is a claim until you have re-read the cited source yourself — including your own claims.
+- A pattern that cannot match what it seeks reads as absence of evidence. Anchor identifier searches.
+- Never enumerate a set by searching for the members you expect. Read the construction site where the compiler lists them.
+- For any "cannot happen" claim about a value, name the code that constrains it, or test it.
+- A tool run with no success or failure line did not run.
+- A count is not evidence of a population until you have checked the denominator.
+- Verifying a claim with the instrument that produced it is not independent verification.
+- The obvious mutation and the useful mutation are not the same mutation, and a control that stays green is worth reporting, not hiding.
+- Say plainly what a test cannot prove.
+- A plan must not define a reviewable unit whose exit state is red.
+- After adding any section to a prompt, re-read the verification block against it.
+- Disagree in the open. A worker conceding to a wrong finding puts an unnecessary change into approved work.
+
+## Testing
+
+Light, matching the standing preference: vibe-check plus real field trials, no eval harness. Mark stable after two or three clean field uses. Defer description tuning until there are real mis-triggers.
+
+One structural test, `tests/ledger-skill.test.mjs`:
+
+- frontmatter parses and carries `name` and `description`
+- the marketplace symlink resolves to the canonical `claude/skills/` path
+- every reference file named by `SKILL.md` exists
+- the plugin is registered in `marketplace.json`
+
+The content guard is **not** extended to the new tier — its whole purpose is to permit the harness-specific vocabulary the guard forbids. The structural test asserts the tier exists and is wired; it does not assert neutrality.
+
+`README.md` gains a section for the new plugin under Tenants, and the Layout block gains `claude/skills/`.
+
+## Out of scope
+
+- Migrating FruitTracker's existing ledgers to any new format. They stay as they are.
+- A Pi port. Revisit only if Pi gains worktree and peer-session equivalents.
+- Automating ClickUp, Forgejo, or GitHub status transitions. The skill names that external writes need the user's go; it does not perform them.
+
+## Follow-up, to raise but not fold in
+
+The AI Memory hub routes "multi-story cross-repo milestone" to `[[AI Memory/Ledger-Driven Architect Workflow]]`. Once this skill ships, that bullet should point at the skill instead, and the page should shrink to the FruitTracker-specific residue — the stacked-pull-request worktree mechanics and the rebase gotcha. That is a `memory-update` pass, run separately with the user's approval.
