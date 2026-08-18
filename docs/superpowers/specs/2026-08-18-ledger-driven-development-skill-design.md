@@ -68,7 +68,11 @@ Pick the domain slug. Create the gitignored ledger home. Write the preamble nami
 
 ### 3. Recon — before any spec
 
-Measure at source. Do not inherit a number from the ledger or from a previous session. The recon document leads with a verdict and closes with an explicit statement of what it did not check. Reference: `recon-and-spec.md`.
+Measure at source. Do not inherit a number from the ledger or from a previous session. The recon document leads with a verdict and closes with an explicit statement of what it did not check.
+
+Recon is where **read-only agent fan-out** belongs, and this is a first-class technique rather than an aside. The CA1 record shows it used twice — "ran 4 parallel read-only Explore agents over the P3 seams (one per story) — same parallel-source-exploration pass used for P2" — and the graph page does not mention it at all. One agent per seam or per story, read-only, each reporting findings the architect then checks. The same record shows why the checking step is not optional: a mapping agent proposed installing a guardrail that was already merged, and the architect caught it.
+
+Reference: `recon-and-spec.md`.
 
 ### 4. Spec — the story specification
 
@@ -93,7 +97,19 @@ Append the decision entry. Update the status table. Regenerate the RESUME snapsh
 
 ## Handoff topology and the back-channel
 
-Default is **user-brokered**: the architect prepares the worktree and the prompt, the user starts the worker session. This matches the decision already recorded in the CA1 ledger — do not auto-launch a build agent. Architect-spawned worktree subagents (`Agent` with `isolation: "worktree"`, backgrounded, then messaged) are documented as an opt-in variant, not the default.
+### The boundary is authorization, not risk
+
+The rule the skill encodes: **spawn freely for read-only work, never for work that writes.**
+
+This is what the CA1 practice actually is, and it is not what a first reading suggests. The ledger states "do not auto-launch a build agent" three times — in the operating model, in D132, and in D140 — and **records no reason anywhere**. Meanwhile the P3 mapping section spawns four parallel read-only agents without comment. So the line is not "user-brokered by default with automation as an exception". It is a sharp read/write split that nobody wrote down.
+
+The reason is authorization, and the skill records it, because an unexplained rule is one a future session drops without knowing what it protected:
+
+- Read-only work needs no permission the user must grant. Its failure mode is a wrong claim, and the verify phase catches those by design — the P3 record contains a caught instance.
+- Writing work needs what only the user can authorize: a build tool run with the sandbox disabled, signed commits reaching the ssh key, forge calls that fail with an auth error when sandboxed. An unattended session either stalls on a prompt nobody answers or is waved through blind.
+- The recorded write-side hazards compound it: the cwd trap that lands a commit in the parent repository, and sibling worktrees the ledger marks "do not touch".
+
+This also settles the tempting exception. D140's fix round is one test assertion and one comment rewording, no production logic — the ideal candidate for automation. It still needs a commit, a rebase onto a moving tip, and a verification run. **The permission gate does not care how mechanical the wave is**, so automating build handoff buys little and stalls anyway. Build handoff stays user-brokered: the architect prepares the worktree and the prompt, the user starts the worker session.
 
 Peer sessions are real: `ListAgents` lists other local sessions, `SendMessage` addresses them by name, and the channel is bidirectional. A worker can report a spec error mid-flight instead of building around it.
 
@@ -101,11 +117,24 @@ This changes the artifact. Today's build prompts are one-shot, so everything the
 
 1. **When to message back** — a spec claim looks wrong, a gate turns out not to be real, the work is blocked on a decision. Versus when to decide alone and report at the end. Without this line the worker either pings constantly or stays silent.
 2. **What the architect will not answer over the channel** — no authorization for pushes, pull requests, reviewer requests, merges, or stakeholder messages. Those need the user's explicit go, per round.
-3. **Corrections land in the ledger first.** A mid-flight correction settled in chat is an undocumented decision. The ledger is durable memory precisely because it survives compaction and session death; a back-channel bypasses it. Any correction that changes the spec is written as a decision entry *before* the worker proceeds.
+3. **Corrections are written down before the worker proceeds.** A mid-flight correction settled in chat is an undocumented decision, and the ledger is durable memory precisely because it survives compaction and session death. Questions and answers go into the handoff record below, which makes the channel documented by construction. A correction that changes a locked decision, or the shape of the spec, is additionally promoted to a ledger decision entry before the worker continues.
 
-### Handshake
+### Binding: worker broadcasts, handoff record remembers
 
-Session names are auto-generated and unstable, and several sessions in the same repository can be live at once — so a worker running `ListAgents` cannot tell which peer is the architect. The architect embeds a handshake token in the prompt naming the epic and its own role. The worker opens every message with that token, and the architect ignores messages without it.
+A token authenticates a message. It does **not** discover an address, so the token-in-the-prompt design alone does not close the problem: a worker holding a token still cannot tell which of several same-repository peers is its architect. The peer listing also shows no row for the session running it, so the architect cannot read its own address and embed it.
+
+The direction inverts to fit that constraint. **The worker announces first, and broadcasts.** Its first act is to list peers and send the token-prefixed hello to every session in the repository. Sessions were told to ignore unknown tokens; the architect recognises its own, replies, and the two are bound. Neither side needs to know its own name, and stray messages to unrelated sessions are inert.
+
+The binding is then made durable, because a binding held only in conversation dies at the next compaction. When the architect creates the worktree it writes a **live handoff record** beside the ledger:
+
+- story id, branch, worktree path, base commit
+- the handshake token
+- each side's session name, once contact is made
+- mid-flight questions and the architect's answers, appended as they happen
+
+Either side re-reads it after a restart and re-binds.
+
+One handoff record per open story, as its own file rather than a section of the ledger. The ledger records the failure this avoids: "A concurrent architect session once wrote its own `D65` while this one appended a duplicate." Two parties appending to one large file invites exactly that collision. The record folds into the ledger's handoff history when the story closes, so nothing is lost.
 
 ## Composition with superpowers
 
@@ -146,6 +175,7 @@ FruitTracker's Gradle sandbox failure, Podman shim, and Kotlin daemon out-of-mem
 - A plan must not define a reviewable unit whose exit state is red.
 - After adding any section to a prompt, re-read the verification block against it.
 - Disagree in the open. A worker conceding to a wrong finding puts an unnecessary change into approved work.
+- Record the reason with the rule. A standing rule whose rationale was never written is one a future session drops, because it cannot see what the rule protected. Earned while writing this spec: "do not auto-launch a build agent" is stated three times in the CA1 ledger and justified nowhere.
 
 ## Testing
 
