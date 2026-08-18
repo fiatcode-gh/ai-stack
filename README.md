@@ -21,6 +21,8 @@ ai-stack/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
 │   └── hooks/               shared loader plus the Claude session-start adapter
+├── claude/skills/           canonical Claude-only SKILL.md sources (harness-bound;
+│                            named worktrees, subagents and peer sessions rule out shared/)
 ├── pi/                      pi adapter: extensions, agent defs, settings.example.json, docs (see pi/README.md)
 ├── claude/marketplace/      Claude Code local marketplace
 │   ├── plugins/weft/
@@ -121,6 +123,27 @@ Install:
 ```sh
 /plugin install forgejo@fiatcode
 ```
+
+### Claude Code — `ledger-driven-development` plugin
+
+Single-skill plugin for running a multi-story epic as an architect session that
+specs, hands off, and verifies, backed by a durable decision ledger that survives
+context compaction.
+
+- `ledger-driven-development:ledger-driven-development`
+
+Install:
+
+```sh
+/plugin install ledger-driven-development@fiatcode
+```
+
+This is the first tenant of the **Claude-only tier** at `claude/skills/`. It
+cannot live in `shared/skills/`: the workflow has to name git worktrees,
+subagents, peer sessions and the plan-then-execute skill pair, which
+`tests/skills-content-guard.test.mjs` forbids there because Pi reads that whole
+directory in place. Guarded by `tests/ledger-skill.test.mjs`, which checks the
+wiring rather than harness-neutrality.
 
 ### Shared skills
 

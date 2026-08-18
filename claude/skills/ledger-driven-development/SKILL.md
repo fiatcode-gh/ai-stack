@@ -1,0 +1,92 @@
+---
+name: ledger-driven-development
+description: Run a multi-story engineering epic as an architect session that decides, specs, hands off, and verifies — but never writes production code. Keeps a durable epic ledger that survives context compaction, so decisions, status, and open questions outlive any single session. Trigger when starting or resuming a multi-story or cross-repo epic, when a story needs a spec or a handoff prompt for a separate build session, when a build session's diff comes back for verification, or when the user mentions a ledger, an epic ledger, an architect session, a build handoff, or resuming an epic. Do not trigger for single-task work that fits one session — use writing-plans instead.
+---
+
+# Ledger-driven development
+
+Run a multi-story epic as two separated roles. An **architect session** decides,
+specs, hands off, and verifies. **Build sessions** write the code, elsewhere. A
+durable **ledger** carries the decisions between them, so the work survives
+context compaction and session death.
+
+The architect session writes planning artifacts only. It never writes production
+code.
+
+## The loop
+
+Seven phases. Read the named reference before acting in that phase.
+
+| Phase | Do this | Reference |
+|---|---|---|
+| 1. Re-orient | Always first. Current RESUME snapshot, status table, decision-log tail, open questions, traps. The ledger outranks any summary. | `references/ledger-skeleton.md` |
+| 2. Bootstrap | New epic only: create the gitignored ledger home, write the preamble, fill the traps block. | `references/ledger-skeleton.md` |
+| 3. Recon | Measure at source; never inherit a number. Read-only agent fan-out belongs here. Close by stating what the recon did not check. | `references/recon-and-spec.md` |
+| 4. Spec | Goal, precedent, contracts, the documentation arguments, the test plan with controls, hazards, definition of done. | `references/recon-and-spec.md` |
+| 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. | `references/build-prompt.md` |
+| 6. Verify the return | Evidence before report: run the tests, read the diff, then read the report. Check claims with an instrument the worker did not use. | `references/verification-doctrine.md` |
+| 7. Record and hand off | Append the decision, update status, regenerate the RESUME snapshot and mark the previous one superseded. | `references/ledger-skeleton.md` |
+
+## Evidence discipline
+
+The doctrine in `references/verification-doctrine.md` applies in every phase, not
+only phase 6. Its recurring failure mode is cheap structural evidence promoted to
+a semantic guarantee.
+
+## The ledger is not a backlog
+
+Durable project state belongs in the user's weft graph, and an in-repo backlog
+file is not where it goes. The ledger is a different thing, and the distinction
+matters:
+
+- It is decision history and session continuity, not a list of pending work.
+- It lives gitignored beside the code it cites, because build sessions read it by
+  absolute path and its entries quote file paths.
+- The weft graph still owns the project page, the cross-project backlog, and the
+  durable gotchas.
+- Planning artifacts stay local and untracked.
+
+## The spawn boundary: authorization, not risk
+
+**Spawn agents freely for read-only work. Never spawn an agent for work that
+writes.**
+
+The reason, which is the part usually left unwritten:
+
+- Read-only work needs no permission the user must grant. Its failure mode is a
+  wrong claim, and phase 6 catches those by design.
+- Writing work needs what only the user can authorize — a build run with a
+  sandbox exception, signed commits reaching a private key, forge calls that fail
+  with an authentication error when sandboxed. An unattended writer either stalls
+  on a prompt nobody answers or is waved through blind.
+- The write-side hazards compound it: a working-directory trap that lands a
+  commit in the wrong repository, and sibling worktrees that must not be touched.
+
+How mechanical the change is does not move this line. A two-line fix still needs
+a commit and a verification run, so the permission gate applies to it too.
+
+## Cross-cutting rules
+
+- The architect session writes planning artifacts only — specs, prompts,
+  decision records, the ledger. Never production code.
+- External writes need the user's explicit approval, per round: pushing, opening
+  a pull request, requesting a reviewer, merging, replying to a review thread,
+  and anything sent to a stakeholder.
+
+## Composition
+
+Delegate; do not restate. If a skill below is unavailable, the one-line fallback
+is enough to proceed.
+
+| Where | Delegate to | Fallback if absent |
+|---|---|---|
+| Forks feeding a spec (phase 4) | `brainstorming` | Present two or three approaches with trade-offs and a recommendation, then get a decision before specifying. |
+| Worktree preparation (phase 5) | `using-git-worktrees` | Branch off the named base commit into a fresh worktree directory. |
+| Inside the build prompt | `writing-plans`, then `subagent-driven-development` and `test-driven-development` | Write the plan before any code; then red, green, refactor per unit. |
+| The worker's closing self-check | `verification-before-completion` | Run the commands and quote the output before claiming anything passes. |
+| Verifying the return (phase 6) | `references/verification-doctrine.md` | — |
+
+A sibling skill, `flow-handover`, covers one plan handed to one session with one
+report. This skill covers an epic of many stories with durable decision history.
+Same discipline, different scale — use `flow-handover` for the smaller shape
+rather than bootstrapping a ledger for it.
