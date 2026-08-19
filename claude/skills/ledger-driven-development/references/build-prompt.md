@@ -60,9 +60,23 @@ Every build prompt carries these sections. The order works; keep it.
     - the full mutation table
     - **what the tests cannot prove**, stated plainly (doctrine rule 9)
     - **every spec claim the worker checked and found wrong**, with the source
+    - **which execution phases ran, and why any named phase was skipped.** A
+      worker that judges a written plan unnecessary may skip it — but silently
+      dropping a step the prompt named is the one form of disagreement the
+      method does not allow. Make the skip an argument, not an absence.
 
-11. **The delegation line.** Plan first, then execute with tests first. See the
-    composition table in the skill.
+11. **The delegation line, sized to the wave.** Say which execution phases this
+    wave actually needs, and do not demand a written plan for work that does not
+    warrant one:
+    - **Roughly thirty changed lines or more, or any real logic** — a written
+      plan first (`writing-plans`), then execute test-first.
+    - **Smaller than that** — execute test-first, no plan document. Deleting a
+      file or filtering one expression does not need a plan, and demanding one
+      teaches the worker that the section is decorative.
+
+    Never write "if available" against a skill that *is* available. It reads as
+    "optional", and a worker will take that reading — which is how this section
+    stopped meaning anything once already.
 
 **After adding any section to a prompt, re-read the verification block against
 the whole document** (doctrine rule 11). In practice this finds a hole almost

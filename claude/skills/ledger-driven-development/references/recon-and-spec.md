@@ -59,6 +59,24 @@ Sections, in this order:
 
 ## Story spec — phase 4
 
+### First, confirm the work with the user
+
+Recon established what is *true*. It did not establish what the user *wants*. The
+epic, the ticket and the audit were all written by someone else, before anyone
+looked at the code — so a fully verified set of claims still leaves the framing
+unconfirmed.
+
+Before writing any spec, put your reading in front of the user: what you think the
+work is, what the recon changed about it, the forks that follow, and your
+recommendation. Then get a decision. `brainstorming` is the skill for this; the
+fallback is to do the same thing inline.
+
+This is a standing step, not an exception for hard cases. It is cheap here and
+expensive after a build session has shipped the wrong scope. What comes back gets
+recorded as a locked decision before the spec is written.
+
+### Then the spec itself
+
 Sections, in this order:
 
 1. **`Goal`** — what changes, and the measurable effect. One paragraph.

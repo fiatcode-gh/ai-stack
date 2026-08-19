@@ -90,11 +90,25 @@ is enough to proceed.
 
 | Where | Delegate to | Fallback if absent |
 |---|---|---|
-| Forks feeding a spec (phase 4) | `brainstorming` | Present two or three approaches with trade-offs and a recommendation, then get a decision before specifying. |
+| Confirming the work against what the user actually wants, before specifying (phase 3 → 4) | `brainstorming` | State your reading of the intent, the forks it implies, and a recommendation — then get a decision before writing any spec. |
 | Worktree preparation (phase 5) | `using-git-worktrees` | Branch off the named base commit into a fresh worktree directory. |
 | Inside the build prompt | `writing-plans`, then `subagent-driven-development` and `test-driven-development` | Write the plan before any code; then red, green, refactor per unit. |
 | The worker's closing self-check | `verification-before-completion` | Run the commands and quote the output before claiming anything passes. |
 | Verifying the return (phase 6) | `references/verification-doctrine.md` | — |
+
+**Why the first row is a standing step, not an exception.** Recon checks the
+tracker's claims against the *code*. Nothing in it checks the tracker against the
+*user*. An epic, a ticket and an audit are all someone else's statement of intent,
+written before anyone looked — so "every claim verified" still leaves open whether
+this is the work the user wants, scoped the way they would scope it. Run this
+whenever a spec is about to be written from a description you inherited, which is
+almost always. What comes back changes what gets specced, and it is cheaper before
+the spec than after the build.
+
+Two cautions when it runs here. Its output is a **locked ledger decision** — not a
+plan, and not a spec file of its own. And its usual terminal state, handing off to
+`writing-plans`, is wrong inside an epic: the next artifact is a story spec, then a
+build prompt.
 
 A sibling skill, `flow-handover`, covers one plan handed to one session with one
 report. This skill covers an epic of many stories with durable decision history.
