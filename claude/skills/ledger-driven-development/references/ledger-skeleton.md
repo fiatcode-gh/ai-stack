@@ -8,6 +8,39 @@ ledger is what survives.
 absolute path and its entries quote file paths and identifiers. Untracked,
 because it is planning material rather than product.
 
+## One directory per epic, flat inside
+
+Every artifact the epic produces lives in that one directory. **No per-story
+subdirectories** — a handoff often bundles several stories onto one branch, so a
+story-shaped tree would have to split a build prompt that is deliberately single,
+or duplicate it.
+
+Grouping comes from the filename instead. **Prefix is the unit, suffix is the
+artifact type**, so a flat listing sorts every unit's files together:
+
+```
+docs/<domain>/
+  LEDGER.md                       epic memory — decisions, status, traps
+  RECON-<YYYY-MM-DD>.md           epic-level recon
+  <unit>-spec-<STORY>.md          one per story in the unit
+  <unit>-build-prompt.md          one per unit — never split
+  <unit>-handoff.md               one per unit, open until the branch lands
+  adr/<NNNN>-<slug>.md            only when a fork earns a record of its own
+```
+
+`<unit>` is **the branch name**, which is also the build session's name. One
+string names the branch, the session and every file belonging to that handoff —
+so `git branch`, the peer listing and `ls docs/<domain>/` all agree, and a stale
+artifact is obvious because nothing else carries its prefix.
+
+Pick the naming once, at bootstrap, and record it in the ledger. Left unstated it
+drifts every run: the same artifact has been written as `LEND-06-build-prompt.md`
+and as `BUILD-wave-1.md` in consecutive sessions of one epic.
+
+**The ledger itself is never split.** Its most valuable entries belong to no
+single story — which waves exist, why two branches must not run concurrently — and
+a fresh session re-orients from one file, not six.
+
 **The one rule that makes it work:** the ledger outranks any conversation
 summary, including one this session wrote. After a compaction, re-orient from the
 ledger and treat the summary as a hint.
@@ -26,7 +59,8 @@ One paragraph: which epic this is, and what it is trying to change.
 - **Source of record (canonical)** → <path>. The single source of truth for
   findings. Canonical does not mean infallible — corrections live here, in the
   decision log, never as edits to the source.
-- **Per-story specs** → `docs/<domain>/<DOMAIN>-<NN>-<slug>.md`
+- **Artifacts** → all in this directory, named `<unit>-<type>` per the layout
+  above. `<unit>` is the branch name.
 - **This file** → what was decided, when, and why.
 
 > ⚠️ **ACTIVE UNFIXED DEFECT — <name>.** Anything currently broken and known
@@ -94,7 +128,13 @@ Append-only. Never rewrite a past entry — supersede it with a new one. Dates a
 - What was rejected, and why — this is the part a future session most needs.
 - What is now locked, so nobody re-litigates it.
 
-## Per-story spec index
+## Artifact index
+
+One row per unit, so a fresh session can find every file without listing the
+directory. Stories that share a unit share its row.
+
+| Unit (branch) | Stories | Spec | Build prompt | Handoff | State |
+|---|---|---|---|---|---|
 
 ## Handoff history
 
@@ -136,8 +176,10 @@ rule 13).
 4. **Probe the project to fill the environment-traps block.** Run the build, run
    the tests, and write down what surprised you. This is the cheapest it will
    ever be to learn.
-5. Write the first decision entry: that this epic runs ledger-driven, and where
-   the ledger lives.
+5. Write the first decision entry: that this epic runs ledger-driven, where the
+   ledger lives, **and the artifact naming** — `<unit>-<type>` with `<unit>` the
+   branch name. Naming left implicit drifts within a single epic, and a renamed
+   artifact is one a later session cannot find from the ledger's own index.
 
 ## Recording and handing off — phase 7
 
