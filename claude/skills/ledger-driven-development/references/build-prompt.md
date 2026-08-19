@@ -91,31 +91,65 @@ range on both ends.
 
 ## Handing off
 
-Build handoff is **user-brokered**. The architect prepares the worktree and the
-prompt; the user starts the build session. The reason is authorization, not
-distrust — see the spawn boundary in the skill.
+Build handoff is **user-brokered at the point that matters**: the user creates the
+build session, so the user authorizes it. The architect then drives it. Nothing is
+spawned by the architect — see the spawn boundary in the skill.
 
-### Binding
+### The named-session handshake
 
-**The worker announces first, and broadcasts.** Its first act is to list peer
-sessions and send a token-prefixed hello to every session in the repository. The
-architect recognises its own token and replies. The two are then bound.
+**The session's name is the branch name.** That is the whole binding mechanism;
+there is no token.
 
-The direction is inverted for a concrete reason: the peer listing shows *other*
-sessions and no row for the session running it, so the architect cannot read its
-own address and put it in the prompt. Session names are also auto-generated and
-unstable, and several sessions in one repository can be live at once. Broadcast
-sidesteps all of it. Sessions ignore unknown tokens, so stray hellos are inert.
+1. The architect prepares the worktree, the spec and the build prompt, then stops
+   and tells the user the exact command to run:
 
-Token form: `LEDGER/<DOMAIN>/<STORY>`.
+   ```
+   cd <worktree> && claude -n <branch> --bg
+   ```
+
+2. The user runs it and says go. **Only the user does this.**
+
+3. The architect lists peer sessions, finds the row whose name is the branch, and
+   sends the work to it.
+
+**Address it as `name [ref]`, not the bare name.** A first cross-session send to a
+bare name is refused with a confirmation prompt naming the ref — read the ref off
+the listing and re-send. This is a guard against hitting the wrong session, not a
+bug to work around.
+
+**Send the path, never the prompt.** The message is short and points at the
+artifact:
+
+> You are the build session for `<STORY>`. Read in full and execute:
+> `<absolute path to the build prompt>`. Reply to me in this session using the
+> message tool when you are done, blocked, or if a spec claim looks wrong.
+
+The prompt file stays canonical, the channel stays small, and a worker that
+compacts can re-read its instructions from disk rather than losing them.
+
+🔴 **Printing is not replying.** A worker's ordinary output is invisible to other
+sessions — answering in its own transcript reaches nobody. Every build prompt must
+say this outright, because a worker told only "message back when…" will otherwise
+compose a perfect answer into the void. State the mechanism, not just the trigger.
+
+### Authorization moves from per-action to per-session
+
+Worth deciding deliberately and recording, because it is easy to acquire by
+accident: a background session runs without prompting the user, so creating one
+pre-approves a whole session's worth of writes in a single gesture. That is a
+reasonable trade — it is why the user only has to watch the architect — but it
+belongs in the ledger as a decision.
+
+Interactive (`claude -n <branch>`, no `--bg`) is the alternative: the user can
+watch and intervene, at the cost of the session stalling on a prompt while the
+user is looking elsewhere.
 
 ### The handoff record
 
 One file per open story, beside the ledger. It holds:
 
 - story identifier, branch, worktree path, base commit
-- the handshake token
-- each side's session name, once contact is made
+- the build session's name and its `[ref]`, once contact is made
 - **mid-flight questions and the architect's answers**, appended as they happen
 
 Either side re-reads it after a restart and re-binds. A binding held only in
@@ -141,6 +175,10 @@ Message the architect when:
 
 Otherwise decide, proceed, and report at the end. Without this line a worker
 either interrupts constantly or stays silent through a real problem.
+
+**And say how.** Name the message tool and name the recipient — the architect's
+session, which is the sender of the message the worker received. "Reply to the
+sender" is unambiguous and survives the architect being renamed or restarted.
 
 ### Corrections get written down
 

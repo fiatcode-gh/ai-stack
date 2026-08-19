@@ -65,6 +65,16 @@ The reason, which is the part usually left unwritten:
 How mechanical the change is does not move this line. A two-line fix still needs
 a commit and a verification run, so the permission gate applies to it too.
 
+**What the line does not forbid: driving a session the user created.** When the
+user runs `claude -n <branch> --bg` themselves, they granted the permission at
+creation. The architect never spawned it — it addresses an already-authorized
+session by name. That satisfies the rule rather than bending it, and it is the
+sanctioned way for the architect to run build work. See the named-session
+handshake in `references/build-prompt.md`.
+
+The cost is real and belongs in the ledger: authorization becomes per-session
+rather than per-action, because a background session acts without prompting.
+
 ## Cross-cutting rules
 
 - The architect session writes planning artifacts only — specs, prompts,
