@@ -40,11 +40,16 @@ file is not where it goes. The ledger is a different thing, and the distinction
 matters:
 
 - It is decision history and session continuity, not a list of pending work.
-- It lives gitignored beside the code it cites, because build sessions read it by
-  absolute path and its entries quote file paths.
+- It lives beside the code it cites, because its entries quote file paths.
 - The weft graph still owns the project page, the cross-project backlog, and the
   durable gotchas.
-- Planning artifacts stay local and untracked.
+
+**Tracked or not is a per-epic decision, taken at bootstrap** — see the two modes
+in `references/ledger-skeleton.md`. Local (gitignored) suits a single architect
+and keeps planning artifacts out of the repository. Shared (committed) suits a
+team working in parallel, and changes three things with it: paths become
+repo-relative, the decision log becomes one file per decision, and ledger edits
+land on `main` rather than on feature branches.
 
 ## The spawn boundary: authorization, not risk
 

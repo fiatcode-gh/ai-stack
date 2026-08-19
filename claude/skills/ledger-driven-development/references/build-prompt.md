@@ -18,10 +18,19 @@ Every build prompt carries these sections. The order works; keep it.
    sibling worktree that must not be touched. A commit landing in the parent
    repository is a real failure mode, not a hypothetical.
 
-3. **The spec, by absolute path.** The planning directory is gitignored, so it is
-   absent from the worktree — a relative path will not find it. Add the recon
-   document as background, to be read if a spec claim looks wrong. Tell the
-   worker not to commit anything from that directory.
+3. **The spec — and the path style depends on the epic's mode.** Check the
+   ledger's mode before writing this line; getting it wrong is silent.
+   - **Local (untracked):** cite the spec by **absolute** path. The planning
+     directory is gitignored and therefore absent from the worktree, so a
+     relative path finds nothing.
+   - **Shared (committed):** cite it **repo-relative**. The docs are in every
+     worktree, and an absolute path would point into whichever checkout the
+     architect happened to be in — a different directory for a teammate, or none.
+
+   Add the recon document as background, to be read if a spec claim looks wrong.
+   **Tell the worker not to commit anything under the docs directory** — in local
+   mode that prevents clutter; in shared mode it is what keeps one writer on a
+   file the whole team reads.
 
 4. **What the work is, in one paragraph.** Plain language, including the
    measurable effect.
@@ -135,7 +144,8 @@ bug to work around.
 artifact:
 
 > You are the build session for `<STORY>`. Read in full and execute:
-> `<absolute path to the build prompt>`. Reply to me in this session using the
+> `<path to the build prompt — absolute in local mode, repo-relative in shared>`.
+> Reply to me in this session using the
 > message tool when you are done, blocked, or if a spec claim looks wrong.
 
 The prompt file stays canonical, the channel stays small, and a worker that
