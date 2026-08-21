@@ -73,6 +73,12 @@ written down.
     rule protected. Worse, it may over-apply the rule to cases it was never meant
     to cover.
 
+14. **A report's claim of an artifact is not the artifact.** When a report says it
+    added a comment, a test, a doc block or a file, **grep for it.** Reports have
+    described corrections that were never written — not dishonestly, but because
+    the intent and the edit came apart somewhere. The claim costs nothing to make
+    and one command to check.
+
 ## Verifying a returned diff
 
 Phase 6. **Evidence first, report second** — a report read first frames

@@ -41,6 +41,13 @@ Every build prompt carries these sections. The order works; keep it.
    routinely find real errors in architect premises; a prompt that discourages
    that loses the single best check in the method.
 
+   **And require deviations to be pre-declared.** The worker messages the
+   architect with any intended departure from the spec's shape **before it starts
+   building**, rather than surfacing it in the verification block afterwards.
+   Both orders catch the disagreement; only the first catches it while changing
+   course is still free. Answer promptly and record the exchange in the unit's
+   handoff record.
+
 6. **Method: characterization tests first.** They must pass against the
    **unmodified** code before anything changes — if they do not, the worker's
    understanding of current behaviour is wrong, and that is a stop-and-report,
@@ -156,6 +163,12 @@ sessions — answering in its own transcript reaches nobody. Every build prompt 
 say this outright, because a worker told only "message back when…" will otherwise
 compose a perfect answer into the void. State the mechanism, not just the trigger.
 
+**And require a file fallback.** Have the worker mirror its verification block to
+`BUILD-REPORT.md` in its own worktree. The channel can fail in ways neither side
+notices — and it certainly fails when the architect session is cleared mid-wave —
+so the architect can read the report off disk even when no message ever arrived.
+That turns a lost channel into an inconvenience rather than a lost wave.
+
 ### Authorization moves from per-action to per-session
 
 Worth deciding deliberately and recording, because it is easy to acquire by
@@ -164,9 +177,14 @@ pre-approves a whole session's worth of writes in a single gesture. That is a
 reasonable trade — it is why the user only has to watch the architect — but it
 belongs in the ledger as a decision.
 
-Interactive (`claude -n <branch>`, no `--bg`) is the alternative: the user can
-watch and intervene, at the cost of the session stalling on a prompt while the
-user is looking elsewhere.
+🔴 **`--bg` is mandatory, not a preference.** An interactive session holds an
+incoming cross-session message behind an approval gate, **and that gate expires**
+— so the architect's dispatch is silently dropped and both sides wait on each
+other. Measured in the field, not reasoned about: it burned a real handoff. Do
+not offer interactive as an alternative for build sessions.
+
+To watch one, use `claude logs <id>` — read-only, and it does not convert the
+session to interactive. Attaching does.
 
 ### The handoff record
 

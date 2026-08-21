@@ -15,17 +15,18 @@ code.
 
 ## The loop
 
-Seven phases. Read the named reference before acting in that phase.
+Eight phases. Read the named reference before acting in that phase.
 
 | Phase | Do this | Reference |
 |---|---|---|
-| 1. Re-orient | Always first. Current RESUME snapshot, status table, decision-log tail, open questions, traps. The ledger outranks any summary. | `references/ledger-skeleton.md` |
+| 1. Re-orient | Always first. Read `ARCHITECT-HANDOFF.md` if it exists — it is the entry point — then the ledger: current RESUME snapshot, status table, decision-log tail, open questions, traps. The ledger outranks both the handoff and any summary. | `references/architect-handoff.md`, `references/ledger-skeleton.md` |
 | 2. Bootstrap | New epic only: create the gitignored ledger home, write the preamble, fill the traps block. | `references/ledger-skeleton.md` |
 | 3. Recon | Measure at source; never inherit a number. Read-only agent fan-out belongs here. Close by stating what the recon did not check. | `references/recon-and-spec.md` |
 | 4. Spec | Goal, precedent, contracts, the documentation arguments, the test plan with controls, hazards, definition of done. | `references/recon-and-spec.md` |
 | 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. | `references/build-prompt.md` |
 | 6. Verify the return | Evidence before report: run the tests, read the diff, then read the report. Check claims with an instrument the worker did not use. | `references/verification-doctrine.md` |
 | 7. Record and hand off | Append the decision, update status, regenerate the RESUME snapshot and mark the previous one superseded. | `references/ledger-skeleton.md` |
+| 8. Hand the architect session over | Flush the ledger, then regenerate `ARCHITECT-HANDOFF.md` from it. Runs on an event — a wave closing, or the user saying so — never on a context threshold the session cannot measure. | `references/architect-handoff.md` |
 
 ## Evidence discipline
 
