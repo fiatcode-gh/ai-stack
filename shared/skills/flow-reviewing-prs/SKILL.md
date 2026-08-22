@@ -12,7 +12,7 @@ Review as a reviewer. Never modify the contributor's branch.
 - An existing pull request is required. Local pre-pull-request review stays in
   the implementation workflow.
 - "Fetch/receive/check the review on our pull request" means forge-status
-  retrieval, not this code-review workflow.
+  retrieval, not this code-review workflow. Read flow-receiving-pr-reviews.
 - Detect GitHub or Forgejo from the remote. Unsupported or ambiguous: stop.
 
 ## Hard gates

@@ -13,19 +13,9 @@ resolved metadata, never by parsing free text.
 
 ## Detect the forge and authenticate
 
-```bash
-remote_url=$(git remote get-url origin)
-```
-
-- `github.com` uses `gh`. Run `gh auth status` and obtain the account with
-  `gh api user --jq .login`.
-- `git.fiatcode.dev` uses `tea`. Confirm its login with
-  `tea login list --output json` and obtain the account with
-  `tea api /user | jq -r .login`.
-- A missing, unsupported, or ambiguous remote stops the review.
-
-The API helpers use stored credentials. Never read, print, or copy a token into
-a command.
+Read [`forge-auth.md`](forge-auth.md) for remote detection, the per-forge
+command-line interface, account resolution, and the credential rule. The
+receiving workflow reads the same file.
 
 ## GitHub packet
 

@@ -18,17 +18,18 @@ clarifying questions. If a skill might apply, read it and follow it.
 
 ## The skill set
 
-| Skill                | Read it when                                                              |
-| -------------------- | ------------------------------------------------------------------------- |
-| flow-brainstorming   | The user wants to build or change something and no approved design exists |
-| flow-writing-plans   | An approved design (spec) exists and no plan exists                       |
-| flow-executing-plans | An approved plan exists and you must implement it                         |
-| flow-handover        | The labor work runs in a separate session, or that session reported back  |
-| flow-tdd             | You (or a subagent) are about to write implementation code                |
-| flow-debugging       | A bug, test failure, or unexpected behavior appears                       |
-| flow-verification    | You are about to claim work is done, fixed, or passing                    |
-| flow-reviewing-prs   | The user wants to review or re-review an existing pull request            |
-| flow-finishing       | All tasks are complete and the branch must be integrated                  |
+| Skill                     | Read it when                                                              |
+| ------------------------- | ------------------------------------------------------------------------- |
+| flow-brainstorming        | The user wants to build or change something and no approved design exists |
+| flow-writing-plans        | An approved design (spec) exists and no plan exists                       |
+| flow-executing-plans      | An approved plan exists and you must implement it                         |
+| flow-handover             | The labor work runs in a separate session, or that session reported back  |
+| flow-tdd                  | You (or a subagent) are about to write implementation code                |
+| flow-debugging            | A bug, test failure, or unexpected behavior appears                       |
+| flow-verification         | You are about to claim work is done, fixed, or passing                    |
+| flow-reviewing-prs        | The user wants to review or re-review an existing pull request            |
+| flow-receiving-pr-reviews | Feedback arrived on the user's own pull request and must be answered      |
+| flow-finishing            | All tasks are complete and the branch must be integrated                  |
 
 ## Rules
 

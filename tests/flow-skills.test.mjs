@@ -32,6 +32,7 @@ const EXPECTED = {
 		"flow-debugging",
 		"flow-verification",
 		"flow-reviewing-prs",
+		"flow-receiving-pr-reviews",
 		"flow-finishing",
 	],
 	"flow-brainstorming": [
@@ -85,6 +86,14 @@ const EXPECTED = {
 		"Future follow-ups",
 		"request changes",
 		"explicit approval",
+		"journal-update",
+	],
+	"flow-receiving-pr-reviews": [
+		"pull request author",
+		"factual claim",
+		"judgment call",
+		"needs clarification",
+		"flow-tdd",
 		"journal-update",
 	],
 	"flow-finishing": [

@@ -39,6 +39,12 @@ const forgePath = path.join(
 );
 const forge = load(forgePath);
 
+const authPath = path.join(
+	skillsDir,
+	"flow-reviewing-prs/references/forge-auth.md",
+);
+const forgeAuth = load(authPath);
+
 const skillPath = path.join(skillsDir, "flow-reviewing-prs/SKILL.md");
 const usingPath = path.join(skillsDir, "flow-using-skills/SKILL.md");
 const skill = load(skillPath);
@@ -163,6 +169,31 @@ for (const phrase of [
 check(
 	"review skill hard-codes no model",
 	!/(openai-codex|gpt-\d|opus|sonnet|haiku|minimax|qwen)/i.test(skill),
+);
+
+check("forge auth reference exists", forgeAuth.length > 0);
+for (const phrase of [
+	"github.com",
+	"git.fiatcode.dev",
+	"gh auth status",
+	"gh api user",
+	"tea login list --output json",
+	"tea api /user",
+	"never read, print, or copy a token",
+])
+	check(`forge auth contains ${phrase}`, has(forgeAuth, phrase));
+check(
+	"forge operations link the shared auth reference",
+	has(forge, "forge-auth.md"),
+);
+check(
+	"forge operations no longer inline the credential rule",
+	!has(forge, "gh auth status"),
+);
+
+check(
+	"review skill points retrieval at the receiving skill",
+	has(skill, "flow-receiving-pr-reviews"),
 );
 
 console.log(`\n${n - fails}/${n} passed`);
