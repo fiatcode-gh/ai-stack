@@ -1,6 +1,7 @@
 # Pull Request Reviewing Skill Implementation Plan
 
-> Execute with flow-executing-plans, task by task.
+> **Superseded after Task 2:** Do not execute Tasks 3 or 4 in this file. Continue
+> with `docs/flow/plans/2026-08-21-pr-reviewing-forgejo-correction.md`.
 
 **Goal:** Add a concise `flow-reviewing-prs` skill that reviews an exact pull request head with applicable independent specialists, verifies their findings, and posts an approved GitHub or Forgejo verdict safely.
 **Spec:** `docs/flow/specs/2026-08-21-pr-reviewing-skill-design.md`
@@ -30,16 +31,17 @@
 ### Task 1: Raise the flow skill line ceiling
 
 **Files:**
+
 - Modify: `tests/flow-skills.test.mjs`
 
-- [ ] Write the failing test. Replace the existing `LINE_CAPS` block with this deliberately red contract and change the loop to use `DEFAULT_LINE_CAP`:
+- [x] Write the failing test. Replace the existing `LINE_CAPS` block with this deliberately red contract and change the loop to use `DEFAULT_LINE_CAP`:
 
 ```js
 // One concise ceiling for every current and future flow skill.
 const DEFAULT_LINE_CAP = 85;
 check(
-	"default flow skill line cap is 120",
-	DEFAULT_LINE_CAP === 120,
+ "default flow skill line cap is 120",
+ DEFAULT_LINE_CAP === 120,
 );
 ```
 
@@ -55,16 +57,17 @@ with:
 const cap = DEFAULT_LINE_CAP;
 ```
 
-- [ ] Run `node tests/flow-skills.test.mjs`. Confirm it exits nonzero only because `default flow skill line cap is 120` fails.
-- [ ] Write the minimal implementation by changing the constant to:
+- [x] Run `node tests/flow-skills.test.mjs`. Confirm it exits nonzero only because `default flow skill line cap is 120` fails.
+- [x] Write the minimal implementation by changing the constant to:
 
 ```js
 const DEFAULT_LINE_CAP = 120;
 ```
 
 The named 85-line exception for `flow-executing-plans` is removed with the old `LINE_CAPS` object.
-- [ ] Run `node tests/flow-skills.test.mjs`, then `bash tests/run.sh`. Confirm both pass.
-- [ ] Commit exactly:
+
+- [x] Run `node tests/flow-skills.test.mjs`, then `bash tests/run.sh`. Confirm both pass.
+- [x] Commit exactly:
 
 ```bash
 git add tests/flow-skills.test.mjs
@@ -74,10 +77,11 @@ git commit -m "test: raise flow skill line cap"
 ### Task 2: Define the specialist review lenses
 
 **Files:**
+
 - Create: `tests/flow-reviewing-prs.test.mjs`
 - Create: `shared/skills/flow-reviewing-prs/references/review-lenses.md`
 
-- [ ] Write the failing test by creating `tests/flow-reviewing-prs.test.mjs` with this content:
+- [x] Write the failing test by creating `tests/flow-reviewing-prs.test.mjs` with this content:
 
 ```js
 // Structural contracts for flow-reviewing-prs and its concise references.
@@ -92,62 +96,62 @@ const skillsDir = path.resolve(here, "../shared/skills");
 let n = 0;
 let fails = 0;
 function check(name, cond) {
-	n++;
-	if (cond) console.log(`ok   - ${name}`);
-	else {
-		fails++;
-		console.log(`FAIL - ${name}`);
-	}
+ n++;
+ if (cond) console.log(`ok   - ${name}`);
+ else {
+  fails++;
+  console.log(`FAIL - ${name}`);
+ }
 }
 
 function load(file) {
-	return existsSync(file) ? readFileSync(file, "utf8") : "";
+ return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
 
 function has(text, phrase) {
-	const flat = text.replace(/\s+/g, " ").toLowerCase();
-	return flat.includes(phrase.toLowerCase());
+ const flat = text.replace(/\s+/g, " ").toLowerCase();
+ return flat.includes(phrase.toLowerCase());
 }
 
 const lensesPath = path.join(
-	skillsDir,
-	"flow-reviewing-prs/references/review-lenses.md",
+ skillsDir,
+ "flow-reviewing-prs/references/review-lenses.md",
 );
 const lenses = load(lensesPath);
 
 check("review lenses reference exists", lenses.length > 0);
 for (const heading of [
-	"Shared contract",
-	"Applicability",
-	"General — always",
-	"Tests",
-	"Silent failures",
-	"Comments",
-	"Types and DDD",
-	"Simplicity and clean code",
+ "Shared contract",
+ "Applicability",
+ "General — always",
+ "Tests",
+ "Silent failures",
+ "Comments",
+ "Types and DDD",
+ "Simplicity and clean code",
 ]) check(`lenses include ${heading}`, has(lenses, `## ${heading}`));
 
 for (const phrase of [
-	"Review is read-only",
-	"Confidence: 0-100",
-	"file:line",
-	"new executable code or changed behavior",
-	"existing behavioral test",
-	"Do not infer test-first chronology",
-	"Domain-Driven Design",
-	"Never impose DDD",
-	"comments explain why",
-	"unnecessary inline comments",
-	"no rigid line-count threshold",
-	"8a8e81d098cbd0fae4ee5b9c853542945fe87016",
+ "Review is read-only",
+ "Confidence: 0-100",
+ "file:line",
+ "new executable code or changed behavior",
+ "existing behavioral test",
+ "Do not infer test-first chronology",
+ "Domain-Driven Design",
+ "Never impose DDD",
+ "comments explain why",
+ "unnecessary inline comments",
+ "no rigid line-count threshold",
+ "8a8e81d098cbd0fae4ee5b9c853542945fe87016",
 ]) check(`lenses contain ${phrase}`, has(lenses, phrase));
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] Run `node tests/flow-reviewing-prs.test.mjs`. Confirm it exits nonzero because the lens reference is absent and every lens assertion fails.
-- [ ] Write the minimal implementation by creating `shared/skills/flow-reviewing-prs/references/review-lenses.md` with this content:
+- [x] Run `node tests/flow-reviewing-prs.test.mjs`. Confirm it exits nonzero because the lens reference is absent and every lens assertion fails.
+- [x] Write the minimal implementation by creating `shared/skills/flow-reviewing-prs/references/review-lenses.md` with this content:
 
 ````markdown
 # Pull request review lenses
@@ -255,8 +259,8 @@ The lens split is inspired by Anthropic's `pr-review-toolkit` at upstream commit
 not copy the upstream prompts.
 ````
 
-- [ ] Run `node tests/flow-reviewing-prs.test.mjs`, then `bash tests/run.sh`. Confirm both pass.
-- [ ] Commit exactly:
+- [x] Run `node tests/flow-reviewing-prs.test.mjs`, then `bash tests/run.sh`. Confirm both pass.
+- [x] Commit exactly:
 
 ```bash
 git add tests/flow-reviewing-prs.test.mjs \
@@ -267,48 +271,52 @@ git commit -m "feat: define pull request review lenses"
 ### Task 3: Document exact GitHub and Forgejo operations
 
 **Files:**
+
 - Modify: `tests/flow-reviewing-prs.test.mjs`
-- Create: `shared/skills/flow-reviewing-prs/references/forge-operations.md`
+- Modify: `shared/skills/flow-reviewing-prs/references/forge-operations.md`
 
-- [ ] Write the failing test. After the `lenses` declaration in `tests/flow-reviewing-prs.test.mjs`, add:
-
-```js
-const forgePath = path.join(
-	skillsDir,
-	"flow-reviewing-prs/references/forge-operations.md",
-);
-const forge = load(forgePath);
-```
-
-Before the final `console.log`, add:
+- [ ] Write the failing test. Keep the existing `forgePath` and `forge`
+declarations, then replace the current forge phrase loop before the final
+`console.log` with:
 
 ```js
 check("forge operations reference exists", forge.length > 0);
 for (const phrase of [
-	"github.com",
-	"git.fiatcode.dev",
-	"gh api user",
-	"gh repo view",
-	"tea api /user",
-	"head_oid=$(jq",
-	"git fetch --prune",
-	"git worktree add --detach",
-	"headRefOid",
-	".head.sha",
-	"pulls/$number/reviews",
-	"gh pr checks",
-	"branch_protections",
-	"APPROVE",
-	"APPROVED",
-	"REQUEST_CHANGES",
-	"new_position",
-	"second head check",
-	"never retry blindly",
+ "github.com",
+ "git.fiatcode.dev",
+ "gh api user",
+ "gh repo view",
+ "tea api /user",
+ "head_oid=$(jq",
+ "author,baseRefName",
+ "pr_author=$(jq",
+ "refs/pull/$number/head",
+ "canonical base-repository ref first",
+ "git fetch \"$head_clone_url\"",
+ "head_clone_url",
+ "pulls/$number/commits",
+ "issues/$number/comments",
+ "reviewThreads",
+ "all-review-comments",
+ "resolver == null",
+ "git fetch --prune",
+ "git worktree add --detach",
+ "headRefOid",
+ ".head.sha",
+ "pulls/$number/reviews",
+ "gh pr checks",
+ "branch_protections",
+ "APPROVE",
+ "APPROVED",
+ "REQUEST_CHANGES",
+ "new_position",
+ "second head check",
+ "never retry blindly",
 ]) check(`forge operations contain ${phrase}`, has(forge, phrase));
 ```
 
-- [ ] Run `node tests/flow-reviewing-prs.test.mjs`. Confirm only the forge-reference checks fail.
-- [ ] Write the minimal implementation by creating `shared/skills/flow-reviewing-prs/references/forge-operations.md` with this content:
+- [ ] Run `node tests/flow-reviewing-prs.test.mjs`. Confirm the new fork-source, complete-context, and pull-request-author checks fail against commit `ad8593b`.
+- [ ] Write the minimal implementation by replacing `shared/skills/flow-reviewing-prs/references/forge-operations.md` with this corrected content:
 
 ````markdown
 # Forge operations for pull request review
@@ -344,70 +352,155 @@ a command.
 
 ```bash
 base_repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+base_owner=${base_repo%/*}
+base_name=${base_repo#*/}
+reviewer_login=$(gh api user --jq .login)
 gh pr view "$pr" --json \
-  number,url,title,body,baseRefName,baseRefOid,headRefName,headRefOid,\
-headRepository,headRepositoryOwner,isCrossRepository,commits,files,reviewDecision \
+  number,url,title,body,author,baseRefName,baseRefOid,headRefName,headRefOid,\
+headRepository,headRepositoryOwner,isCrossRepository,reviewDecision \
   > "$packet_dir/pr.json"
 number=$(jq -r .number "$packet_dir/pr.json")
+pr_author=$(jq -r .author.login "$packet_dir/pr.json")
 head_oid=$(jq -r .headRefOid "$packet_dir/pr.json")
 base_oid=$(jq -r .baseRefOid "$packet_dir/pr.json")
-head_ref="refs/pull/$number/head"
+head_branch=$(jq -r .headRefName "$packet_dir/pr.json")
+head_repo=$(jq -r .headRepository.nameWithOwner "$packet_dir/pr.json")
+head_clone_url="https://github.com/$head_repo.git"
+for resource in commits files; do
+  gh api --paginate --slurp \
+    "repos/$base_repo/pulls/$number/$resource?per_page=100" | jq '[.[][]]' \
+    > "$packet_dir/$resource.json"
+done
 gh api --paginate --slurp \
-  "repos/$base_repo/pulls/$number/reviews?per_page=100" \
-  > "$packet_dir/reviews-pages.json"
+  "repos/$base_repo/issues/$number/comments?per_page=100" | jq '[.[][]]' \
+  > "$packet_dir/issue-comments.json"
 gh api --paginate --slurp \
-  "repos/$base_repo/pulls/$number/comments?per_page=100" \
-  > "$packet_dir/review-comments-pages.json"
+  "repos/$base_repo/pulls/$number/reviews?per_page=100" | jq '[.[][]]' \
+  > "$packet_dir/reviews.json"
+gh api --paginate --slurp \
+  "repos/$base_repo/pulls/$number/comments?per_page=100" | jq '[.[][]]' \
+  > "$packet_dir/review-comments.json"
+gh api graphql --paginate --slurp \
+  -F owner="$base_owner" -F name="$base_name" -F number="$number" \
+  -f query='query($owner:String!,$name:String!,$number:Int!,$endCursor:String) {
+    repository(owner:$owner,name:$name) { pullRequest(number:$number) {
+      reviewThreads(first:100,after:$endCursor) {
+        nodes { isResolved comments(first:1) { nodes { databaseId } } }
+        pageInfo { hasNextPage endCursor }
+      }
+    } }
+  }' > "$packet_dir/review-threads-pages.json"
+jq '[.[] | .data.repository.pullRequest.reviewThreads.nodes[] |
+  select(.isResolved == false) | .comments.nodes[0].databaseId]' \
+  "$packet_dir/review-threads-pages.json" \
+  > "$packet_dir/unresolved-thread-roots.json"
 gh pr checks "$pr" --required \
   --json name,state,bucket,description,link,workflow \
   > "$packet_dir/required-checks.json"
 ```
 
-Read `headRefOid` as the authoritative head. The latest submitted review by the
-current account supplies its `commit_id`; fetch its review comments by review
-identifier when re-reviewing. Exit code 8 from `gh pr checks` means pending.
-An empty required-check list means no required checks are configured.
+Read `headRefOid` as the authoritative head. `author.login`, not
+`headRepositoryOwner.login`, identifies the pull request author. The latest
+submitted review by `reviewer_login` supplies its `commit_id`, body, and review
+identifier for re-review. Combine that review with its inline comments; use the
+GraphQL thread roots to retain unresolved conversations. Other reviewers'
+findings remain context until independently verified. Exit code 8 from
+`gh pr checks` means pending. An empty required-check list means no required
+checks are configured.
 
 ## Forgejo packet
 
 ```bash
+fetch_forgejo_pages() {
+  local endpoint=$1 key=$2 output=$3 page=1 page_file count separator
+  local page_dir="$packet_dir/pages-$key"
+  mkdir -p "$page_dir"
+  case "$endpoint" in *\?*) separator='&' ;; *) separator='?' ;; esac
+  while :; do
+    page_file=$(printf '%s/page-%06d.json' "$page_dir" "$page")
+    tea api "${endpoint}${separator}limit=50&page=$page" > "$page_file"
+    count=$(jq 'length' "$page_file")
+    [ "$count" -lt 50 ] && break
+    page=$((page + 1))
+  done
+  jq -s 'add' "$page_dir"/page-*.json > "$output"
+}
+
+reviewer_login=$(tea api /user | jq -r .login)
 tea api "/repos/{owner}/{repo}/pulls/$number" > "$packet_dir/pr.json"
+pr_author=$(jq -r .user.login "$packet_dir/pr.json")
 head_oid=$(jq -r .head.sha "$packet_dir/pr.json")
 base_oid=$(jq -r .base.sha "$packet_dir/pr.json")
-head_ref=$(jq -r .head.ref "$packet_dir/pr.json")
-tea api "/repos/{owner}/{repo}/pulls/$number/reviews?limit=50" \
-  > "$packet_dir/reviews.json"
-tea api "/repos/{owner}/{repo}/pulls/$number/files?limit=50" \
-  > "$packet_dir/files.json"
+head_branch=$(jq -r .head.label "$packet_dir/pr.json")
+head_clone_url=$(jq -r .head.repo.clone_url "$packet_dir/pr.json")
+fetch_forgejo_pages "/repos/{owner}/{repo}/pulls/$number/reviews" \
+  reviews "$packet_dir/reviews.json"
+fetch_forgejo_pages "/repos/{owner}/{repo}/pulls/$number/files" \
+  files "$packet_dir/files.json"
+fetch_forgejo_pages "/repos/{owner}/{repo}/pulls/$number/commits" \
+  commits "$packet_dir/commits.json"
+fetch_forgejo_pages "/repos/{owner}/{repo}/issues/$number/comments" \
+  issue-comments "$packet_dir/issue-comments.json"
+fetch_forgejo_pages "/repos/{owner}/{repo}/branch_protections" \
+  branch-protections "$packet_dir/branch-protections.json"
 tea api "/repos/{owner}/{repo}/commits/$head_oid/status" \
   > "$packet_dir/status.json"
-tea api "/repos/{owner}/{repo}/branch_protections" \
-  > "$packet_dir/branch-protections.json"
+
+printf '[]\n' > "$packet_dir/all-review-comments.json"
+while IFS= read -r review_id; do
+  comments_file="$packet_dir/review-$review_id-comments.json"
+  fetch_forgejo_pages \
+    "/repos/{owner}/{repo}/pulls/$number/reviews/$review_id/comments" \
+    "review-$review_id-comments" "$comments_file"
+  jq -s '.[0] + .[1]' "$packet_dir/all-review-comments.json" \
+    "$comments_file" > "$packet_dir/combined-review-comments.json"
+  mv "$packet_dir/combined-review-comments.json" \
+    "$packet_dir/all-review-comments.json"
+done < <(jq -r '.[].id' "$packet_dir/reviews.json")
+jq '[.[] | select(.resolver == null)]' \
+  "$packet_dir/all-review-comments.json" \
+  > "$packet_dir/unresolved-review-comments.json"
+jq --arg login "$reviewer_login" \
+  '[.[] | select(.user.login == $login and .state != "PENDING")] |
+   sort_by(.submitted_at) | last' "$packet_dir/reviews.json" \
+  > "$packet_dir/previous-review.json"
 ```
 
-Repeat Forgejo requests with increasing `page=` values until a page contains
-fewer than the requested limit; concatenate the pages before filtering.
+The packet now contains all paginated commits, files, issue comments, reviews,
+and comments for every existing review. A review comment is unresolved when
+`.resolver == null`. For re-review, combine `previous-review.json` with every
+comment carrying that review identifier; re-check every prior blocker even when
+a thread was marked resolved. Other reviewers' unresolved findings remain
+context until independently verified.
 
-Read `.head.sha`, `.head.ref`, `.head.repo.clone_url`, `.base.sha`, and
-`.merge_base` from the pull request response. Filter reviews by `.user.login`,
-then choose the unique latest submitted review and its `.commit_id`. On a
-re-review, set `review_id` from that review and fetch
-`/repos/{owner}/{repo}/pulls/$number/reviews/$review_id/comments?limit=50`.
-Required Forgejo checks are enabled branch-protection `status_check_contexts`; match them
-to the combined status response. If the applicable protection rule cannot be
-proved, checks are unavailable and the verdict can only be comment.
+Required Forgejo checks are enabled branch-protection `status_check_contexts`;
+match them to the combined status response. If the applicable protection rule
+cannot be proved, checks are unavailable and the verdict can only be comment.
 
 ## Exact-head worktree
 
-Set `head_oid` from forge metadata, not local Git. GitHub exposes the pull head
-as `refs/pull/$number/head`; Forgejo returns the fetchable `.head.ref`.
+Set `head_oid` from forge metadata, not local Git. Both base forges normally
+publish `refs/pull/$number/head`, including for fork pull requests. Use that
+canonical base-repository ref first. If it is not advertised, fetch the named
+head branch directly from the head repository clone URL; never add a persistent
+temporary remote.
 
 ```bash
+canonical_head_ref="refs/pull/$number/head"
 review_ref="refs/flow-review/pr-$number"
 review_root=$(mktemp -d "${TMPDIR:-/tmp}/flow-pr-review.XXXXXX")
 review_dir="$review_root/worktree"
 git fetch --prune origin
-git fetch origin "$head_ref:$review_ref"
+git update-ref -d "$review_ref"
+if git ls-remote --exit-code origin "$canonical_head_ref" >/dev/null 2>&1; then
+  git fetch origin "+$canonical_head_ref:$review_ref"
+else
+  case "$head_clone_url" in
+    https://github.com/*|https://git.fiatcode.dev/*) ;;
+    *) echo "unsafe or missing head clone URL" >&2; exit 1 ;;
+  esac
+  git fetch "$head_clone_url" "+refs/heads/$head_branch:$review_ref"
+fi
 test "$(git rev-parse "$review_ref")" = "$head_oid"
 git worktree add --detach "$review_dir" "$review_ref"
 git -C "$review_dir" reset --hard "$head_oid"
@@ -419,10 +512,12 @@ git -C "$review_dir" diff --find-renames -U10 "$merge_base..$head_oid" \
   > "$packet_dir/full.diff"
 ```
 
-Only after both equality checks may code be read. For re-review, also compare
-the prior reviewed tree to `head_oid`; this remains valid after a force-push.
-If the prior object is absent locally, fetch it from the reported head repository
-before comparing; failure to recover it makes the re-review lens incomplete.
+Only after both equality checks may code be read. The direct clone URL fallback
+creates no remote configuration, so cleanup still removes only the worktree,
+custom ref, and packet directory. For re-review, also compare the prior reviewed
+tree to `head_oid`; this remains valid after a force-push. If the prior object is
+absent locally, fetch it from the validated head repository before comparing;
+failure to recover it makes the re-review lens incomplete.
 
 Cleanup after a declined draft or successful publication, once no specialist is
 using the worktree:
@@ -469,11 +564,12 @@ jq -n --arg commit_id "$head_oid" --rawfile body "$summary_file" \
 Build the Forgejo payload with the same command and `$forgejo_event`; its inline
 array uses Forgejo's position fields.
 
-Show the user the exact summary, action, and inline array. If the authenticated
-account authored the pull request, approve and request-changes are forbidden;
-offer a comment action and state why. After approval, perform the second head
-check against fresh forge metadata. A mismatch posts nothing and restarts the
-review at the new head.
+Before showing the draft, compare `reviewer_login` with `pr_author`. Equality
+forces the formal action to comment because both forges forbid approving or
+requesting changes on one's own pull request. Show the user the exact summary,
+action, and inline array. After approval, perform the second head check against
+fresh forge metadata. A mismatch posts nothing and restarts the review at the
+new head.
 
 Validate every inline position against the current diff, then submit one
 batched review:
@@ -501,12 +597,13 @@ review implementation on 2026-08-21.
 ```bash
 git add tests/flow-reviewing-prs.test.mjs \
   shared/skills/flow-reviewing-prs/references/forge-operations.md
-git commit -m "feat: document pull request forge operations"
+git commit -m "fix: complete pull request forge operations"
 ```
 
 ### Task 4: Add and register the review orchestrator
 
 **Files:**
+
 - Modify: `tests/flow-skills.test.mjs`
 - Modify: `tests/flow-reviewing-prs.test.mjs`
 - Modify: `shared/skills/flow-using-skills/SKILL.md`
@@ -516,14 +613,14 @@ git commit -m "feat: document pull request forge operations"
 
 ```js
 "flow-reviewing-prs": [
-	"existing pull request",
-	"general lens always runs",
-	"injected model ladder",
-	"Agent reports are claims",
-	"Future follow-ups",
-	"request changes",
-	"explicit approval",
-	"journal-update",
+ "existing pull request",
+ "general lens always runs",
+ "injected model ladder",
+ "Agent reports are claims",
+ "Future follow-ups",
+ "request changes",
+ "explicit approval",
+ "journal-update",
 ],
 ```
 
@@ -542,42 +639,42 @@ Before the final `console.log`, add:
 check("review skill exists", skill.length > 0);
 check("review skill stays within 120 lines", skill.split("\n").length <= 120);
 check(
-	"review skill frontmatter name matches",
-	has(skill, "name: flow-reviewing-prs"),
+ "review skill frontmatter name matches",
+ has(skill, "name: flow-reviewing-prs"),
 );
 check(
-	"review skill description starts with Use when",
-	/^---\n[\s\S]*description: Use when/m.test(skill),
+ "review skill description starts with Use when",
+ /^---\n[\s\S]*description: Use when/m.test(skill),
 );
 check(
-	"review skill links both references",
-	has(skill, "references/review-lenses.md") &&
-		has(skill, "references/forge-operations.md"),
+ "review skill links both references",
+ has(skill, "references/review-lenses.md") &&
+  has(skill, "references/forge-operations.md"),
 );
 check("flow-using-skills lists review skill", has(usingSkills, "flow-reviewing-prs"));
 for (const phrase of [
-	"existing pull request",
-	"forge-status retrieval",
-	"exact head",
-	"general lens always runs",
-	"in parallel",
-	"injected model ladder",
-	"stronger model",
-	"Agent reports are claims",
-	"previous review",
-	"force-push",
-	"Future follow-ups",
-	"failing required check",
-	"request changes",
-	"explicit approval",
-	"head moved",
-	"authentication",
-	"pre-publication",
-	"journal-update",
+ "existing pull request",
+ "forge-status retrieval",
+ "exact head",
+ "general lens always runs",
+ "in parallel",
+ "injected model ladder",
+ "stronger model",
+ "Agent reports are claims",
+ "previous review",
+ "force-push",
+ "Future follow-ups",
+ "failing required check",
+ "request changes",
+ "explicit approval",
+ "head moved",
+ "authentication",
+ "pre-publication",
+ "journal-update",
 ]) check(`review skill contains ${phrase}`, has(skill, phrase));
 check(
-	"review skill hard-codes no model",
-	!/(openai-codex|gpt-\d|opus|sonnet|haiku|minimax|qwen)/i.test(skill),
+ "review skill hard-codes no model",
+ !/(openai-codex|gpt-\d|opus|sonnet|haiku|minimax|qwen)/i.test(skill),
 );
 ```
 
@@ -705,6 +802,24 @@ git add tests/flow-skills.test.mjs tests/flow-reviewing-prs.test.mjs \
   shared/skills/flow-reviewing-prs/SKILL.md
 git commit -m "feat: add pull request reviewing flow"
 ```
+
+## Execution review notes
+
+- Tasks 1 and 2 are complete in commits `30e5dc3` and `0fb7190`.
+- Task 2 Minor: the accepted lens wording contains `Tests runs` and `may stale
+  nearby comments`. Record it for final triage; it does not reopen Task 2.
+- Task 3's first implementation commit, `ad8593b`, failed spec review before
+  Task 4 started. The corrected Task 3 above supersedes that commit's reference
+  content and must land as `fix: complete pull request forge operations`.
+- Literal Forgejo 16.0.2 source and a live Codeberg fork pull request prove that
+  `.head.ref` can be the fork branch name while the base repository advertises
+  `refs/pull/$number/head`. The corrected source-selection rule uses that
+  canonical ref first and a validated direct clone URL fallback second.
+- Forgejo OpenAPI proves the missing paginated commits, issue comments, and
+  per-review comments endpoints; `PullReviewComment.resolver` supplies thread
+  resolution. GitHub data proves pull request author and head repository owner
+  are distinct fields. The approved specification already requires these
+  outcomes, so only the plan needs amendment.
 
 ## Final review notes
 

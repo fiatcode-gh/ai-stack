@@ -1,0 +1,102 @@
+---
+name: flow-reviewing-prs
+description: Use when asked to review or re-review code in an existing pull request on GitHub or Forgejo; not when asked to fetch review feedback on the user's own pull request
+---
+
+# Reviewing pull requests
+
+Review as a reviewer. Never modify the contributor's branch.
+
+## Scope guard
+
+- An existing pull request is required. Local pre-pull-request review stays in
+  the implementation workflow.
+- "Fetch/receive/check the review on our pull request" means forge-status
+  retrieval, not this code-review workflow.
+- Detect GitHub or Forgejo from the remote. Unsupported or ambiguous: stop.
+
+## Hard gates
+
+- Read [`references/forge-operations.md`](references/forge-operations.md).
+- Keep the active checkout untouched. Use a disposable review worktree.
+- Read no code until worktree `HEAD` equals the forge-reported exact head.
+- Specialists are read-only. The controller owns every final judgment.
+- Posting needs explicit approval of the exact action, summary, and inline set.
+
+## 1. Build the review packet
+
+1. Verify forge authentication and resolve pull request metadata.
+2. Fetch with pruning, fetch the pull head ref, create the worktree, hard-reset
+   it to the reported head, and prove equality.
+3. In that worktree, read project instructions, architecture docs, pull request
+   text, linked requirements, commits, checks, and existing review threads.
+4. Conflict between requirements? Stop and ask which text governs.
+5. Record full merge-base-to-head diff, changed-line map, tests, and risk areas.
+   Start at the diff; trace related unchanged code only as needed.
+
+## Re-review after fixes
+
+Read the current account's latest submitted verdict, reviewed commit, summary,
+inline comments, and findings not proven resolved. Forgejo thread resolution is
+unknown: recheck every prior finding. Compare that tree to the new head to
+verify each fix and inspect new code, even after a force-push. Also review the
+full pull request range for regressions. Ambiguous prior commit: ask, never
+guess.
+
+## 2. Select and dispatch lenses
+
+The general lens always runs. Read
+[`references/review-lenses.md`](references/review-lenses.md). Add tests, silent
+failures, comments, types and Domain-Driven Design, and simplicity only when
+their applicability rules match.
+
+For each lens, assess risk and judgment load. Choose an explicit model from the
+injected model ladder; higher risk gets a stronger model. Use no fixed provider
+or model. Dispatch all applicable specialists in parallel, blind to one
+another. Give each the absolute worktree, exact head, packet, Shared contract,
+and only its lens.
+
+One failed specialist gets one retry; reasoning failure gets a stronger model.
+A second failure makes the review incomplete and comment-only.
+
+## 3. Verify and synthesize
+
+Agent reports are claims, not evidence. For every finding, read the cited and
+surrounding code, check project rules, and run targeted tests or diagnostics
+when they add proof. Remove unsupported claims; merge duplicates; investigate
+conflicts instead of voting.
+
+New executable code or changed behavior without a named new or existing
+behavioral test is `Important`. Apply DDD only where already established.
+Clean-code concerns use cohesion and concrete risk, never rigid size limits.
+
+## 4. Draft the verdict
+
+- Any verified `Critical` or `Important`: **request changes**.
+- No blockers and all configured required checks green: **approve**.
+- Incomplete evidence, pending checks, unresolved conflict, or failed lens:
+  **comment**.
+- A failing required check is `Important`; unavailable required-check evidence
+  is comment-only.
+- Put every `Minor` item under **Future follow-ups** so the author can fold it
+  into this pull request or track it separately.
+
+Always draft one summary with head identifier, scope, verification, strengths,
+blockers, clarification needs, follow-ups, and formal action. Add inline
+comments only when behavior crosses modules, risk touches authentication,
+authorization, secrets, payments, destructive operations, migrations,
+concurrency, or external contracts, or the review has at least three independent
+actionable findings. Each must target a changed line.
+
+Show the exact draft and wait. Declined: post nothing and clean up.
+
+## 5. Publish safely
+
+Immediately query the remote head again. If the head moved, the draft is stale:
+post nothing and restart against the new head. Validate every inline anchor,
+then use the detected forge's batched review endpoint.
+
+Partial write: report exactly what posted and never retry blindly. Success:
+report the review URL, invoke `journal-update` with head/action/blocker/follow-up
+counts, then remove the worktree and disposable ref. On any pre-publication
+stop, clean up too; report the retained path or ref if cleanup fails.

@@ -103,6 +103,36 @@ for pull request metadata, checks, review history, exact head identity, changed
 lines, inline comments, and formal review actions. It uses the appropriate forge
 command-line interface or API without embedding harness-specific tool names.
 
+### Forgejo context collector
+
+`scripts/collect-forgejo-context.sh` owns authenticated, read-only Forgejo API
+collection. It accepts a pull request number and a private empty packet
+directory that is not a symbolic link. Git fetching, exact-head worktrees,
+finding interpretation, and publication remain controller work described by
+the forge operations reference.
+
+The collector uses an endpoint capability matrix rather than a generic pager:
+
+- pull commits, pull files, pull reviews, and combined commit status support
+  `page` and `limit` and are fetched until an empty page, with a 100-page
+  ceiling;
+- issue comments, each review's comments, and branch protections do not support
+  pagination and are fetched exactly once; and
+- combined-status pages contribute every item in `.statuses`.
+
+Each Forgejo request has a 30-second timeout. Each non-empty paged response
+must add a correctly typed stable key: string commit SHA, string filename,
+integer review identifier, or integer status identifier. A repeated,
+overlapping, or over-limit page aborts collection instead of risking an
+infinite loop or an incomplete packet.
+
+Forgejo returns reviews in ascending database creation order, with identifier
+as the tie-breaker. Preserve that response order, filter the authenticated
+account's records to `APPROVED`, `REQUEST_CHANGES`, or `COMMENT`, and select the
+last eligible record. Do not lexically re-sort serialized `submitted_at`
+values. `PENDING` and `REQUEST_REVIEW` records never qualify. Dismissed
+submitted reviews remain historical context and retain their marker.
+
 ## Review context and requirement packet
 
 Before reading code, collect:
@@ -113,8 +143,8 @@ Before reading code, collect:
 - repository instructions and relevant architecture documentation;
 - linked issue, specification, and acceptance criteria when present;
 - required check state and useful check output;
-- existing review threads and unresolved findings;
-- the current forge account's latest submitted review and reviewed commit;
+- existing review threads and findings not proven resolved;
+- the current forge account's latest submitted verdict and reviewed commit;
 - tests that cover changed behavior;
 - architecture signals, including whether the repository already uses
   Domain-Driven Design (DDD).
@@ -150,13 +180,21 @@ review packet, applicable reviews, and verdict against the new head.
 An initial review uses the full pull request range from the merge base to the
 verified head.
 
-For a re-review, derive the prior reviewed commit from the latest review by the
-current forge account. The packet includes:
+For a re-review, derive the prior reviewed commit from the latest submitted
+verdict by the current forge account. The packet includes:
 
 - the full pull request range for the final coherent verdict;
 - the tree delta from the prior reviewed commit to the current head;
-- unresolved findings from the prior review; and
+- findings from that review that are unresolved or cannot be proven resolved;
+  and
 - whether the prior reviewed commit is still an ancestor of the current head.
+
+GitHub thread identifiers provide resolution state directly. Forgejo's REST
+review-comment shape has no thread or parent identifier and stores the resolver
+only on the conversation root. Therefore a missing `resolver` on an individual
+comment never proves that its thread is unresolved. Preserve every comment from
+the selected prior Forgejo review, mark thread resolution unknown, and recheck
+every prior finding.
 
 A force-push does not weaken the full-range review. If review history has no
 unique prior commit, ask the user instead of guessing.
@@ -337,9 +375,15 @@ a comment draft that names the incomplete lens. Neither condition permits
 approve or request-changes.
 
 Required checks that are pending or unavailable permit a comment-only draft.
-Required checks that fail block approval. Local verification uses existing
-project tooling without mutating dependency manifests or committing changes.
-Unavailable local tooling is reported; it is never guessed around.
+Required checks that fail block approval. An API response with the wrong shape,
+a paged response that makes no progress, an incomplete combined-status set, or
+a selected prior review with no commit identity makes the packet incomplete.
+The collector exits nonzero and retains diagnostic packet files; the controller
+never guesses around the missing evidence.
+
+Local verification uses existing project tooling without mutating dependency
+manifests or committing changes. Unavailable local tooling is reported; it is
+never guessed around.
 
 Cleanup failure is reported with the remaining path or ref. It does not erase a
 successfully posted review.
@@ -355,9 +399,17 @@ Use TDD for implementation.
    lenses, dynamic model routing, TDD and conditional DDD rules, clean-code
    guidance, severity mapping, future follow-ups, publication approval, formal
    actions, journaling, and the 120-line skill cap. Run it and confirm red.
-3. Add the minimal skill and references. Run focused tests to green.
-4. Run `bash tests/run.sh` and diagnostics on every edited source or test file.
-5. Compare the final diff against this specification before completion.
+3. Add a Forgejo collector behavior test with fake `tea`, `jq`, and `timeout`
+   executables. Prove that nonpaged endpoints are called once, paged endpoints
+   terminate and merge every page, repeated or over-limit pages fail, later
+   status pages are retained, malformed key types and unchecked identifier
+   extraction fail, API-order verdict selection survives differing timezone
+   offsets, request and pending records cannot replace a submitted verdict, and
+   resolver-less replies are not classified as unresolved. Run it and confirm
+   red.
+4. Add the minimal skill, references, and collector. Run focused tests to green.
+5. Run `bash tests/run.sh` and diagnostics on every edited source or test file.
+6. Compare the final diff against this specification before completion.
 
 Required test phrases must be short enough to survive manual prose reflow or be
 matched after whitespace normalization.
@@ -382,6 +434,10 @@ upstream agent prompts verbatim.
 - The skill reviews only existing pull requests and preserves retrieval trigger
   semantics.
 - GitHub and Forgejo workflows both have explicit operations.
+- Forgejo collection pages only supported endpoints, bounds requests and page
+  count, validates stable-key types, reads every status page, preserves API
+  order when selecting a prior verdict, ignores request records, and never
+  infers thread state from a resolver-less reply.
 - The active checkout is unchanged throughout review.
 - No code is inspected before exact-head verification.
 - The remote head is verified again immediately before publication.

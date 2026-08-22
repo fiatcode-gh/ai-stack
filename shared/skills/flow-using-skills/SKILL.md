@@ -27,6 +27,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 | flow-tdd             | You (or a subagent) are about to write implementation code                |
 | flow-debugging       | A bug, test failure, or unexpected behavior appears                       |
 | flow-verification    | You are about to claim work is done, fixed, or passing                    |
+| flow-reviewing-prs   | The user wants to review or re-review an existing pull request            |
 | flow-finishing       | All tasks are complete and the branch must be integrated                  |
 
 ## Rules

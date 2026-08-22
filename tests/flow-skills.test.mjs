@@ -31,6 +31,7 @@ const EXPECTED = {
 		"flow-tdd",
 		"flow-debugging",
 		"flow-verification",
+		"flow-reviewing-prs",
 		"flow-finishing",
 	],
 	"flow-brainstorming": [
@@ -76,6 +77,16 @@ const EXPECTED = {
 		"Do NOT merge",
 		"Never improvise",
 	],
+	"flow-reviewing-prs": [
+		"existing pull request",
+		"general lens always runs",
+		"injected model ladder",
+		"Agent reports are claims",
+		"Future follow-ups",
+		"request changes",
+		"explicit approval",
+		"journal-update",
+	],
 	"flow-finishing": [
 		"Merge back to",
 		"discard",
@@ -86,10 +97,9 @@ const EXPECTED = {
 
 const FORBIDDEN = ["TodoWrite", "Claude Code", "Skill tool", "superpowers:"];
 
-// Default weight budget per skill. Named exceptions carry the reason.
-// flow-executing-plans holds the dispatch protocol, direct mode, and the
-// dual-review rules; they do not compress further without losing meaning.
-const LINE_CAPS = { "flow-executing-plans": 85 };
+// One concise ceiling for every current and future flow skill.
+const DEFAULT_LINE_CAP = 120;
+check("default flow skill line cap is 120", DEFAULT_LINE_CAP === 120);
 
 for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	const file = path.join(skillsDir, name, "SKILL.md");
@@ -97,7 +107,7 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	check(`${name}: SKILL.md exists`, exists);
 	if (!exists) continue;
 	const text = readFileSync(file, "utf8");
-	const cap = LINE_CAPS[name] ?? 80;
+	const cap = DEFAULT_LINE_CAP;
 	check(`${name}: <= ${cap} lines`, text.split("\n").length <= cap);
 	const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
 	check(`${name}: has frontmatter`, Boolean(fm));
