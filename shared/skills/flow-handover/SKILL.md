@@ -15,7 +15,7 @@ cheaper model, or when this session must stay clean for review.
 ## Phase 1 - hand over
 
 1. Pick the branch name. Record the base commit: `git rev-parse HEAD`.
-2. Append `docs/flow/reports/` to `.git/info/exclude` if missing. Local
+2. Append `docs/reports/` to `.git/info/exclude` if missing. Local
    and uncommitted; the report is temporary, so never use `.gitignore`.
 3. Print the starter prompt below as chat text. Never write it to a file.
 4. End by stating three facts: branch name, base commit, report path.
@@ -23,7 +23,7 @@ cheaper model, or when this session must stay clean for review.
    `git merge-base <base branch> <branch>` gives the base commit.
 5. Stop. Wait for the user to say the labor session is done.
 
-Report path: `docs/flow/reports/YYYY-MM-DD-<topic>-report.md`, same
+Report path: `docs/reports/YYYY-MM-DD-<topic>-report.md`, same
 topic name as the spec and the plan.
 
 ## Starter prompt - fill every angle bracket, print the rest verbatim

@@ -1,0 +1,1 @@
+../../shared/hooks/load-ai-memory.sh

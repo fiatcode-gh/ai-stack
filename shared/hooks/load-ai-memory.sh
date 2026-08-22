@@ -19,7 +19,7 @@
 #
 # This script stays harness-NEUTRAL: it is told which harness is running, it
 # never derives or guesses one. $1 absent or empty ⇒ no harness section, which
-# is exactly the pre-harness behaviour. shared/hooks/claude-session-start.sh
+# is exactly the pre-harness behaviour. claude/hooks/claude-session-start.sh
 # passes "claude"; pi has its own peer implementation (see below).
 #
 # Project key: $WEFT_PROJECT wins (per-repo escape hatch), else the git repo

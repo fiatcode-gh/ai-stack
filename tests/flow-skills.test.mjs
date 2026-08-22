@@ -1,5 +1,6 @@
 // Structural tests for the slim flow-* skill set under shared/skills/.
 // Dependency-free. Run: node tests/flow-skills.test.mjs
+// tier: shared
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,14 +39,14 @@ const EXPECTED = {
 	"flow-brainstorming": [
 		"HARD GATE",
 		"ONE at a time",
-		"docs/flow/specs/",
+		"docs/specs/",
 		"flow-handover",
 		"offer two ways forward",
 		"Default to (1)",
 	],
 	"flow-writing-plans": [
 		"No placeholders",
-		"docs/flow/plans/",
+		"docs/plans/",
 		"- [ ]",
 		"flow-handover",
 		"offer two ways forward",
@@ -71,7 +72,7 @@ const EXPECTED = {
 		"EVIDENCE FIRST, REPORT SECOND",
 		".git/info/exclude",
 		"Never write it to a file",
-		"docs/flow/reports/",
+		"docs/reports/",
 		"Maximum 2 fix rounds",
 		"git rev-parse HEAD",
 		"clean tree",

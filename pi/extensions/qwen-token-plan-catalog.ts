@@ -16,7 +16,7 @@
  * longer returns `qwen3.8-max-preview`, and `qwen-audio-3.0-realtime-plus`
  * joined the excluded audio set — the text entitlement is now the seven ids
  * below. See
- * docs/superpowers/specs/2026-08-03-qwen-token-plan-catalog-design.md.
+ * docs/specs/2026-08-03-qwen-token-plan-catalog-design.md.
  *
  * Curation rules:
  * - Exact-string entitlement ids only. The Token Plan is a strict allowlist:
@@ -40,6 +40,9 @@
  * so the bundled provider's Singapore endpoint, openai-completions API, and
  * the stored auth.json credential stay intact. Cost is zero everywhere: this
  * is a subscription, and the registry's cost data cannot rank it.
+ *
+ * harness-bound: calls pi.registerProvider to replace pi's bundled
+ * qwen-token-plan model list. No other harness exposes that hook.
  */
 import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 

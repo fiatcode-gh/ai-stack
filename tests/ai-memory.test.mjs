@@ -4,6 +4,7 @@
 // Dependency-free: Node's native TS type-stripping loads the .ts module
 // directly (the only import is `import type`, which is erased).
 // Run: node tests/ai-memory.test.mjs
+// tier: pi
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -1,6 +1,7 @@
 // Tests for pi/extensions/flow-skills.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/flow-skills-extension.test.mjs
+// tier: pi
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

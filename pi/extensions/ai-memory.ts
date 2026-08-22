@@ -32,6 +32,10 @@
  * or empty (matches the shell hook's "a missing tool must not break the session,
  * only forgo the baseline" contract — applied to any I/O fault, not just absent
  * files).
+ *
+ * harness-bound: subscribes to pi's before_agent_start event and mutates the
+ * system prompt through pi's extension object. The peer implementation for
+ * other harnesses is shared/hooks/load-ai-memory.sh.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";

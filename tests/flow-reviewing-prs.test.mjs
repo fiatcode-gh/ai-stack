@@ -1,5 +1,6 @@
 // Structural contracts for flow-reviewing-prs and its concise references.
 // Dependency-free. Run: node tests/flow-reviewing-prs.test.mjs
+// tier: shared
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

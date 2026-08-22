@@ -5,6 +5,10 @@
 // extension code registers them, and a broken extension costs only the
 // bootstrap, not the skills.
 // Modeled on obra/superpowers' .pi extension, simplified.
+//
+// harness-bound: registers on pi's session-start and post-compaction
+// extension events. Claude Code loads the equivalent always-on rule from the
+// superpowers plugin instead of the flow-* set.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -11,6 +11,7 @@
 // Skips cleanly when pi is not installed, so a fresh clone on another machine
 // still passes.
 // Run: node tests/thinking-collapse-render.test.mjs
+// tier: pi
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

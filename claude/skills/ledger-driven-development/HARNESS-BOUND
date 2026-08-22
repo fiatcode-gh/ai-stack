@@ -1,0 +1,4 @@
+Names git worktrees, subagents, peer sessions and the plan-then-execute skill
+pair. tests/skills-content-guard.test.mjs forbids exactly that vocabulary in
+shared/skills/ because pi reads that whole tree in place, so this workflow
+cannot live there.

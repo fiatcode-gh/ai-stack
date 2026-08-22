@@ -23,6 +23,7 @@
 // node:url. No test framework -- same local check() helper the sibling .mjs
 // suites use.
 // Run: node tests/memory-injector-parity.test.mjs
+// tier: cross
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

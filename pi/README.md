@@ -24,7 +24,7 @@ implementer plus one combined reviewer per task, always sequential.
 > History). Upstream on pi had three problems in daily use: ~3,200 lines of
 > skill text weigh on small-model context; long rationale-heavy prose gets
 > ignored by cheap models; and Claude Code tool assumptions degrade on pi.
-> Design: `../docs/superpowers/specs/2026-07-31-pi-slim-skills-design.md`.
+> Design: `../docs/specs/2026-07-31-pi-slim-skills-design.md`.
 
 Alongside the skills, pi/ carries the harness glue:
 
@@ -331,4 +331,4 @@ One report is kept, deliberately:
   it.
 
 Design and plan records for everything still shipping live in
-`../docs/superpowers/{specs,plans}/`, which is where new work is recorded.
+`../docs/{specs,plans}/`, which is where new work is recorded.

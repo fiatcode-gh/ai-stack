@@ -20,9 +20,10 @@ ai-stack/
 │   │   ├── frontend-design/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
-│   └── hooks/               shared loader plus the Claude session-start adapter
+│   └── hooks/               the harness-neutral AI-memory loader
 ├── claude/skills/           canonical Claude-only SKILL.md sources (harness-bound;
 │                            named worktrees, subagents and peer sessions rule out shared/)
+├── claude/hooks/            Claude-only SessionStart adapter (wraps the shared loader)
 ├── pi/                      pi adapter: extensions, agent defs, settings.example.json, docs (see pi/README.md)
 ├── claude/marketplace/      Claude Code local marketplace
 │   ├── plugins/weft/
@@ -34,8 +35,8 @@ ai-stack/
 │   └── plugins/forgejo/
 │       └── skills/          symlinks back into ../../../../../shared/skills/
 ├── scripts/                 the ai-stack install/verify CLI (pi symlinks + settings merge)
-├── tests/                   test suite — run with `bash tests/run.sh`
-└── docs/                    specs and plans (docs/superpowers/{specs,plans}/)
+├── tests/                   test suite — `bash tests/run.sh [shared|claude|pi|cross|all]`
+└── docs/                    specs, plans and handover reports (docs/{specs,plans,reports}/)
 ```
 
 `shared/skills/` is the single source of truth — including the `flow-*`
@@ -54,9 +55,11 @@ use bare names (`journal-update`, not `weft:journal-update`).
 
 `shared/agents/GLOBAL.md` is the single source for always-apply operating doctrine (workflow, TDD, commit convention, principles, communication style, Context7 usage, the Flutter/Dart CI ritual, Python via `uv`, and Forgejo forge routing). Each harness reads its own native instruction file, so both paths symlink back to this one.
 
-Run `scripts/ai-stack install` to create the Pi symlinks and merge its
-settings.json; `scripts/ai-stack verify` checks them. The Claude symlink stays manual:
-`ln -sf ~/Development/Projects/fiatcode/ai-stack/shared/agents/GLOBAL.md ~/.claude/CLAUDE.md`
+Run `scripts/ai-stack install` to deploy both tenants — the Pi symlinks and
+settings.json merge, plus the `~/.claude/CLAUDE.md` doctrine symlink;
+`scripts/ai-stack verify` checks both. Use `--pi` or `--claude` to do one.
+Registering the marketplace and installing plugins stay manual by necessity:
+they are slash commands inside Claude Code, and `install --claude` prints them.
 
 This is the doctrine layer — hand-authored, stable, loaded natively (not via a hook), highest instruction authority. It's distinct from the **AI Memory** layer (`$WEFT_GRAPH/pages/AI Memory.md` — typically `~/Documents/fiat-codex` — written by `memory-update`), which holds agent-learned preferences and project state. Rule of thumb, three ways: a rule you always follow on any machine → `GLOBAL.md`; a fact the agent learned about you or a project → AI Memory; a fact true only inside one harness (a tool quirk, a plugin only that tool has, a setting in its own config) → that harness's `## Harness: [[Name]]` section of AI Memory, which is injected only when that tool is the one running. When a learned fact hardens into permanent doctrine, promote it here and drop the memory bullet.
 
@@ -82,7 +85,7 @@ Install:
 
 After any `SKILL.md` edit, run `/reload-plugins`.
 
-The plugin also ships a `SessionStart` hook (`claude/marketplace/plugins/weft/hooks/hooks.json`, which invokes `${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh` — a symlink into `shared/hooks/`) that injects the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `shared/hooks/load-ai-memory.sh` output, invoking it as `load-ai-memory.sh claude`. The loader is harness-neutral precisely *because* the harness name is an argument rather than something it derives: it slices the hub on two flat axes — the current project, and the harness it was told it is serving. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
+The plugin also ships a `SessionStart` hook (`claude/marketplace/plugins/weft/hooks/hooks.json`, which invokes `${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-start.sh` — a symlink into `claude/hooks/`) that injects the AI Memory hub page (`$WEFT_GRAPH/pages/AI Memory.md`) into every session as the cheap always-loaded baseline; `weft:recall-memory` is the on-demand depth layer. SessionStart requires the hook to emit `additionalContext` JSON, so the adapter wraps the harness-neutral `shared/hooks/load-ai-memory.sh` output, invoking it as `load-ai-memory.sh claude`. The loader is harness-neutral precisely *because* the harness name is an argument rather than something it derives: it slices the hub on two flat axes — the current project, and the harness it was told it is serving. The agent's recall path is pure file I/O — `{{query}}` blocks (a Logseq-era affordance) are never on it.
 
 ### Claude Code — `frontend-design` plugin
 
@@ -144,6 +147,31 @@ subagents, peer sessions and the plan-then-execute skill pair, which
 `tests/skills-content-guard.test.mjs` forbids there because Pi reads that whole
 directory in place. Guarded by `tests/ledger-skill.test.mjs`, which checks the
 wiring rather than harness-neutrality.
+
+### The tier rule, and how it is enforced
+
+Put a thing in `shared/` unless a harness forces otherwise. Both directions are
+tested:
+
+- `tests/skills-content-guard.test.mjs` — content in `shared/skills/` stays
+  harness-neutral, because Pi reads that tree in place.
+- `tests/tier-boundary.test.mjs` — every unit in `claude/` or `pi/` that could
+  plausibly have been shared states *why* it is not, and nothing in `shared/`
+  claims to be harness-bound.
+
+The justification is a `harness-bound: <reason>` comment in code files, or a
+sibling `HARNESS-BOUND` file for a skill directory (`SKILL.md` is prompt text —
+metadata does not belong in it, and an unknown frontmatter key risks the harness
+rejecting the file). Reasons must be at least 30 characters, so the marker
+cannot decay into a rubber stamp. Manifests, example settings, READMEs and
+symlinks are out of scope: a manifest for one harness cannot be shared, so
+justifying it would be noise.
+
+Each suite declares its tier in a header comment (`# tier: pi`,
+`// tier: cross`), so `bash tests/run.sh pi` runs the Pi suites plus the cross
+suites — the ones either side can break — and skips the rest. Nothing is
+hand-listed in the runner: a suite with no tier line runs in every target and
+is named in the summary.
 
 ### Shared skills
 

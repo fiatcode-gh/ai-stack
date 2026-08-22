@@ -1,5 +1,6 @@
 // Behavioral contracts for the read-only Forgejo review packet collector.
 // Dependency-free. Run: node tests/forgejo-context-collector.test.mjs
+// tier: shared
 import { spawnSync } from "node:child_process";
 import {
   accessSync,

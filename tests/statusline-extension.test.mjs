@@ -13,6 +13,7 @@
 // is `qwen-token-plan`, which refreshQuota short-circuits to
 // `{ kind: "none" }` before any fetch.
 // Run: node tests/statusline-extension.test.mjs
+// tier: pi
 import statusline from "../pi/extensions/statusline.ts";
 
 let n = 0;

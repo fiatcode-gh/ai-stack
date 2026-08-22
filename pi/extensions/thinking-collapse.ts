@@ -26,6 +26,10 @@
 //
 // Display-only. pi applies transformers at render time, so the session file and
 // the model's context keep the full thinking text.
+//
+// harness-bound: rewrites thinking-block rendering through pi's
+// message-render extension point, replacing pi's single binary
+// hideThinkingBlock switch.
 import type {
 	ExtensionAPI,
 	ExtensionContext,

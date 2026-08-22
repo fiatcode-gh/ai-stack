@@ -1,5 +1,6 @@
 // Structural contracts for flow-receiving-pr-reviews and its references.
 // Dependency-free. Run: node tests/flow-receiving-pr-reviews.test.mjs
+// tier: shared
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

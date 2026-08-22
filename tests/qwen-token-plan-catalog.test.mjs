@@ -1,6 +1,7 @@
 // Tests for pi/extensions/qwen-token-plan-catalog.ts. Dependency-free: Node's
 // native TS type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/qwen-token-plan-catalog.test.mjs
+// tier: pi
 import catalogExtension, {
 	CATALOG,
 } from "../pi/extensions/qwen-token-plan-catalog.ts";

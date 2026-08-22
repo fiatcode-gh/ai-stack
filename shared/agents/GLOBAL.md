@@ -9,6 +9,8 @@ Follow this sequence for all non-trivial work:
 3. **Plan** — Break into small, independently executable tasks.
 4. **Implement** — Execute one task at a time.
 
+Design records go in `docs/specs/`, implementation plans in `docs/plans/`, and handover reports in `docs/reports/` (git-excluded, never committed). This overrides any default a skill carries — a directory named after the skill set that wrote the file is a tool label, not a content kind.
+
 Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks.
 
 A subagent's "verified" on a registry, version, or API-shape claim is hearsay. Re-check the literal response yourself before shipping destructive edits — a subagent's confidence scales with how detailed its report sounds, not with whether the call was actually run.

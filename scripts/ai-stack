@@ -6,13 +6,13 @@
 # checks in check_pi_settings / check_pi_skills_paths; all three guard for its
 # absence (install_pi calls need_node before merging; the checks each fail).
 #
-# Pi is the only tenant, so there is no tenant selection: `--pi` is accepted as
-# a no-op spelling of the default (it predates the reasonix drop and stays for
-# existing invocations). Claude Code is not installed from here — it reads
-# shared/ through its own local marketplace.
+# Two tenants: the pi harness (~/.pi) and Claude Code (~/.claude plus the local
+# marketplace under claude/marketplace). `--pi`, `--claude` and `--all` select
+# between them; `--all` is the default. `--pi` predates the second tenant and
+# keeps its original meaning.
 #
-#   scripts/ai-stack install [--pi] [--dry-run]
-#   scripts/ai-stack verify  [--pi]
+#   scripts/ai-stack install [--pi|--claude|--all] [--dry-run]
+#   scripts/ai-stack verify  [--pi|--claude|--all]
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -26,6 +26,8 @@ GLOBAL_MD="$ROOT/shared/agents/GLOBAL.md"
 PI_AGENTS_SRC="$ROOT/pi/agents"
 PI_SETTINGS_EX="$ROOT/pi/settings.example.json"
 PI_WEB_EX="$ROOT/pi/web-search.example.json"
+CLAUDE_DIR="$HOME/.claude"
+MARKETPLACE="$ROOT/claude/marketplace"
 
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
@@ -51,11 +53,13 @@ link() { # $1 target  $2 linkname — refuse to clobber a real file or directory
 
 usage() {
   cat <<'EOF'
-usage: ai-stack {install|verify} [--pi] [--dry-run]
+usage: ai-stack {install|verify} [--pi|--claude|--all] [--dry-run]
 
-  install    symlink/merge the repo into the pi harness config dir (idempotent)
+  install    symlink/merge the repo into the selected harness config dirs
   verify     check the deployment matches the repo; exit 1 on any failure
-  --pi       the pi harness (~/.pi) — the only tenant, so this is the default
+  --pi       the pi harness (~/.pi)
+  --claude   the Claude Code harness (~/.claude) and the local marketplace
+  --all      both tenants (default)
   --dry-run  install only: print what would be done without writing
 EOF
 }
@@ -88,6 +92,28 @@ install_pi() {
   else
     info "left $PI_WEB_DIR/web-search.json as-is (differs from example — pi's /curator may have rewritten it; not clobbered)"
   fi
+}
+
+install_claude() {
+  dry=$1
+  # Only ONE thing here is ours to create: the CLAUDE.md doctrine symlink.
+  # Registering the marketplace and installing plugins are slash commands that
+  # run inside Claude Code, so a shell script cannot perform them — it prints
+  # them instead. Printing beats silence: a half-installed tenant that reports
+  # success is the failure mode this whole change exists to remove.
+  if [ "$dry" = 1 ]; then
+    info "mkdir -p $CLAUDE_DIR"
+    info "ln -sfn $GLOBAL_MD $CLAUDE_DIR/CLAUDE.md"
+  else
+    mkdir -p "$CLAUDE_DIR"
+    link "$GLOBAL_MD" "$CLAUDE_DIR/CLAUDE.md"
+    info "linked $CLAUDE_DIR/CLAUDE.md -> shared/agents/GLOBAL.md"
+  fi
+  info ""
+  info "run these two inside Claude Code (a shell cannot):"
+  info "  /plugin marketplace add $MARKETPLACE"
+  info "  /plugin install weft@fiatcode"
+  info "then /reload-plugins after any SKILL.md edit."
 }
 
 merge_pi_settings() {
@@ -280,6 +306,87 @@ JS
   ok "pi settings.json skills paths all exist on disk"
 }
 
+check_marketplace_symlinks() {
+  # Every plugin skill and hook in the local marketplace is a symlink back into
+  # shared/ or claude/. A DANGLING one loads zero skills while marketplace.json
+  # and the directory listing both still look right — the Claude-side twin of
+  # what check_pi_skills_paths catches for pi. Plain globs rather than find(1):
+  # one less external dependency, and the two-level shape is fixed anyway. A
+  # glob that matches nothing stays literal and is filtered by the -L test.
+  found=0
+  for l in "$MARKETPLACE"/plugins/*/skills/* "$MARKETPLACE"/plugins/*/hooks/*; do
+    [ -L "$l" ] || continue
+    found=$((found + 1))
+    rel=${l#"$MARKETPLACE/plugins/"}
+    if [ -e "$l" ]; then ok "marketplace symlink resolves: $rel"
+    else fail "marketplace symlink resolves: $rel (points at $(readlink "$l"))"; fi
+  done
+  # A silently empty loop would report zero failures and read as green — the
+  # same vacuous-pass trap check_pi_skills_paths exists to avoid.
+  if [ "$found" -eq 0 ]; then
+    fail "marketplace has plugin symlinks to check (found none — wrong path?)"
+  fi
+}
+
+check_marketplace_manifest() {
+  # marketplace.json and the plugins/ tree must agree in BOTH directions: a
+  # listed plugin whose source is missing cannot install, and a plugin
+  # directory absent from the manifest is invisible to /plugin install. Either
+  # way the failure is silent at the shell level, which is why this is a check
+  # and not a comment.
+  if ! command -v node >/dev/null 2>&1; then
+    fail "node not found (needed to check marketplace.json)"
+    return 0
+  fi
+  if ! problems=$(node - "$MARKETPLACE" <<'JS'
+const fs = require('fs'), path = require('path');
+const root = process.argv[2];
+const mkt = JSON.parse(
+  fs.readFileSync(path.join(root, '.claude-plugin/marketplace.json'), 'utf8'));
+const listed = new Set();
+for (const p of mkt.plugins ?? []) {
+  const src = path.resolve(root, p.source);
+  listed.add(path.basename(src));
+  let hasManifest = false;
+  try {
+    hasManifest = fs.statSync(path.join(src, '.claude-plugin/plugin.json')).isFile();
+  } catch { hasManifest = false; }
+  if (!hasManifest)
+    console.log(`listed plugin "${p.name}" has no .claude-plugin/plugin.json at ${p.source}`);
+}
+for (const d of fs.readdirSync(path.join(root, 'plugins'), { withFileTypes: true })) {
+  if (d.isDirectory() && !listed.has(d.name))
+    console.log(`plugin directory "${d.name}" is not listed in marketplace.json`);
+}
+JS
+  ); then
+    fail "marketplace.json unreadable or invalid JSON"
+    return 0
+  fi
+  if [ -z "$problems" ]; then
+    ok "marketplace.json agrees with the plugins/ tree"
+  else
+    # Detail lines print BEFORE the fail summary so the reason is visible
+    # without re-running. Only fail touches the counters.
+    printf '%s\n' "$problems" | while IFS= read -r line; do
+      [ -n "$line" ] && printf '        %s\n' "$line"
+    done
+    fail "marketplace.json agrees with the plugins/ tree"
+  fi
+}
+
+verify_claude() {
+  # Three checks and no more. This deliberately does NOT read ~/.claude to
+  # confirm the marketplace is registered or the plugins installed: that state
+  # lives in Claude Code's own config format, which is not ours to depend on,
+  # and a format change there would turn verify red for no real fault. If
+  # machine-side coverage is wanted later it belongs in a warncheck.
+  check_symlink "claude CLAUDE.md -> shared/agents/GLOBAL.md" \
+                "$CLAUDE_DIR/CLAUDE.md" "$GLOBAL_MD"
+  check_marketplace_symlinks
+  check_marketplace_manifest
+}
+
 verify_pi() {
   check_symlink "pi AGENTS.md -> shared/agents/GLOBAL.md" "$PI_DIR/AGENTS.md" "$GLOBAL_MD"
   check_symlink "pi agents/ -> pi/agents" "$PI_DIR/agents" "$PI_AGENTS_SRC"
@@ -290,20 +397,26 @@ verify_pi() {
 
 verify() {
   CHECKS=0; FAILS=0
-  verify_pi
+  case "$TENANT" in
+    pi)     verify_pi ;;
+    claude) verify_claude ;;
+    all)    verify_pi; verify_claude ;;
+  esac
   printf '%s checks, %s failed\n' "$CHECKS" "$FAILS"
   [ "$FAILS" -eq 0 ]
 }
 
-# `--pi` is accepted and ignored: with pi the only tenant there is nothing to
-# select, and rejecting the flag would break invocations written before the
-# reasonix drop for no gain.
-MODE=""; DRY=0
+# Tenant selection. `--pi` keeps its historical meaning so invocations written
+# when pi was the only tenant behave exactly as before; `--all` is the default
+# now that both tenants are installable and verifiable.
+MODE=""; DRY=0; TENANT=all
 for arg in "$@"; do
   case "$arg" in
     install) MODE=install ;;
     verify)  MODE=verify ;;
-    --pi) ;;
+    --pi)     TENANT=pi ;;
+    --claude) TENANT=claude ;;
+    --all)    TENANT=all ;;
     --dry-run) DRY=1 ;;
     *) badusage "unknown argument: $arg" ;;
   esac
@@ -311,6 +424,12 @@ done
 [ -n "$MODE" ] || badusage "no subcommand given"
 if [ "$MODE" = verify ] && [ "$DRY" = 1 ]; then badusage "--dry-run applies to install only"; fi
 case "$MODE" in
-  install) install_pi "$DRY" ;;
+  install)
+    case "$TENANT" in
+      pi)     install_pi "$DRY" ;;
+      claude) install_claude "$DRY" ;;
+      all)    install_pi "$DRY"; install_claude "$DRY" ;;
+    esac
+    ;;
   verify)  verify ;;
 esac

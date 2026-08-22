@@ -12,6 +12,7 @@
 // Dependency-free, and skips cleanly when the package is not on disk so a fresh
 // clone on another machine still passes.
 // Run: node tests/explore-upstream-drift.test.mjs
+// tier: pi
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

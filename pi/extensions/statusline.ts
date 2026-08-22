@@ -31,6 +31,9 @@
  * runs, which the pure-export unit tests never trigger. The assembled-path
  * tests DO run the default export, so they inject a fake through the
  * `StatuslineDeps.tui` seam and never resolve the specifier at all.
+ *
+ * harness-bound: paints pi's footer through its statusline extension point
+ * and theme slots, so the bar shares one palette with the rest of the harness.
  */
 import type { ExtensionAPI, ExtensionContext, SessionMessageEntry, ThemeColor } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";

@@ -3,6 +3,7 @@
 // resolving symlinks so a reference shared into several skills is checked
 // once, at its real path.
 // Dependency-free. Run: node tests/skills-content-guard.test.mjs
+// tier: shared
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -7,6 +7,7 @@
 // exists and is wired correctly — never that it is harness-neutral.
 //
 // Dependency-free. Run: node tests/ledger-skill.test.mjs
+// tier: claude
 import { existsSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # tests/install.test.sh — exercises scripts/ai-stack against a scratch $HOME.
 # The real ~/.pi is never touched: every run uses HOME=<tmp>.
+# tier: cross
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
@@ -43,6 +44,22 @@ make_fixture_repo() { # $1 dir  rest = opt-in bundles: skills | pi
         mkdir -p "$fxdir/pi/agents"
         printf '{}\n' > "$fxdir/pi/web-search.example.json"
         ;;
+      claude)
+        mkdir -p "$fxdir/claude/marketplace/.claude-plugin" \
+                 "$fxdir/claude/marketplace/plugins/demo/.claude-plugin" \
+                 "$fxdir/claude/marketplace/plugins/demo/skills" \
+                 "$fxdir/shared/skills/demo-skill"
+        printf '%s\n' \
+          '{"name":"fixture","plugins":[{"name":"demo","source":"./plugins/demo"}]}' \
+          > "$fxdir/claude/marketplace/.claude-plugin/marketplace.json"
+        printf '%s\n' '{"name":"demo"}' \
+          > "$fxdir/claude/marketplace/plugins/demo/.claude-plugin/plugin.json"
+        printf 'demo\n' > "$fxdir/shared/skills/demo-skill/SKILL.md"
+        # Five levels up from plugins/demo/skills/ reaches the fixture root —
+        # the same depth the real weft plugin's skill symlinks use.
+        ln -s ../../../../../shared/skills/demo-skill \
+              "$fxdir/claude/marketplace/plugins/demo/skills/demo-skill"
+        ;;
       *)
         # `exit 1` skips the summary block, so incrementing $fail here would be
         # inert — the FAIL: prefix is what names the failure in the output.
@@ -63,7 +80,7 @@ assert "dry-run creates nothing" sh -c "test ! -e \"$TMP/.pi\""
 run install
 assert "AGENTS.md is a symlink to GLOBAL.md" sh -c "test -L \"$TMP/.pi/agent/AGENTS.md\" && [ \"\$(readlink -f \"$TMP/.pi/agent/AGENTS.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
 assert "agents/ symlinks to pi/agents" sh -c "test -L \"$TMP/.pi/agent/agents\" && [ \"\$(readlink -f \"$TMP/.pi/agent/agents\")\" = \"$ROOT/pi/agents\" ]"
-expect_rc 0 "verify green after install" run verify
+expect_rc 0 "verify green after install" run verify --pi
 
 # --- Task 2: settings merge + web-search ---
 printf '%s\n' '{"defaultProvider":"deepseek","packages":["npm:pi-mcp-adapter"]}' > "$TMP/.pi/agent/settings.json"
@@ -88,12 +105,12 @@ assert "stale ~/… extension entry normalized to derived root" \
   grep -q "$ROOT/pi/extensions/ai-memory.ts" "$TMP/.pi/agent/settings.json"
 assert "stale ~/… form removed" \
   sh -c "! grep -q '~/Development/Projects/fiatcode/ai-stack' \"$TMP/.pi/agent/settings.json\""
-expect_rc 0 "verify green after merge" run verify
+expect_rc 0 "verify green after merge" run verify --pi
 printf '%s\n' '{"workflow":"summary-review"}' > "$TMP/.pi/web-search.json"
 run install
 assert "web-search.json left as-is when differing" \
   sh -c "grep -q summary-review \"$TMP/.pi/web-search.json\""
-expect_rc 0 "verify tolerates differing web-search.json (warning only)" run verify
+expect_rc 0 "verify tolerates differing web-search.json (warning only)" run verify --pi
 # --- Task 2 fix round (reviewer Important): stale-path entry dedup ---
 printf '%s\n' '{"extensions":["/tmp/elsewhere/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
 run install
@@ -609,6 +626,114 @@ fi
 # not a partially merged or reserialized version of it.
 assert "top-level-array example: live file left byte-equal to the copied example (no further mutation)" \
   cmp -s "$T10FR_HOME/.pi/agent/settings.json" "$T10FR/pi/settings.example.json"
+
+# --- Claude tenant: argument surface --------------------------------------
+# --claude and --all must parse. Asserted through OUTPUT rather than exit
+# status: on a scratch $HOME the CLAUDE.md check legitimately fails, so rc 1 is
+# the correct answer here and proves nothing about parsing. A named check in
+# the output proves the tenant actually ran.
+run verify --claude > "$TMP/claude-verify.out" 2>&1 || true
+assert "verify --claude runs the marketplace symlink check" \
+  grep -q 'marketplace symlink resolves' "$TMP/claude-verify.out"
+assert "verify --claude runs the manifest check" \
+  grep -q 'marketplace.json agrees' "$TMP/claude-verify.out"
+run verify --all > "$TMP/all-verify.out" 2>&1 || true
+assert "verify --all runs the pi checks too" \
+  grep -q 'pi AGENTS.md' "$TMP/all-verify.out"
+assert "verify --all runs the claude checks too" \
+  grep -q 'marketplace symlink resolves' "$TMP/all-verify.out"
+expect_rc 2 "verify rejects an unknown tenant" run verify --nosuchtenant
+
+# --- Claude tenant: dangling plugin symlink ------------------------------
+# A dangling plugin skill symlink loads zero skills while marketplace.json and
+# the directory listing both still look right. Claude-side twin of the pi
+# missing-skills-path gate, so it gets the same fixture treatment.
+CLFR="$TMP/repo-claude"; CLFR_HOME="$TMP/home-claude"
+make_fixture_repo "$CLFR" claude
+# Satisfy the CLAUDE.md check by hand. Without this the fixture exits 1 for a
+# reason unrelated to the marketplace, and EVERY expect_rc 1 below would pass
+# vacuously — green whether or not the gate under test works. install --claude
+# would do this, but it does not exist until Task 4, and a symlink needs no
+# installer.
+mkdir -p "$CLFR_HOME/.claude"
+ln -s "$CLFR/shared/agents/GLOBAL.md" "$CLFR_HOME/.claude/CLAUDE.md"
+clverify() { env HOME="$CLFR_HOME" "$CLFR/scripts/ai-stack" verify --claude; }
+
+# Baseline FIRST: a healthy fixture must be fully green, or nothing below
+# distinguishes "the gate fired" from "the fixture was broken all along".
+expect_rc 0 "claude fixture: a healthy marketplace verifies clean" clverify
+
+ln -sfn ../../../../../shared/skills/gone \
+        "$CLFR/claude/marketplace/plugins/demo/skills/demo-skill"
+expect_rc 1 "claude fixture: dangling plugin symlink is rejected" clverify
+clverify > "$TMP/claude-dangling.out" 2>&1 || true
+assert "claude fixture: the failure names the broken link" \
+  grep -q 'demo/skills/demo-skill' "$TMP/claude-dangling.out"
+ln -sfn ../../../../../shared/skills/demo-skill \
+        "$CLFR/claude/marketplace/plugins/demo/skills/demo-skill"
+expect_rc 0 "claude fixture: green again once the symlink is restored" clverify
+
+# --- Claude tenant: manifest drift, both directions ----------------------
+mkdir -p "$CLFR/claude/marketplace/plugins/unlisted"
+expect_rc 1 "claude fixture: a plugin directory absent from the manifest is rejected" \
+  clverify
+clverify > "$TMP/claude-unlisted.out" 2>&1 || true
+assert "claude fixture: the failure names the unlisted directory" \
+  grep -q 'unlisted' "$TMP/claude-unlisted.out"
+rmdir "$CLFR/claude/marketplace/plugins/unlisted"
+expect_rc 0 "claude fixture: green again once the stray directory is gone" clverify
+
+mv "$CLFR/claude/marketplace/plugins/demo/.claude-plugin" "$TMP/demo-manifest"
+expect_rc 1 "claude fixture: a listed plugin with no plugin.json is rejected" clverify
+mv "$TMP/demo-manifest" "$CLFR/claude/marketplace/plugins/demo/.claude-plugin"
+expect_rc 0 "claude fixture: green again once plugin.json is back" clverify
+
+# --- install --claude ------------------------------------------------------
+# Clear the scratch dir first: the earlier bare `run install` now covers BOTH
+# tenants (that is the deliberate behaviour change), so $TMP/.claude already
+# exists by this point and the writes-nothing assertion below would be testing
+# the earlier install rather than this dry-run.
+rm -rf "$TMP/.claude"
+# Dry-run must name what it would do and write nothing.
+run install --claude --dry-run > "$TMP/claude-dry.out" 2>&1
+assert "install --claude --dry-run names the CLAUDE.md symlink" \
+  grep -q "$TMP/.claude/CLAUDE.md" "$TMP/claude-dry.out"
+assert "install --claude --dry-run writes nothing" \
+  sh -c "test ! -e \"$TMP/.claude\""
+# The /plugin steps only Claude Code can perform must be PRINTED, not skipped.
+# A tenant that half-installs and reports success is the failure this whole
+# change exists to remove.
+assert "install --claude prints the /plugin instructions" \
+  grep -q '/plugin marketplace add' "$TMP/claude-dry.out"
+
+# A real install creates exactly one thing, and it is a symlink to GLOBAL.md.
+expect_rc 0 "install --claude exits 0" run install --claude
+assert "CLAUDE.md is a symlink to GLOBAL.md" \
+  sh -c "test -L \"$TMP/.claude/CLAUDE.md\" && \
+         [ \"\$(readlink -f \"$TMP/.claude/CLAUDE.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
+# link() heals a dangling symlink rather than failing, same as the pi path.
+ln -sfn /nonexistent/GLOBAL.md "$TMP/.claude/CLAUDE.md"
+expect_rc 0 "install heals a dangling CLAUDE.md symlink" run install --claude
+assert "healed CLAUDE.md points at the repo GLOBAL.md" \
+  sh -c "[ \"\$(readlink -f \"$TMP/.claude/CLAUDE.md\")\" = \"$ROOT/shared/agents/GLOBAL.md\" ]"
+# ...and refuses to clobber a real file, rather than destroying it silently.
+rm -f "$TMP/.claude/CLAUDE.md"
+printf 'hand written\n' > "$TMP/.claude/CLAUDE.md"
+expect_rc 1 "install refuses to clobber a real CLAUDE.md file" run install --claude
+assert "the hand-written CLAUDE.md is untouched" \
+  grep -q 'hand written' "$TMP/.claude/CLAUDE.md"
+rm -f "$TMP/.claude/CLAUDE.md"
+
+# --- bare install/verify now cover BOTH tenants --------------------------
+# The end-to-end assertion Task 3 could not make: with install covering both
+# tenants, a bare verify must be green for both. That is the whole point — a
+# bare verify covering half the deployment was the defect.
+expect_rc 0 "bare install exits 0" run install
+expect_rc 0 "bare verify is green for both tenants after a bare install" run verify
+run verify > "$TMP/both-verify.out" 2>&1
+assert "bare verify reports pi checks" grep -q 'pi AGENTS.md' "$TMP/both-verify.out"
+assert "bare verify reports claude checks" \
+  grep -q 'claude CLAUDE.md' "$TMP/both-verify.out"
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"

@@ -1,6 +1,7 @@
 // Tests for pi/extensions/model-ladder.ts. Dependency-free: Node's native TS
 // type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/model-ladder.test.mjs
+// tier: pi
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

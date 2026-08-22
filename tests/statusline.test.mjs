@@ -1,6 +1,7 @@
 // Tests for pi/extensions/statusline.ts pure logic. Dependency-free: Node's
 // native TS type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/statusline.test.mjs
+// tier: pi
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -7,6 +7,7 @@
 # loads on demand via recall-memory, not here.
 #
 # Dependency-free: POSIX sh + git. Run: sh tests/load-ai-memory.test.sh
+# tier: cross
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -223,7 +224,7 @@ fi
 # correct. Skip loudly rather than counting a silent pass, so a green suite is
 # never mistaken for coverage it does not have.
 if command -v jq >/dev/null 2>&1; then
-	out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../shared/hooks/claude-session-start.sh")
+	out=$(WEFT_GRAPH="$HERE/fixtures/graph-unmatched" WEFT_PROJECT="nonesuch" sh "$HERE/../claude/hooks/claude-session-start.sh")
 	if [ -z "$out" ]; then
 		pass "unmatched-only hub: claude-session-start emits no JSON"
 	else

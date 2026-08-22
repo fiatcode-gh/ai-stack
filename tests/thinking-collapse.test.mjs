@@ -1,6 +1,7 @@
 // Tests for pi/extensions/thinking-collapse.ts. Dependency-free: Node's native
 // TS type-stripping loads the .ts directly (only import type is erased).
 // Run: node tests/thinking-collapse.test.mjs
+// tier: pi
 import thinkingCollapse, {
 	createThinkingTimer,
 	estimateVisualLines,

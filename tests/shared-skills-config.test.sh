@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# tier: cross
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

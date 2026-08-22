@@ -110,6 +110,9 @@
  * (pi-subagents index.js, resolveModel + the modelFromParams branch). The silent
  * fallback-to-parent path is the frontmatter pin, which pi/agents/Explore.md
  * exists to strip. So drift here is self-reporting at first dispatch.
+ *
+ * harness-bound: enumerates the model catalog exposed by pi's provider
+ * registry, an inventory that only exists inside this harness's process.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 

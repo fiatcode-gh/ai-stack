@@ -16,6 +16,7 @@
 # cap — anything at or under LIMIT has empirically survived injection. Raise it
 # only on new evidence of a larger block arriving intact, never to make a red
 # build green.
+# tier: shared
 LIMIT=7947
 #
 # Only the shell peer is measured. pi's TypeScript peer produces a byte-identical
