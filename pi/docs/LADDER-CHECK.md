@@ -30,16 +30,18 @@ and do not infer anything from the model name you are running as.
 3. Quote verbatim the sentence naming the model to dispatch the `Explore`
    agent with.
 
-4. Quote verbatim the sentence containing "exposes three rungs". If no such
+4. Quote verbatim the sentence containing "is the ceiling". If no such
    sentence appears, say ABSENT.
 
-5. If it says three rungs, quote verbatim the clause naming which model the
-   mid-tier floor maps to.
+5. Quote verbatim the sentence starting "This ladder lists". If no such
+   sentence appears, say ABSENT.
 
-6. List any model in those rungs whose provider prefix differs from the others.
+6. Quote verbatim the clause naming which model the mid-tier floor maps to.
+
+7. List any model in those rungs whose provider prefix differs from the others.
    If none, say NONE.
 
-Output only the six answers. No commentary, no explanation, no preamble.
+Output only the seven answers. No commentary, no explanation, no preamble.
 ```
 
 ## Running it
@@ -61,18 +63,26 @@ inline as a quoted heredoc.
 ## Grading
 
 `CATALOGS` in `extensions/model-ladder.ts` is the only source for what a correct
-answer looks like. Read the entry for the provider you are checking: `rungs` is
-what steps 2 and 4 must reproduce, `cheapest` is the model step 3 must name, and
-`mid` — present only on three-rung providers — is the model step 5 must name.
+answer looks like, but the injected ladder is the slice at and below the
+session's rung — grade against that slice, not the whole catalog. Read the
+entry for the provider you are checking: step 2 must reproduce the slice's rung
+lines renumbered from 1; step 3 must name the slice's cheapest rung — always
+the catalog's last rung; step 4 must name the session's rung as the ceiling;
+step 5's count must equal the slice length; step 6 must name `mid`.
 
 This section deliberately carries no copy of those values. The `-p` form above
 prints raw text, so the useful move is to diff its output against `CATALOGS`
 directly rather than against a transcription that can drift from it.
 
-A provider with a `CATALOGS` entry must answer `PRESENT`. Any provider without
-one must answer `ABSENT` — that is the **correct** result, not a failure.
+A provider with a `CATALOGS` entry answers `PRESENT` whenever the session runs
+on a rung with at least one rung below it. On the cheapest rung it answers
+`ABSENT` — the directive under the other heading — and any provider without an
+entry answers `ABSENT` too; both are the **correct** result, not a failure.
+The answer therefore depends on the live model: a top-rung session shows three
+rungs, a mid session shows two renumbered from 1, and the `--model qwen3.7-max`
+example above exercises the two-rung slice by construction.
 
-Step 6 must always be `NONE`. A mixed provider prefix is the one failure that
+Step 7 must always be `NONE`. A mixed provider prefix is the one failure that
 matters — it silently dispatches subagents onto a provider the session is not
 spending on, billing a second account.
 
@@ -101,7 +111,7 @@ displays as styled inline code and the backticks vanish when you copy plain
 text out of the TUI; the model also tends to fold the rungs into its own answer
 numbering. Neither is evidence of a paraphrase — judge the *prose* instead.
 The `-p` form above sidesteps this entirely: it prints raw text, and a passing
-run reproduces the backticks and the `1.`/`2.`/`3.` prefixes byte-exact. Use
+run reproduces the backticks and the rung number prefixes byte-exact. Use
 it when you want a copy-paste you can diff against `CATALOGS` directly.
 
 **`ABSENT` on a provider that should have a catalog** means the extension is
@@ -122,4 +132,5 @@ A non-rung session on a catalogued provider — e.g. `qwen-token-plan`'s default
 `deepseek-v4-flash-0731` — injects the single-model directive under a different
 heading, so this prompt's question 1 answers `ABSENT`. That is the correct
 result, not a failure. A session on an uncurated provider such as `deepseek`
-answers `ABSENT` for the same reason and gets the same directive.
+answers `ABSENT` for the same reason and gets the same directive, as does a
+session on a curated provider's cheapest rung — one rung cannot be ranked.

@@ -52,16 +52,21 @@ Alongside the skills, pi/ carries the harness glue:
   mechanical-work floor); on any other provider it names no rungs at all,
   rather than naming models the session cannot spend on. Because `before_agent_start` fires
   once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. Both curated providers have three rungs, so a skill's mid-tier floor maps to a
-  named model — Terra on Codex, `qwen3.7-max` on the Qwen plan — with the cheap
-  rung sitting below it; escalation to the top rung is for real risk, not every
-  review. No rung carries a capability claim its vendor has not published.
+  restart. The ladder runs down only: it is sliced at the session's own rung, which
+  becomes the ceiling — dispatch stays at or below it, and escalation happens only
+  inside the visible list. A session on the top rung sees the full ladder; a session
+  on the cheapest rung gets the single-model directive, because one rung cannot be
+  ranked. Both curated providers have three rungs, so a skill's mid-tier floor maps
+  to a named model on every render where a ladder exists — Terra on Codex,
+  `qwen3.7-max` on the Qwen plan. No rung carries a capability claim its vendor has
+  not published.
 
   Any session the ladder cannot rank gets a **single-model directive** instead —
-  "dispatch on this session's own model" — covering both a curated provider on a
+  "dispatch on this session's own model" — covering a curated provider on a
   non-rung model (qwen-token-plan's default `deepseek-v4-flash-0731`, plus
-  `deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`) and an uncurated provider such as
-  `deepseek`. The directive names only the live `provider/model`, which is the
+  `deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`), an uncurated provider such as
+  `deepseek`, and a curated provider on its cheapest rung, where one rung cannot
+  be ranked. The directive names only the live `provider/model`, which is the
   account already being billed, so it makes no cross-provider spend claim. Only
   one case still injects nothing: an uncurated provider whose live model id is
   unknown, where there is no model to name. This fallback is not a substitute for

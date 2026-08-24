@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 import modelLadder, {
 	CATALOGS,
 	buildLadder,
+	cheapestOf,
 	normalizeModelId,
+	renderRungs,
+	rungIdsOf,
 } from "../pi/extensions/model-ladder.ts";
 import { readAgentMd } from "./helpers/agent-md.mjs";
 
@@ -25,7 +28,8 @@ function check(name, cond) {
 	}
 }
 
-// buildLadder — openai-codex
+// buildLadder — openai-codex. No model id: the full ladder, ceiling at the
+// top rung.
 const codex = buildLadder("openai-codex");
 check("codex lists GPT-5.6 Sol", codex.includes("`openai-codex/gpt-5.6-sol`"));
 check(
@@ -51,17 +55,25 @@ check(
 );
 check(
 	"codex cheapest ref is Luna",
-	CATALOGS["openai-codex"].cheapest === "openai-codex/gpt-5.6-luna",
+	cheapestOf(CATALOGS["openai-codex"]) === "openai-codex/gpt-5.6-luna",
 );
 check(
 	"codex doctrine maps its mid-tier floor to Terra",
 	codex.includes("mid-tier floor maps to `openai-codex/gpt-5.6-terra`"),
 );
 check(
-	"codex doctrine qualifies escalation to Sol by real risk",
+	"codex doctrine names the ceiling",
 	codex.includes(
-		"step up to the top rung when the diff or the decision carries real risk, not for every review",
+		"The top rung of this list — `openai-codex/gpt-5.6-sol` — is the ceiling",
 	),
+);
+check(
+	"codex doctrine keeps escalation inside the visible list",
+	codex.includes("escalate within this list, and stop at the ceiling"),
+);
+check(
+	"codex doctrine counts three rungs",
+	codex.includes("This ladder lists 3 rungs, strongest first"),
 );
 check(
 	"codex excludes legacy and Spark models",
@@ -70,7 +82,8 @@ check(
 		!codex.includes("gpt-5.5"),
 );
 
-// buildLadder — qwen-token-plan
+// buildLadder — qwen-token-plan. No model id: the full ladder, ceiling at
+// the top rung.
 const qwen = buildLadder("qwen-token-plan");
 check("qwen lists qwen3.8-max", qwen.includes("`qwen-token-plan/qwen3.8-max`"));
 check("qwen ladder omits the preview", !qwen.includes("qwen3.8-max-preview"));
@@ -94,26 +107,88 @@ check(
 );
 check(
 	"qwen cheapest ref is qwen3.6-flash",
-	CATALOGS["qwen-token-plan"].cheapest === "qwen-token-plan/qwen3.6-flash",
+	cheapestOf(CATALOGS["qwen-token-plan"]) === "qwen-token-plan/qwen3.6-flash",
 );
 check(
 	"qwen doctrine maps its mid-tier floor to qwen3.7-max",
 	qwen.includes("mid-tier floor maps to `qwen-token-plan/qwen3.7-max`"),
 );
 check(
-	"qwen retains the three-rung doctrine",
-	qwen.includes("This harness exposes three rungs"),
+	"qwen doctrine counts three rungs",
+	qwen.includes("This ladder lists 3 rungs, strongest first"),
 );
 check(
-	"qwen doctrine qualifies escalation by real risk",
+	"qwen doctrine names the ceiling",
 	qwen.includes(
-		"step up to the top rung when the diff or the decision carries real risk, not for every review",
+		"The top rung of this list — `qwen-token-plan/qwen3.8-max` — is the ceiling",
 	),
 );
 check(
-	"qwen doctrine reads the floor as not a ceiling",
-	qwen.includes("not a ceiling"),
+	"qwen doctrine keeps escalation inside the visible list",
+	qwen.includes("escalate within this list, and stop at the ceiling"),
 );
+
+// Down-only ceiling. A session on a rung gets the ladder sliced at that rung:
+// the visible rungs renumber from 1, and every rung ABOVE the ceiling is
+// absent from the whole render — rung lines and doctrine alike. Generic over
+// every provider so the matrix grows with CATALOGS.
+for (const [provider, catalog] of Object.entries(CATALOGS)) {
+	const ids = rungIdsOf(catalog);
+	for (let i = 0; i < ids.length; i++) {
+		const render = buildLadder(provider, ids[i]);
+		const visible = catalog.rungs.slice(i);
+		if (visible.length < 2) {
+			check(
+				`${provider}: ceiling at the cheapest rung gets the directive`,
+				render.includes("single-model session") &&
+					render.includes(`${provider}/${ids[i]}`),
+			);
+			continue;
+		}
+		check(
+			`${provider}: ceiling at rung ${i} counts ${visible.length} rungs`,
+			render.includes(
+				`This ladder lists ${visible.length} rungs, strongest first`,
+			),
+		);
+		check(
+			`${provider}: ceiling at rung ${i} names the ceiling ref`,
+			render.includes(
+				`The top rung of this list — \`${provider}/${ids[i]}\` — is the ceiling`,
+			),
+		);
+		check(
+			`${provider}: ceiling at rung ${i} renumbers from 1`,
+			render.includes(`\n1. \`${provider}/${ids[i]}\``),
+		);
+		for (let j = 0; j < catalog.rungs.length; j++) {
+			const bare = ids[j];
+			const ref = `${provider}/${bare}`;
+			if (j >= i) {
+				check(
+					`${provider}: rung ${j} visible under ceiling ${i}`,
+					render.includes(ref),
+				);
+			} else {
+				check(
+					`${provider}: rung ${j} hidden under ceiling ${i}`,
+					!render.includes(bare) && !render.includes(ref),
+				);
+			}
+		}
+		// Floor consistency: a ladder renders only when the slice has 2+ rungs,
+		// and then `mid` is always visible — the structural reason the
+		// mid-floor clause can never demand more than the ceiling.
+		check(
+			`${provider}: mid stays visible under ceiling ${i}`,
+			render.includes(catalog.mid),
+		);
+		check(
+			`${provider}: Explore keeps the cheapest under ceiling ${i}`,
+			render.includes(`model: ${cheapestOf(catalog)}`),
+		);
+	}
+}
 
 // buildLadder — an uncurated provider whose live model id is unknown must
 // inject nothing: there is no model to name. A known model id gets the
@@ -156,7 +231,8 @@ check(
 );
 check(
 	"uncurated directive carries no ladder doctrine",
-	!uncurated.includes("cheapest tier") && !uncurated.includes("mid-tier floor"),
+	!uncurated.includes("cheapest rung on this list") &&
+		!uncurated.includes("mid-tier floor"),
 );
 check(
 	"uncurated directive makes no plan-entitlement claim",
@@ -164,15 +240,13 @@ check(
 );
 check(
 	"an unknown provider is not special-cased to deepseek",
-	buildLadder("openrouter", "some-model").includes(
-		"`openrouter/some-model`",
-	),
+	buildLadder("openrouter", "some-model").includes("`openrouter/some-model`"),
 );
 
 // normalizeModelId: pi's ctx.model.id is bare today, but a provider-prefixed
 // id (`qwen-token-plan/qwen3.8-max`) must not silently degrade every curated
-// session to the single-model directive — the rungIds stay bare, so the
-// incoming id is normalized before the membership check.
+// session to the single-model directive — the rung refs are matched on bare
+// ids, so the incoming id is normalized before the membership check.
 check(
 	"normalizeModelId strips a provider prefix",
 	normalizeModelId("qwen-token-plan/qwen3.8-max") === "qwen3.8-max",
@@ -186,15 +260,27 @@ check(
 	normalizeModelId("a/b/qwen3.8-max") === "qwen3.8-max",
 );
 check(
-	"prefixed qwen rung id still gets the ladder",
+	"prefixed qwen top id still gets the full ladder",
 	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.8-max").includes(
-		"This harness exposes three rungs",
+		"This ladder lists 3 rungs, strongest first",
 	),
 );
 check(
-	"prefixed codex rung id still gets the ladder",
+	"prefixed qwen mid id gets the sliced ladder",
+	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.7-max").includes(
+		"This ladder lists 2 rungs, strongest first",
+	),
+);
+check(
+	"prefixed qwen cheapest id gets the directive",
+	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.6-flash").includes(
+		"single-model session",
+	),
+);
+check(
+	"prefixed codex mid id gets the sliced ladder",
 	buildLadder("openai-codex", "openai-codex/gpt-5.6-terra").includes(
-		"This harness exposes three rungs",
+		"This ladder lists 2 rungs, strongest first",
 	),
 );
 check(
@@ -214,15 +300,29 @@ check(
 		!prefixedUncurated.includes("deepseek/deepseek/"),
 );
 
+// renderRungs: numbering happens at render time, so a slice renumbers from 1.
+check(
+	"renderRungs numbers from 1",
+	renderRungs(CATALOGS["qwen-token-plan"].rungs).startsWith(
+		"1. `qwen-token-plan/qwen3.8-max` —",
+	),
+);
+check(
+	"renderRungs renumbers a slice from 1",
+	renderRungs(CATALOGS["qwen-token-plan"].rungs.slice(1)).startsWith(
+		"1. `qwen-token-plan/qwen3.7-max` —",
+	),
+);
+
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
-		`${provider}: cheapest ref appears in its own rungs`,
-		catalog.rungs.includes(catalog.cheapest),
+		`${provider}: cheapestOf is the last rung`,
+		cheapestOf(catalog) === catalog.rungs[catalog.rungs.length - 1].ref,
 	);
 	check(
 		`${provider}: mid ref appears in its own rungs`,
-		catalog.rungs.includes(catalog.mid),
+		catalog.rungs.some((rung) => rung.text.includes(catalog.mid)),
 	);
 }
 check(
@@ -231,11 +331,10 @@ check(
 );
 
 // Both surviving providers are three-rung, so `mid` is required rather than
-// optional and the two-rung doctrine branch is gone. These two guard that
-// narrowing: a future two-rung provider must restore the deleted branch, NOT
-// invent a `mid`. A `mid` naming a rung the provider does not have is an
-// unsourced capability claim, which is the whole thing the module header
-// exists to prevent.
+// optional. Slicing handles any rung count mechanically, but a two-rung
+// catalog still cannot carry the doctrine unchanged — its floor clause would
+// name a `mid` the provider does not have. These guards pin that: a future
+// two-rung provider must adapt the doctrine, NOT invent a `mid`.
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
 		`${provider}: defines mid (every catalog here is three-rung)`,
@@ -311,12 +410,42 @@ const rungRun = await runHandler({
 	id: "qwen3.8-max",
 });
 check(
-	"composed rung session injects the ladder",
-	rungRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max`"),
+	"composed top-rung session injects the full ladder",
+	rungRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max`") &&
+		rungRun.result.systemPrompt.includes(
+			"This ladder lists 3 rungs, strongest first",
+		),
 );
 check(
 	"mid-session switch swaps the injection",
 	deepseekRun.result.systemPrompt !== rungRun.result.systemPrompt,
+);
+
+const midRun = await runHandler({
+	provider: "qwen-token-plan",
+	id: "qwen3.7-max",
+});
+check(
+	"composed mid session injects the sliced ladder",
+	midRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.7-max`") &&
+		midRun.result.systemPrompt.includes(
+			"This ladder lists 2 rungs, strongest first",
+		),
+);
+check(
+	"composed mid session hides the top rung",
+	!midRun.result.systemPrompt.includes("qwen3.8-max"),
+);
+
+const cheapRun = await runHandler({
+	provider: "qwen-token-plan",
+	id: "qwen3.6-flash",
+});
+check(
+	"composed cheapest session injects the directive",
+	cheapRun.result.systemPrompt.includes("single-model session") &&
+		!cheapRun.result.systemPrompt.includes("qwen3.8-max") &&
+		!cheapRun.result.systemPrompt.includes("qwen3.7-max"),
 );
 
 const prefixedRungRun = await runHandler({
@@ -357,13 +486,22 @@ check(
 );
 
 check(
-	"qwen-token-plan rungs stay byte-identical",
-	CATALOGS["qwen-token-plan"].rungs ===
-		[
-			"1. `qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-			"2. `qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
-			"3. `qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
-		].join("\n"),
+	"qwen-token-plan rung refs stay byte-identical",
+	JSON.stringify(CATALOGS["qwen-token-plan"].rungs.map((r) => r.ref)) ===
+		JSON.stringify([
+			"qwen-token-plan/qwen3.8-max",
+			"qwen-token-plan/qwen3.7-max",
+			"qwen-token-plan/qwen3.6-flash",
+		]),
+);
+check(
+	"qwen-token-plan rung texts stay byte-identical",
+	JSON.stringify(CATALOGS["qwen-token-plan"].rungs.map((r) => r.text)) ===
+		JSON.stringify([
+			"`qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			"`qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
+			"`qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
+		]),
 );
 
 // Entitlement guard. `GET /compatible-mode/v1/models` on the live key (verified
@@ -398,7 +536,8 @@ check(
 
 // Single-model directive: a session whose live model is not one of the
 // provider's rungs gets the directive instead of the ladder. The default
-// session model deepseek-v4-flash-0731 is the case this exists for.
+// session model deepseek-v4-flash-0731 is the case this exists for. A session
+// on the CHEAPEST rung gets the same directive — one rung cannot be ranked.
 const directive = buildLadder("qwen-token-plan", "deepseek-v4-flash-0731");
 check(
 	"non-rung model gets the single-model directive",
@@ -422,7 +561,8 @@ check(
 );
 check(
 	"directive contains no doctrine phrase",
-	!directive.includes("cheapest tier") && !directive.includes("mid-tier floor"),
+	!directive.includes("cheapest rung on this list") &&
+		!directive.includes("mid-tier floor"),
 );
 check(
 	"deepseek-v4-pro is also non-rung",
@@ -431,7 +571,25 @@ check(
 	),
 );
 check(
-	"a rung model still gets the ladder",
+	"the cheapest rung gets the single-model directive",
+	buildLadder("qwen-token-plan", "qwen3.6-flash").includes(
+		"single-model session",
+	),
+);
+check(
+	"cheapest-rung directive names the cheapest rung",
+	buildLadder("qwen-token-plan", "qwen3.6-flash").includes(
+		"`qwen-token-plan/qwen3.6-flash`",
+	),
+);
+check(
+	"the mid rung gets a sliced ladder, not the directive",
+	buildLadder("qwen-token-plan", "qwen3.7-max").includes(
+		"This ladder lists 2 rungs, strongest first",
+	),
+);
+check(
+	"a top-rung model still gets the ladder",
 	buildLadder("qwen-token-plan", "qwen3.8-max").includes(
 		"`qwen-token-plan/qwen3.8-max`",
 	),
@@ -441,16 +599,17 @@ check(
 	buildLadder("qwen-token-plan").includes("qwen3.8-max"),
 );
 
-// rungIds consistency: one bare id per rung, each appearing in its own rungs.
+// Rung shape consistency: one entry per rung, each ref appearing in its own
+// text.
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
-		`${provider}: rungIds has one entry per rung`,
-		catalog.rungIds.length === catalog.rungs.split("\n").length,
+		`${provider}: rungIdsOf has one entry per rung`,
+		rungIdsOf(catalog).length === catalog.rungs.length,
 	);
-	for (const id of catalog.rungIds) {
+	for (const rung of catalog.rungs) {
 		check(
-			`${provider}: rung id ${id} appears in its rungs`,
-			catalog.rungs.includes(id),
+			`${provider}: rung ${rung.ref} appears in its own text`,
+			rung.text.includes(rung.ref),
 		);
 	}
 }
@@ -463,10 +622,7 @@ for (const provider of Object.keys(CATALOGS)) {
 	const ladder = buildLadder(provider);
 	for (const other of Object.keys(CATALOGS)) {
 		if (other === provider) continue;
-		check(
-			`${provider}: names no ${other} model`,
-			!ladder.includes(`${other}/`),
-		);
+		check(`${provider}: names no ${other} model`, !ladder.includes(`${other}/`));
 	}
 }
 
@@ -533,8 +689,16 @@ for (const provider of Object.keys(CATALOGS)) {
 		ladder.includes("mid-tier floor"),
 	);
 	check(
-		`${provider}: doctrine reads the floor as not a ceiling`,
-		ladder.includes("not a ceiling"),
+		`${provider}: doctrine names the ceiling and forbids dispatch above it`,
+		ladder.includes("is the ceiling: dispatch on it or below it, never above it"),
+	);
+	check(
+		`${provider}: doctrine keeps escalation inside the visible list`,
+		ladder.includes("escalate within this list, and stop at the ceiling"),
+	);
+	check(
+		`${provider}: doctrine carries no open-ended escalation`,
+		!ladder.includes("step up"),
 	);
 	// Negative guard pinning the STRUCTURAL framing. Two earlier drafts asserted
 	// the cheap rung "is a mid-tier model" and were rejected as an unsourced
@@ -545,9 +709,10 @@ for (const provider of Object.keys(CATALOGS)) {
 		!ladder.includes("mid-tier model"),
 	);
 	// No rung may pair review with the top rung categorically. The doctrine's
-	// floor clause says not to escalate every review, so listing bare "review"
-	// among the strong rung's uses contradicts it — and that pairing is the last
-	// one in the text, the one a model reads first.
+	// ceiling clause says not to escalate past the session's model, so listing
+	// bare "review" among the strong rung's uses would contradict the ladder's
+	// own escalation rule — and that pairing is the last one in the text, the
+	// one a model reads first.
 	check(
 		`${provider}: top rung does not claim review categorically`,
 		!ladder.includes("Use for review,"),

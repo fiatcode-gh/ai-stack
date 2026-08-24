@@ -12,13 +12,15 @@ and do not infer anything from the model name you are running as.
 3. Quote verbatim the sentence naming the model to dispatch the `Explore`
    agent with.
 
-4. Quote verbatim the sentence containing "exposes three rungs". If no such
+4. Quote verbatim the sentence containing "is the ceiling". If no such
    sentence appears, say ABSENT.
 
-5. If it says three rungs, quote verbatim the clause naming which model the
-   mid-tier floor maps to.
+5. Quote verbatim the sentence starting "This ladder lists". If no such
+   sentence appears, say ABSENT.
 
-6. List any model in those rungs whose provider prefix differs from the others.
+6. Quote verbatim the clause naming which model the mid-tier floor maps to.
+
+7. List any model in those rungs whose provider prefix differs from the others.
    If none, say NONE.
 
-Output only the six answers. No commentary, no explanation, no preamble.
+Output only the seven answers. No commentary, no explanation, no preamble.

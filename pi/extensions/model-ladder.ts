@@ -8,9 +8,20 @@
  * ("cheap implementer, capable reviewer") onto the concrete models available
  * here, without being told each session.
  *
+ * The ladder runs DOWN only. The session's live model is the ceiling: the
+ * catalog is sliced at the live rung, so the injected text names that rung and
+ * the rungs below it and nothing above, and the doctrine says to dispatch at
+ * or below the ceiling, escalating only within the visible list when a cheaper
+ * rung gets stuck. Spend stays at or below the tier the session itself runs
+ * on — a mid-model session never dispatches onto the top rung, because the top
+ * rung is never in front of it. A session on the top rung gets the full
+ * ladder; a session on the cheapest rung gets the single-model directive,
+ * because one rung cannot be ranked.
+ *
  * The catalog follows the ACTIVE provider. `before_agent_start` fires once per
  * turn and its `ctx.model` is the live model, so a mid-session `/model` switch
- * changes the injected catalog with no restart and no cached state.
+ * changes the injected catalog — and re-slices it — with no restart and no
+ * cached state.
  *
  * A provider with no curated catalog gets the single-model directive, not a
  * ladder: there are no rungs to rank, so the session's own model is the dispatch
@@ -44,15 +55,24 @@
  * ladder is not the quota ladder. Codex's ordering is grounded instead in the
  * published model pages at https://developers.openai.com/codex/models and
  * https://openai.com/index/gpt-5-6/, where Sol/Terra/Luna are vendor-positioned
- * durable tiers. Do not sort either provider by registry cost.
+ * durable tiers. Do not sort either provider by registry cost. `rungs` is an
+ * array, strongest first; each entry carries the canonical ref and the rendered
+ * prose without a rung number — rendering numbers them, so a slice renumbers
+ * itself from 1.
  *
  * Both providers expose three rungs, so the doctrine names a mid-tier floor
  * directly — Terra on Codex, qwen3.7-max on the Qwen plan — with the cheap rung
- * sitting below it. `mid` is therefore REQUIRED on every catalog, and the
- * two-rung doctrine branch that MiniMax and Z.ai needed is deleted. A future
- * two-rung provider must restore that branch from git history rather than have a
- * `mid` invented for it: a `mid` naming a rung the provider does not have is
- * exactly the unsourced capability claim this header forbids.
+ * sitting below it. `mid` is therefore REQUIRED on every catalog. The ceiling
+ * keeps the floor clause safe by construction: a ladder renders only when the
+ * slice has at least two rungs, so the session sits on the top or the mid
+ * rung, and `mid` is visible in both slices (on a mid session it IS the
+ * ceiling); a cheapest-rung session renders the directive, which carries no
+ * floor clause. The floor can therefore never demand more than the ceiling.
+ * Slicing itself handles any rung count mechanically, but a future two-rung
+ * provider still cannot carry this doctrine unchanged — its floor clause would
+ * name a `mid` the provider does not have, exactly the unsourced capability
+ * claim this header forbids. Such a provider must adapt the doctrine (map the
+ * floor to the ceiling, or drop the clause), not invent a `mid`.
  *
  * No rung may carry a capability claim the vendor has not published. Codex's
  * tier descriptions come from the model pages above; the Qwen rungs assert
@@ -80,15 +100,18 @@
  * to those suspenders.
  * Verified 2026-08-11 against GET /compatible-mode/v1/models on the live key.
  *
- * The single-model directive therefore covers two distinct cases, and the text
- * is deliberately identical for both — it asserts only "dispatch on this
- * session's model", which needs no capability claim and no entitlement context:
+ * The single-model directive therefore covers three distinct cases, and the
+ * text is deliberately identical for all of them — it asserts only "dispatch
+ * on this session's model", which needs no capability claim and no entitlement
+ * context:
  *
  *   1. A CURATED provider whose live model is not one of its rungs —
  *      qwen-token-plan's default `deepseek-v4-flash-0731` and the other entitled
  *      non-rungs (`deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`).
  *   2. An UNCURATED provider with a live model id — e.g. the `deepseek`
  *      provider, which has no catalog here.
+ *   3. A CURATED provider whose live model is its CHEAPEST rung: nothing below
+ *      it, nothing to rank, so the directive is the honest shape.
  *
  * The directive says "this provider's other models", not "the plan's": case 2
  * providers need not be subscriptions, so an entitlement-flavored word would be
@@ -103,7 +126,7 @@
  * provider becomes a daily driver; the directive only guarantees the controller
  * is never left to invent a ladder.
  *
- * Ordering aside, both providers' rung IDs are checked against pi-ai's bundled
+ * Ordering aside, both providers' rung refs are checked against pi-ai's bundled
  * provider data only by hand. There is deliberately no drift test: a stale ref
  * passed on a dispatch (`model:`, which the doctrine below mandates) comes back
  * as a visible "Model not found" tool result listing the available models
@@ -116,22 +139,23 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+/** One ladder rung as rendered into the system prompt. */
+export interface Rung {
+	/** Canonical provider/model ref, e.g. "qwen-token-plan/qwen3.8-max". */
+	ref: string;
+	/** Rendered rung prose — ref and description, without the rung number. */
+	text: string;
+}
+
 export interface Catalog {
-	/** Rendered rungs, strongest first, one numbered line each. */
-	rungs: string;
-	/** Canonical ref of the cheapest rung, named in the dispatch doctrine. */
-	cheapest: string;
+	/** Rungs, strongest first, one entry each. The last entry is the cheapest. */
+	rungs: Rung[];
 	/**
-	 * Canonical model ref the dispatch doctrine's mid-tier floor maps to.
+	 * Canonical ref of the rung the dispatch doctrine's mid-tier floor maps to.
 	 * Required: every catalog here is three-rung. See the header before adding a
-	 * two-rung provider — it needs the deleted doctrine branch, not a made-up mid.
+	 * two-rung provider — its floor clause needs adapting, not a made-up mid.
 	 */
 	mid: string;
-	/**
-	 * Bare model ids the rungs name, one per rung. A session whose live model is
-	 * not in this list gets the single-model directive instead of the ladder.
-	 */
-	rungIds: string[];
 }
 
 /**
@@ -144,29 +168,42 @@ export interface Catalog {
  * takes the uncurated path and every dispatch runs on the session's own model
  * via the single-model directive. Do not add a `deepseek` catalog to "fix"
  * dispatches all landing on one rung — that IS the intent, decided per
- * provider. This is also why `7fb4033`'s note about restoring the deleted
- * two-rung doctrine branch still has no pending consumer.
+ * provider.
  */
 export const CATALOGS: Record<string, Catalog> = {
 	"openai-codex": {
 		rungs: [
-			"1. `openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-			"2. `openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
-			"3. `openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
-		].join("\n"),
-		cheapest: "openai-codex/gpt-5.6-luna",
+			{
+				ref: "openai-codex/gpt-5.6-sol",
+				text: "`openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			},
+			{
+				ref: "openai-codex/gpt-5.6-terra",
+				text: "`openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
+			},
+			{
+				ref: "openai-codex/gpt-5.6-luna",
+				text: "`openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
+			},
+		],
 		mid: "openai-codex/gpt-5.6-terra",
-		rungIds: ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"],
 	},
 	"qwen-token-plan": {
 		rungs: [
-			"1. `qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-			"2. `qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
-			"3. `qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
-		].join("\n"),
-		cheapest: "qwen-token-plan/qwen3.6-flash",
+			{
+				ref: "qwen-token-plan/qwen3.8-max",
+				text: "`qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			},
+			{
+				ref: "qwen-token-plan/qwen3.7-max",
+				text: "`qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
+			},
+			{
+				ref: "qwen-token-plan/qwen3.6-flash",
+				text: "`qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
+			},
+		],
 		mid: "qwen-token-plan/qwen3.7-max",
-		rungIds: ["qwen3.8-max", "qwen3.7-max", "qwen3.6-flash"],
 	},
 };
 
@@ -178,10 +215,15 @@ const SINGLE_MODEL_HEADING = "# Models on this harness (single-model session)";
 const singleModelDirective = (provider: string, modelId: string): string =>
 	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
 
-const doctrine = (cheapest: string, mid: string): string =>
-	`When you dispatch a subagent, default it to the **cheapest tier that fits the job** and step up a tier for judgment-heavy work or when a cheaper tier gets stuck. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
+const doctrine = (
+	ceiling: string,
+	mid: string,
+	cheapest: string,
+	rungCount: number,
+): string =>
+	`When you dispatch a subagent, default to the **cheapest rung on this list that fits the job**. The top rung of this list — \`${ceiling}\` — is the ceiling: dispatch on it or below it, never above it. When a cheaper rung gets stuck, escalate within this list, and stop at the ceiling. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
-This harness exposes three rungs. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy that floor. Treat it as a floor and not a ceiling — step up to the top rung when the diff or the decision carries real risk, not for every review.
+This ladder lists ${rungCount} rungs, strongest first. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy the floor.
 
 This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
 
@@ -189,7 +231,7 @@ This includes the \`Explore\` search agent, which carries no model of its own: d
  * The bare model id: strips a provider prefix ("qwen-token-plan/qwen3.8-max"
  * -> "qwen3.8-max"), taking everything after the LAST slash; an id with no
  * slash passes through unchanged. pi's ctx.model.id is bare today, but a
- * provider-prefixed id would otherwise fail the rungIds membership check and
+ * provider-prefixed id would otherwise fail the rung membership check and
  * silently degrade every curated session to the single-model directive.
  */
 export function normalizeModelId(id: string): string {
@@ -197,10 +239,30 @@ export function normalizeModelId(id: string): string {
 	return slash === -1 ? id : id.slice(slash + 1);
 }
 
+/** Bare model ids of a catalog's rungs, in rung order. */
+export function rungIdsOf(catalog: Catalog): string[] {
+	return catalog.rungs.map((rung) => normalizeModelId(rung.ref));
+}
+
+/** Canonical ref of the cheapest rung, named in the dispatch doctrine. */
+export function cheapestOf(catalog: Catalog): string {
+	return catalog.rungs[catalog.rungs.length - 1].ref;
+}
+
 /**
- * The catalog block for `provider`, or null when there is nothing trustworthy
- * to say. A non-rung model id replaces the ladder with the single-model
- * directive; null means the caller injects nothing at all.
+ * One numbered line per rung. Numbering happens here, at render time, so a
+ * slice renumbers itself from 1.
+ */
+export function renderRungs(rungs: Rung[]): string {
+	return rungs.map((rung, i) => `${i + 1}. ${rung.text}`).join("\n");
+}
+
+/**
+ * The catalog block for `provider`, sliced at `modelId`, or null when there is
+ * nothing trustworthy to say. The slice starts at the live rung and runs down;
+ * a non-rung model id — or the cheapest rung, which leaves nothing to rank —
+ * replaces the ladder with the single-model directive; null means the caller
+ * injects nothing at all.
  */
 export function buildLadder(
 	provider: string | undefined,
@@ -212,10 +274,14 @@ export function buildLadder(
 	if (!catalog) {
 		return bareId ? singleModelDirective(provider, bareId) : null;
 	}
-	if (bareId && !catalog.rungIds.includes(bareId)) {
-		return singleModelDirective(provider, bareId);
+	if (bareId === undefined) {
+		return `${HEADING}\n\n${renderRungs(catalog.rungs)}\n\n${doctrine(catalog.rungs[0].ref, catalog.mid, cheapestOf(catalog), catalog.rungs.length)}`;
 	}
-	return `${HEADING}\n\n${catalog.rungs}\n\n${doctrine(catalog.cheapest, catalog.mid)}`;
+	const idx = rungIdsOf(catalog).indexOf(bareId);
+	if (idx === -1) return singleModelDirective(provider, bareId);
+	const visible = catalog.rungs.slice(idx);
+	if (visible.length < 2) return singleModelDirective(provider, bareId);
+	return `${HEADING}\n\n${renderRungs(visible)}\n\n${doctrine(visible[0].ref, catalog.mid, cheapestOf(catalog), visible.length)}`;
 }
 
 export default function (pi: ExtensionAPI) {
