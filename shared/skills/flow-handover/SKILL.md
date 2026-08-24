@@ -14,12 +14,20 @@ cheaper model, or when this session must stay clean for review.
 
 ## Phase 1 - hand over
 
-1. Pick the branch name. Record the base commit: `git rev-parse HEAD`.
-2. Append `docs/reports/` to `.git/info/exclude` if missing. Local
-   and uncommitted; the report is temporary, so never use `.gitignore`.
+1. Read flow-workspace and follow it. Recommend the worktree here: it
+   frees this checkout while the labor session runs. Record the base
+   commit: `git rev-parse HEAD`.
+2. Append `docs/reports/` to the repository exclude file if missing:
+
+       echo 'docs/reports/' >> "$(git rev-parse --git-common-dir)/info/exclude"
+
+   Local and uncommitted; the report is temporary, so never use
+   `.gitignore`. Use that path, not a literal `.git/` one - inside a
+   worktree the literal path fails.
 3. Print the starter prompt below as chat text. Never write it to a file.
-4. End by stating three facts: branch name, base commit, report path.
-   Lost them later? The topic name gives the branch and the report path;
+4. End by stating four facts: workspace path, branch name, base commit,
+   report path. Lost them later? The topic name gives the branch and the
+   report path; `git worktree list` gives the workspace path;
    `git merge-base <base branch> <branch>` gives the base commit.
 5. Stop. Wait for the user to say the labor session is done.
 
@@ -28,8 +36,9 @@ topic name as the spec and the plan.
 
 ## Starter prompt - fill every angle bracket, print the rest verbatim
 
-    Work in <repo path>. Run `git checkout -b <branch>` first - that is
-    the only branch, and a later skill saying to create one means this one.
+    Work in <workspace path>. `cd` there and run `pwd` before anything
+    else. Branch <branch> is already checked out there - that is the
+    only branch, and a later skill saying to create one means this one.
     Spec: <spec path>. Plan: <plan path, or "none - write it first">.
 
     Read <skills-dir>/flow-using-skills/SKILL.md and follow it. No plan
@@ -52,8 +61,9 @@ topic name as the spec and the plan.
 EVIDENCE FIRST, REPORT SECOND. A report read first frames everything
 after it. The report is a set of claims, never proof.
 
-1. Confirm you are on `<branch>` with a clean tree. Then run the full
-   test suite. Read flow-verification and obey it.
+1. `cd <workspace path>`. Confirm you are on `<branch>` with a
+   clean tree. Then run the full test suite. Read flow-verification
+   and obey it.
 2. Run `git diff <base>..<branch>` and read the whole diff.
 3. Check the diff against the spec and the plan, task by task:
    everything required, nothing extra.
@@ -62,11 +72,10 @@ after it. The report is a set of claims, never proof.
    report at all? The labor session stopped early - ask the user.
 
 Clean? Delete the report file, then read flow-finishing and follow it.
-Leave the `.git/info/exclude` line: one local line, prevents accidents.
+Leave the exclude line in place: one local line, prevents accidents.
 
 Not clean? Print a fix prompt as chat text - the starter prompt's shape
-minus the branch creation and the plan step, plus every finding verbatim
-with `file:line`.
+minus the plan step, plus every finding verbatim with `file:line`.
 Maximum 2 fix rounds, then stop and ask the user whether to fix here
 or cut scope.
 
@@ -74,5 +83,6 @@ or cut scope.
 
 - A failed verification keeps the report on disk.
 - Never trust the report over the repository.
-- Both sessions share one checkout. Do not edit files in it while the
-  labor session works.
+- Branch mode: both sessions share one checkout. Do not edit files in
+  it while the labor session works. Worktree mode has no such limit -
+  the labor session has its own directory.

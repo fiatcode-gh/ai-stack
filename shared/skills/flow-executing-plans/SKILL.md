@@ -19,8 +19,8 @@ tests with the code they verify, never by file type.
 
 ## Setup
 
-1. Never work on main/master without explicit user consent. Create a
-   branch: `git checkout -b <feature-name>`.
+1. Read flow-workspace and follow it. It asks branch or worktree,
+   creates the one chosen, and gives you the absolute working path.
 2. Read the plan file once. Note its global constraints.
 3. Record the branch base: `git rev-parse HEAD` (call it MERGE_BASE).
 
@@ -69,6 +69,8 @@ tests with the code they verify, never by file type.
 - Never paste session history into a dispatch.
 - Reviewer findings are claims, not facts. A finding that contradicts
   the plan goes to the user: ask which governs.
+- Worktree mode: open every dispatch prompt with `cd <abs path> && pwd`.
+  A subagent shell does not inherit your directory.
 
 ## After the last task
 

@@ -22,6 +22,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 | ------------------------- | ------------------------------------------------------------------------- |
 | flow-brainstorming        | The user wants to build or change something and no approved design exists |
 | flow-writing-plans        | An approved design (spec) exists and no plan exists                       |
+| flow-workspace            | Implementation is about to start and no branch or worktree exists yet     |
 | flow-executing-plans      | An approved plan exists and you must implement it                         |
 | flow-handover             | The labor work runs in a separate session, or that session reported back  |
 | flow-tdd                  | You (or a subagent) are about to write implementation code                |

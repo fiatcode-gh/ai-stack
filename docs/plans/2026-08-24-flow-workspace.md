@@ -1,6 +1,6 @@
 # Workspace Choice Skill Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Let the user choose a branch or a git worktree each time
 implementation work starts, with one skill owning the choice, the
@@ -65,7 +65,7 @@ with no framework and no dependencies (`tests/flow-skills.test.mjs`),
   "flow-workspace" and to "flow-workspace teardown"; those exact words
   must exist here.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `tests/flow-skills.test.mjs`, add a `flow-workspace` entry to the
 `EXPECTED` object. Place it after the `flow-writing-plans` entry, so the
@@ -105,13 +105,13 @@ array, immediately after `"flow-writing-plans"`:
 	],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: FAIL — `flow-workspace: SKILL.md exists` fails, and
 `flow-using-skills: contains "flow-workspace"` fails.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 Create `shared/skills/flow-workspace/SKILL.md` with exactly this content:
 
@@ -223,19 +223,19 @@ so paste it verbatim without re-padding:
 | flow-workspace            | Implementation is about to start and no branch or worktree exists yet     |
 ```
 
-- [ ] **Step 3b: Confirm no HARNESS-BOUND file was created**
+- [x] **Step 3b: Confirm no HARNESS-BOUND file was created**
 
 Run: `ls shared/skills/flow-workspace/`
 Expected: `SKILL.md` only. A `HARNESS-BOUND` sibling would fail
 `tests/tier-boundary.test.mjs`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node tests/flow-skills.test.mjs && node tests/tier-boundary.test.mjs && node tests/skills-content-guard.test.mjs`
 Expected: PASS on all three. The `flow-workspace: <= 120 lines`
 assertion also passes; the file above is about 100 lines.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shared/skills/flow-workspace/SKILL.md \
@@ -257,7 +257,7 @@ git commit -m "feat: add the flow-workspace skill"
 - Consumes: the skill name `flow-workspace` from Task 1.
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `tests/flow-skills.test.mjs`, add `"flow-workspace"` to the
 `flow-executing-plans` array, after `"never write code yourself"`:
@@ -275,12 +275,12 @@ In `tests/flow-skills.test.mjs`, add `"flow-workspace"` to the
 	],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: FAIL — `flow-executing-plans: contains "flow-workspace"`.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `shared/skills/flow-executing-plans/SKILL.md`, replace Setup step 1:
 
@@ -304,13 +304,13 @@ the "Reviewer findings are claims" bullet:
   A subagent shell does not inherit your directory.
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: PASS. Confirm `flow-executing-plans: <= 120 lines` still
 passes — the file goes from 84 to about 85 lines.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shared/skills/flow-executing-plans/SKILL.md tests/flow-skills.test.mjs
@@ -330,7 +330,7 @@ git commit -m "feat: choose the workspace before executing a plan"
 - Consumes: the skill name `flow-workspace` from Task 1.
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `tests/flow-skills.test.mjs`, edit the `flow-handover` array: add
 `"flow-workspace"`, and replace `".git/info/exclude"` with
@@ -352,13 +352,13 @@ step 3, so leaving that assertion would fail for the wrong reason:
 	],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: FAIL — `flow-handover: contains "flow-workspace"` and
 `flow-handover: contains "--git-common-dir"`.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 Make five edits in `shared/skills/flow-handover/SKILL.md`.
 
@@ -452,13 +452,13 @@ with:
   the labor session has its own directory.
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: PASS. Confirm `flow-handover: <= 120 lines` still passes — the
 file goes from 78 to about 85 lines.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shared/skills/flow-handover/SKILL.md tests/flow-skills.test.mjs
@@ -477,7 +477,7 @@ git commit -m "feat: hand over work in a branch or a worktree"
 - Consumes: the `## Teardown` section name from Task 1.
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `tests/flow-skills.test.mjs`, add `"flow-workspace teardown"` to the
 `flow-finishing` array. The two-word phrase proves the pointer names the
@@ -493,12 +493,12 @@ section, not just the skill:
 	],
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: FAIL — `flow-finishing: contains "flow-workspace teardown"`.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `shared/skills/flow-finishing/SKILL.md`, replace three bullets under
 step 6.
@@ -552,13 +552,13 @@ with:
    - Keep: report the branch name and the workspace path, then stop.
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `node tests/flow-skills.test.mjs`
 Expected: PASS. Confirm `flow-finishing: <= 120 lines` still passes — the
 file goes from 44 to about 50 lines.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add shared/skills/flow-finishing/SKILL.md tests/flow-skills.test.mjs
@@ -577,21 +577,21 @@ git commit -m "feat: tear down the workspace when finishing a branch"
 - Consumes: all four earlier tasks.
 - Produces: a green suite.
 
-- [ ] **Step 1: Run the full suite**
+- [x] **Step 1: Run the full suite**
 
 Run: `bash tests/run.sh`
 Expected: PASS on every suite. The baseline before this plan was 166
 assertions in `tests/flow-skills.test.mjs`; expect about 185 after the
 new skill and its phrases.
 
-- [ ] **Step 2: Re-read the four edited skills end to end**
+- [x] **Step 2: Re-read the four edited skills end to end**
 
 Read each of `flow-workspace`, `flow-executing-plans`, `flow-handover`,
 and `flow-finishing` in full. Check three things a structural test
 cannot: the prose still reads as one voice, no step contradicts another,
 and no asserted phrase got split across a line break by a re-wrap.
 
-- [ ] **Step 3: Verify the worktree recipe against real git**
+- [x] **Step 3: Verify the worktree recipe against real git**
 
 The skill's commands must work, not merely read well. In a throwaway
 directory:
@@ -617,7 +617,7 @@ Expected: `git status --porcelain` prints nothing (the exclude took
 effect), and every command exits 0. A non-zero exit means the skill
 ships a broken recipe — fix the skill, not the check.
 
-- [ ] **Step 4: Commit any fixes**
+- [x] **Step 4: Commit any fixes**
 
 ```bash
 git add -A

@@ -26,13 +26,18 @@ description: Use when implementation is complete and reviewed and the branch mus
       exceeds 400 changed lines)
 
 6. Execute the choice:
-   - Merge: `git checkout <base> && git pull && git merge <branch>`,
-     then run the full test suite on the merged result. Green:
-     `git branch -d <branch>`. Red: stop and investigate - nothing
-     was pushed, the merge is local and recoverable.
+   - Merge: run it in the main checkout. From a worktree, first
+     `cd "$(git rev-parse --git-common-dir)/.."`. Then
+     `git checkout <base> && git pull && git merge <branch>`, and run
+     the full test suite on the merged result. Green: read the
+     flow-workspace teardown section and follow it. Red: stop and
+     investigate - nothing was pushed, the merge is local and
+     recoverable.
    - PR: `git push -u origin <branch>`, open the PR with the forge
      CLI (`tea` for git.fiatcode.dev, `gh` for GitHub), report the URL.
-   - Keep: report the branch name and stop.
+     The workspace stays until the PR merges; then run the
+     flow-workspace teardown section.
+   - Keep: report the branch name and the workspace path, then stop.
    - Split: agree the split point with the user, branch the first
      slice, then run flow-finishing again on the slice.
 

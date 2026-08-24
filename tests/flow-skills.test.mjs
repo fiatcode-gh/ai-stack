@@ -27,6 +27,7 @@ const EXPECTED = {
 		"prove the edit with fresh evidence",
 		"flow-brainstorming",
 		"flow-writing-plans",
+		"flow-workspace",
 		"flow-executing-plans",
 		"flow-handover",
 		"flow-tdd",
@@ -52,6 +53,15 @@ const EXPECTED = {
 		"offer two ways forward",
 		"Default to (1)",
 	],
+	"flow-workspace": [
+		"Never pick silently",
+		"git worktree add",
+		"cd <abs path> && pwd",
+		"--git-common-dir",
+		"git worktree remove",
+		"rmdir",
+		"main or master",
+	],
 	"flow-tdd": [
 		"NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST",
 		"Watch it fail",
@@ -61,6 +71,7 @@ const EXPECTED = {
 	"flow-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
 	"flow-executing-plans": [
 		"never write code yourself",
+		"flow-workspace",
 		"One dispatch at a time",
 		"cheapest capable model",
 		"fix round",
@@ -70,7 +81,8 @@ const EXPECTED = {
 	],
 	"flow-handover": [
 		"EVIDENCE FIRST, REPORT SECOND",
-		".git/info/exclude",
+		"flow-workspace",
+		"--git-common-dir",
 		"Never write it to a file",
 		"docs/reports/",
 		"Maximum 2 fix rounds",
@@ -102,6 +114,7 @@ const EXPECTED = {
 		"discard",
 		"full test suite",
 		"400 changed lines",
+		"flow-workspace teardown",
 	],
 };
 
