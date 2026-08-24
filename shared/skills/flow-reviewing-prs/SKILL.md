@@ -86,7 +86,7 @@ blockers, clarification needs, follow-ups, and formal action. Add inline
 comments only when behavior crosses modules, risk touches authentication,
 authorization, secrets, payments, destructive operations, migrations,
 concurrency, or external contracts, or the review has at least three independent
-actionable findings. Each must target a changed line.
+`Critical` or `Important` findings. Each must target a changed line.
 
 Show the exact draft and wait. Declined: post nothing and clean up.
 
@@ -98,5 +98,7 @@ then use the detected forge's batched review endpoint.
 
 Partial write: report exactly what posted and never retry blindly. Success:
 report the review URL, invoke `journal-update` with head/action/blocker/follow-up
-counts, then remove the worktree and disposable ref. On any pre-publication
-stop, clean up too; report the retained path or ref if cleanup fails.
+counts — its own approval gate covers the journal wording and never blocks the
+finished review or the next pull request — then remove the worktree and ref. On
+any pre-publication stop, clean up too; report the retained path or ref if
+cleanup fails.

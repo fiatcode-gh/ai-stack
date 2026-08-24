@@ -197,5 +197,17 @@ check(
 	has(skill, "flow-receiving-pr-reviews"),
 );
 
+// Field-trial findings, 2026-08-24 (PRs 477 and 478).
+for (const phrase of [
+	"exit code alone cannot decide",
+	"leaves the output file empty",
+])
+	check(`forge operations contain ${phrase}`, has(forge, phrase));
+for (const phrase of [
+	"three independent `Critical` or `Important` findings",
+	"never blocks the finished review",
+])
+	check(`review skill contains ${phrase}`, has(skill, phrase));
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

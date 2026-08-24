@@ -73,9 +73,13 @@ Read `headRefOid` as the authoritative head. `author.login`, not
 submitted review by `reviewer_login` supplies its `commit_id`, body, and review
 identifier for re-review. Combine that review with its inline comments; use the
 GraphQL thread roots to retain unresolved conversations. Other reviewers'
-findings remain context until independently verified. Exit code 8 from
-`gh pr checks` means pending. An empty required-check list means no required
-checks are configured.
+findings remain context until independently verified. `gh pr checks` exits 8
+while checks are pending, but exits 1 both when a required check fails and when
+the branch has no required checks at all, so the exit code alone cannot decide
+the verdict — read the output. A branch with no required checks reports `no
+required checks reported` and leaves the output file empty rather than `[]`, so
+guard `jq` against an empty file. A failing required check is `Important`; no
+configured required checks satisfies the check condition.
 
 ## Forgejo packet
 
