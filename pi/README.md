@@ -1,9 +1,8 @@
 # ai-stack pi adapter
 
 Thin adapter for [ai-stack](../README.md) on the [pi](https://pi.dev) terminal
-harness. pi is ai-stack's **cheap/local fallback** — Codex or the Qwen Token
-Plan, whichever provider the session is on; the daily driver is superpowers
-on Claude Code.
+harness. pi is ai-stack's **cheap/local fallback** — Codex, or whichever
+provider the session is on; the daily driver is superpowers on Claude Code.
 
 ## What runs the workflow
 
@@ -46,27 +45,23 @@ Alongside the skills, pi/ carries the harness glue:
   automatically, without a per-session nudge. The catalog is **provider-aware**,
   keyed off `ctx.model.provider`: on an `openai-codex` model it lists GPT-5.6
   **Sol** (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
-  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on a
-  `qwen-token-plan` model, **qwen3.8-max** (newest generation, `max`
-  tier) → **qwen3.7-max** (the middle rung) → **qwen3.6-flash** (cheap
-  mechanical-work floor); on any other provider it names no rungs at all,
-  rather than naming models the session cannot spend on. Because `before_agent_start` fires
-  once per turn, a mid-session `/model` switch changes the catalog with no
-  restart. The ladder runs down only: it is sliced at the session's own rung, which
-  becomes the ceiling — dispatch stays at or below it, and escalation happens only
-  inside the visible list. A session on the top rung sees the full ladder; a session
-  on the cheapest rung gets the single-model directive, because one rung cannot be
-  ranked. Both curated providers have three rungs, so a skill's mid-tier floor maps
-  to a named model on every render where a ladder exists — Terra on Codex,
-  `qwen3.7-max` on the Qwen plan. No rung carries a capability claim its vendor has
+  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on any other
+  provider it names no rungs at all, rather than naming models the session
+  cannot spend on. Because `before_agent_start` fires once per turn, a
+  mid-session `/model` switch changes the catalog with no restart. The ladder
+  runs down only: it is sliced at the session's own rung, which becomes the
+  ceiling — dispatch stays at or below it, and escalation happens only inside
+  the visible list. A session on the top rung sees the full ladder; a session
+  on the cheapest rung gets the single-model directive, because one rung
+  cannot be ranked. The curated provider (Codex) has three rungs, so a
+  skill's mid-tier floor maps to a named model on every render where a ladder
+  exists — Terra on Codex. No rung carries a capability claim its vendor has
   not published.
 
   Any session the ladder cannot rank gets a **single-model directive** instead —
   "dispatch on this session's own model" — covering a curated provider on a
-  non-rung model (qwen-token-plan's default `deepseek-v4-flash-0731`, plus
-  `deepseek-v4-pro`, `glm-5.2`, `qwen3.7-plus`), an uncurated provider such as
-  `deepseek`, and a curated provider on its cheapest rung, where one rung cannot
-  be ranked. The directive names only the live `provider/model`, which is the
+  non-rung model, an uncurated provider such as `deepseek`, and a curated
+  provider on its cheapest rung, where one rung cannot be ranked. The directive names only the live `provider/model`, which is the
   account already being billed, so it makes no cross-provider spend claim. Only
   one case still injects nothing: an uncurated provider whose live model id is
   unknown, where there is no model to name. This fallback is not a substitute for
@@ -79,49 +74,12 @@ Alongside the skills, pi/ carries the harness glue:
   a different model.
 
   > The ordering is hand-curated and has to stay that way: pi's model registry
-  > cannot rank these, for a different reason per provider. Codex Plus exposes one
-  > aggregate weekly usage window rather than a published per-model plan
-  > multiplier, so although its listed API prices are real and _do_ descend
-  > Sol → Terra → Luna, those prices are not what the subscription spends; the
-  > order follows OpenAI's published Sol/Terra/Luna positioning instead. Qwen
-  > Token Plan is ordered on Qwen's own naming — generation
-  > (3.8 > 3.7 > 3.6) and tier (max > plus > flash) — because Alibaba publishes
-  > credit deduction coefficients only on the console subscription page and
-  > every `qwen-token-plan` entry reports `cost: 0`. The preview generation's
-  > limited-time badges ("Limited-time 10x Boost", "Night 20% Off") were
-  > recorded here and in the module comment, never in the injected rungs, so a
-  > temporary credit claim cannot go stale inside a system prompt; the preview
-  > itself left the plan on 2026-08-11, leaving GA `qwen3.8-max` as the
-  > flagship. The real currency is plan quota, which the registry does not
-  > carry.
-
-  > **Qwen Token Plan specifics.** pi 0.83.0 ships the `qwen-token-plan`
-  > provider natively — its bundled `baseUrl` already points at
-  > `token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1` and its
-  > auth prefers a stored credential over `$QWEN_TOKEN_PLAN_API_KEY`. Access
-  > requires `pi /login qwen-token-plan` plus the `qwen-token-plan-catalog.ts`
-  > extension (listed below), which replaces pi's bundled fifteen-model catalog
-  > with the subscription's seven-model entitlement via `pi.registerProvider`.
-  > That override deliberately accepts a drift obligation: the file header
-  > carries the verification date and a re-verify probe command to run when the
-  > plan changes. One trap remains documented rather than patched, because
-  > patching it would mean the same `pi.registerProvider` override and no safe
-  > in-line fix exists. `qwen3.8-max` accepts `enable_thinking: false`
-  > (verified 2026-08-03; the earlier `/thinking off`
-  > `400` is no longer reproducible), while `high` maps _up_ to `xhigh`
-  > through the `thinkingLevelMap`. There is also **no usage gauge** on this
-  > provider:
-  > every API-key-reachable quota path 404s, and the only endpoints serving the
-  > 5-hour/7-day credit windows need console cookies or an account-level
-  > AccessKey rather than the key `pi /login` stores.
-
-- **`extensions/qwen-token-plan-catalog.ts`** — replaces pi's bundled
-  fifteen-model Team Edition catalog for `qwen-token-plan` with the
-  subscription's verified Personal Edition entitlement (seven text models),
-  so `/model` offers exactly what the plan grants — including
-  `deepseek-v4-flash-0731`, which pi does not bundle — and nothing it does
-  not. Hand-curated and dated in the file header; re-verify with the probe
-  command there when the plan changes.
+  > cannot rank these. Codex Plus exposes one aggregate weekly usage window
+  > rather than a published per-model plan multiplier, so although its listed
+  > API prices are real and _do_ descend Sol → Terra → Luna, those prices are
+  > not what the subscription spends; the order follows OpenAI's published
+  > Sol/Terra/Luna positioning instead. The real currency is plan quota, which
+  > the registry does not carry.
 
 - **`extensions/statusline.ts`** — a ccstatusline-faithful, responsive
   single-line footer: git branch/changes, model, thinking effort, context
@@ -135,8 +93,7 @@ Alongside the skills, pi/ carries the harness glue:
   from the same `auth.json` store. Credentials come from `auth.json` under
   `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
-  environment variable. On any other provider — including `qwen-token-plan`,
-  which has no API-key-reachable quota endpoint — no usage segments at all;
+  environment variable. On any other provider, no usage segments at all;
   this repo's `settings.example.json` sets `defaultProvider` to
   `openai-codex`, while the live `~/.pi/agent/settings.json` uses `deepseek`.
   Percentages are always **remaining** — Codex reports _consumed_, so its
@@ -238,9 +195,9 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   retired (see the top-level [README](../README.md#shared-skills)
   for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `flow-skills.ts` + `qwen-token-plan-catalog.ts` + `thinking-collapse.ts` (the
-  workflow layer: the `flow-using-skills` bootstrap injection, plus the provider
-  catalog replacement and the thinking fold).
+  `flow-skills.ts` + `thinking-collapse.ts` (the
+  workflow layer: the `flow-using-skills` bootstrap injection, plus the
+  thinking fold).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).

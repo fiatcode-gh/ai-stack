@@ -53,7 +53,7 @@ catalog follows a mid-session `/model` switch with no restart.
 Non-interactively, one provider per invocation:
 
 ```sh
-pi -p --provider qwen-token-plan --model qwen3.7-max --no-session --no-tools "$(cat pi/docs/LADDER-CHECK-PROMPT.txt)"
+pi -p --provider openai-codex --model gpt-5.6-terra --no-session --no-tools "$(cat pi/docs/LADDER-CHECK-PROMPT.txt)"
 ```
 
 `--no-tools` keeps it cheap; `--no-session` keeps the check out of session
@@ -79,7 +79,7 @@ on a rung with at least one rung below it. On the cheapest rung it answers
 `ABSENT` — the directive under the other heading — and any provider without an
 entry answers `ABSENT` too; both are the **correct** result, not a failure.
 The answer therefore depends on the live model: a top-rung session shows three
-rungs, a mid session shows two renumbered from 1, and the `--model qwen3.7-max`
+rungs, a mid session shows two renumbered from 1, and the `--model gpt-5.6-terra`
 example above exercises the two-rung slice by construction.
 
 Step 7 must always be `NONE`. A mixed provider prefix is the one failure that
@@ -106,7 +106,7 @@ exactness is the signal — a
 confabulating model gets the model *names* right and the wording wrong.
 
 **Missing backticks and renumbered rungs are rendering artifacts, not
-failures.** Interactively, pi renders markdown, so `` `qwen3.6-flash` ``
+failures.** Interactively, pi renders markdown, so `` `gpt-5.6-luna` ``
 displays as styled inline code and the backticks vanish when you copy plain
 text out of the TUI; the model also tends to fold the rungs into its own answer
 numbering. Neither is evidence of a paraphrase — judge the *prose* instead.
@@ -121,16 +121,9 @@ not loaded, not that the catalog is wrong. Check `pi list`, then the
 
 ## Provider notes
 
-`qwen-token-plan` grants seven text models; the `qwen-token-plan-catalog.ts`
-extension replaces pi's bundled catalog so `/model` already lists only what
-the plan entitles. A manual `/model` pick will therefore stay inside the
-entitlement. The ladder's "Dispatch only models from this list" clause is the
-belt to those suspenders for *subagent dispatch*. See the Qwen Token Plan
-specifics note in [README.md](../README.md).
-
-A non-rung session on a catalogued provider — e.g. `qwen-token-plan`'s default
-`deepseek-v4-flash-0731` — injects the single-model directive under a different
-heading, so this prompt's question 1 answers `ABSENT`. That is the correct
-result, not a failure. A session on an uncurated provider such as `deepseek`
-answers `ABSENT` for the same reason and gets the same directive, as does a
-session on a curated provider's cheapest rung — one rung cannot be ranked.
+A non-rung session on a catalogued provider injects the single-model
+directive under a different heading, so this prompt's question 1 answers
+`ABSENT`. That is the correct result, not a failure. A session on an uncurated
+provider such as `deepseek` answers `ABSENT` for the same reason and gets the
+same directive, as does a session on a curated provider's cheapest rung — one
+rung cannot be ranked.

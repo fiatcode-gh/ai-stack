@@ -82,52 +82,6 @@ check(
 		!codex.includes("gpt-5.5"),
 );
 
-// buildLadder — qwen-token-plan. No model id: the full ladder, ceiling at
-// the top rung.
-const qwen = buildLadder("qwen-token-plan");
-check("qwen lists qwen3.8-max", qwen.includes("`qwen-token-plan/qwen3.8-max`"));
-check("qwen ladder omits the preview", !qwen.includes("qwen3.8-max-preview"));
-check("qwen lists qwen3.7-max", qwen.includes("`qwen-token-plan/qwen3.7-max`"));
-check(
-	"qwen lists qwen3.6-flash",
-	qwen.includes("`qwen-token-plan/qwen3.6-flash`"),
-);
-check(
-	"qwen doctrine names the cheap tier for Explore",
-	qwen.includes("model: qwen-token-plan/qwen3.6-flash"),
-);
-check(
-	"qwen ranks 3.8-max, 3.7-max, 3.6-flash",
-	qwen.indexOf("qwen3.8-max") < qwen.indexOf("qwen3.7-max") &&
-		qwen.indexOf("qwen3.7-max") < qwen.indexOf("qwen3.6-flash"),
-);
-check(
-	"qwen mid ref is qwen3.7-max",
-	CATALOGS["qwen-token-plan"].mid === "qwen-token-plan/qwen3.7-max",
-);
-check(
-	"qwen cheapest ref is qwen3.6-flash",
-	cheapestOf(CATALOGS["qwen-token-plan"]) === "qwen-token-plan/qwen3.6-flash",
-);
-check(
-	"qwen doctrine maps its mid-tier floor to qwen3.7-max",
-	qwen.includes("mid-tier floor maps to `qwen-token-plan/qwen3.7-max`"),
-);
-check(
-	"qwen doctrine counts three rungs",
-	qwen.includes("This ladder lists 3 rungs, strongest first"),
-);
-check(
-	"qwen doctrine names the ceiling",
-	qwen.includes(
-		"The top rung of this list — `qwen-token-plan/qwen3.8-max` — is the ceiling",
-	),
-);
-check(
-	"qwen doctrine keeps escalation inside the visible list",
-	qwen.includes("escalate within this list, and stop at the ceiling"),
-);
-
 // Down-only ceiling. A session on a rung gets the ladder sliced at that rung:
 // the visible rungs renumber from 1, and every rung ABOVE the ceiling is
 // absent from the whole render — rung lines and doctrine alike. Generic over
@@ -227,7 +181,7 @@ check(
 );
 check(
 	"uncurated directive names no curated rung",
-	!uncurated.includes("gpt-5.6") && !uncurated.includes("qwen3."),
+	!uncurated.includes("gpt-5.6"),
 );
 check(
 	"uncurated directive carries no ladder doctrine",
@@ -244,37 +198,25 @@ check(
 );
 
 // normalizeModelId: pi's ctx.model.id is bare today, but a provider-prefixed
-// id (`qwen-token-plan/qwen3.8-max`) must not silently degrade every curated
+// id (`openai-codex/gpt-5.6-sol`) must not silently degrade every curated
 // session to the single-model directive — the rung refs are matched on bare
 // ids, so the incoming id is normalized before the membership check.
 check(
 	"normalizeModelId strips a provider prefix",
-	normalizeModelId("qwen-token-plan/qwen3.8-max") === "qwen3.8-max",
+	normalizeModelId("openai-codex/gpt-5.6-sol") === "gpt-5.6-sol",
 );
 check(
 	"normalizeModelId keeps a bare id unchanged",
-	normalizeModelId("qwen3.8-max") === "qwen3.8-max",
+	normalizeModelId("gpt-5.6-sol") === "gpt-5.6-sol",
 );
 check(
 	"normalizeModelId strips up to the LAST slash",
-	normalizeModelId("a/b/qwen3.8-max") === "qwen3.8-max",
+	normalizeModelId("a/b/gpt-5.6-sol") === "gpt-5.6-sol",
 );
 check(
-	"prefixed qwen top id still gets the full ladder",
-	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.8-max").includes(
+	"prefixed codex top id still gets the full ladder",
+	buildLadder("openai-codex", "openai-codex/gpt-5.6-sol").includes(
 		"This ladder lists 3 rungs, strongest first",
-	),
-);
-check(
-	"prefixed qwen mid id gets the sliced ladder",
-	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.7-max").includes(
-		"This ladder lists 2 rungs, strongest first",
-	),
-);
-check(
-	"prefixed qwen cheapest id gets the directive",
-	buildLadder("qwen-token-plan", "qwen-token-plan/qwen3.6-flash").includes(
-		"single-model session",
 	),
 );
 check(
@@ -284,8 +226,14 @@ check(
 	),
 );
 check(
+	"prefixed codex cheapest id gets the directive",
+	buildLadder("openai-codex", "openai-codex/gpt-5.6-luna").includes(
+		"single-model session",
+	),
+);
+check(
 	"prefixed NON-rung id still gets the directive",
-	buildLadder("qwen-token-plan", "qwen-token-plan/deepseek-v4-pro").includes(
+	buildLadder("openai-codex", "openai-codex/gpt-5.6-spark").includes(
 		"single-model session",
 	),
 );
@@ -303,14 +251,14 @@ check(
 // renderRungs: numbering happens at render time, so a slice renumbers from 1.
 check(
 	"renderRungs numbers from 1",
-	renderRungs(CATALOGS["qwen-token-plan"].rungs).startsWith(
-		"1. `qwen-token-plan/qwen3.8-max` —",
+	renderRungs(CATALOGS["openai-codex"].rungs).startsWith(
+		"1. `openai-codex/gpt-5.6-sol` —",
 	),
 );
 check(
 	"renderRungs renumbers a slice from 1",
-	renderRungs(CATALOGS["qwen-token-plan"].rungs.slice(1)).startsWith(
-		"1. `qwen-token-plan/qwen3.7-max` —",
+	renderRungs(CATALOGS["openai-codex"].rungs.slice(1)).startsWith(
+		"1. `openai-codex/gpt-5.6-terra` —",
 	),
 );
 
@@ -326,15 +274,15 @@ for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	);
 }
 check(
-	"CATALOGS is exactly {openai-codex, qwen-token-plan} — update deliberately when auth changes",
-	Object.keys(CATALOGS).sort().join(",") === "openai-codex,qwen-token-plan",
+	"CATALOGS is exactly {openai-codex} — update deliberately when auth changes",
+	Object.keys(CATALOGS).sort().join(",") === "openai-codex",
 );
 
-// Both surviving providers are three-rung, so `mid` is required rather than
-// optional. Slicing handles any rung count mechanically, but a two-rung
-// catalog still cannot carry the doctrine unchanged — its floor clause would
-// name a `mid` the provider does not have. These guards pin that: a future
-// two-rung provider must adapt the doctrine, NOT invent a `mid`.
+// Every catalog here is three-rung, so `mid` is required rather than optional.
+// Slicing handles any rung count mechanically, but a two-rung catalog still
+// cannot carry the doctrine unchanged — its floor clause would name a `mid`
+// the provider does not have. These guards pin that: a future two-rung
+// provider must adapt the doctrine, NOT invent a `mid`.
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
 		`${provider}: defines mid (every catalog here is three-rung)`,
@@ -377,86 +325,71 @@ check(
 	"composed codex appends the Sol catalog",
 	codexRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`"),
 );
-check(
-	"composed codex appends no qwen catalog",
-	!codexRun.result.systemPrompt.includes("qwen3.8-max"),
-);
 
-const qwenRun = await runHandler({ provider: "qwen-token-plan" });
-check(
-	"composed qwen appends the Qwen catalog",
-	qwenRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max`"),
-);
-check(
-	"composed qwen appends no codex catalog",
-	!qwenRun.result.systemPrompt.includes("gpt-5.6-sol"),
-);
-
-const deepseekRun = await runHandler({
-	provider: "qwen-token-plan",
-	id: "deepseek-v4-flash-0731",
+const nonRungRun = await runHandler({
+	provider: "openai-codex",
+	id: "gpt-5.6-spark",
 });
 check(
 	"composed non-rung session injects the directive",
-	deepseekRun.result.systemPrompt.includes("single-model session"),
+	nonRungRun.result.systemPrompt.includes("single-model session"),
 );
 check(
 	"composed non-rung session injects no ladder",
-	!deepseekRun.result.systemPrompt.includes("qwen3.8-max"),
+	!nonRungRun.result.systemPrompt.includes("gpt-5.6-sol"),
 );
 
 const rungRun = await runHandler({
-	provider: "qwen-token-plan",
-	id: "qwen3.8-max",
+	provider: "openai-codex",
+	id: "gpt-5.6-sol",
 });
 check(
 	"composed top-rung session injects the full ladder",
-	rungRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.8-max`") &&
+	rungRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`") &&
 		rungRun.result.systemPrompt.includes(
 			"This ladder lists 3 rungs, strongest first",
 		),
 );
 check(
 	"mid-session switch swaps the injection",
-	deepseekRun.result.systemPrompt !== rungRun.result.systemPrompt,
+	nonRungRun.result.systemPrompt !== rungRun.result.systemPrompt,
 );
 
 const midRun = await runHandler({
-	provider: "qwen-token-plan",
-	id: "qwen3.7-max",
+	provider: "openai-codex",
+	id: "gpt-5.6-terra",
 });
 check(
 	"composed mid session injects the sliced ladder",
-	midRun.result.systemPrompt.includes("`qwen-token-plan/qwen3.7-max`") &&
+	midRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-terra`") &&
 		midRun.result.systemPrompt.includes(
 			"This ladder lists 2 rungs, strongest first",
 		),
 );
 check(
 	"composed mid session hides the top rung",
-	!midRun.result.systemPrompt.includes("qwen3.8-max"),
+	!midRun.result.systemPrompt.includes("gpt-5.6-sol"),
 );
 
 const cheapRun = await runHandler({
-	provider: "qwen-token-plan",
-	id: "qwen3.6-flash",
+	provider: "openai-codex",
+	id: "gpt-5.6-luna",
 });
 check(
 	"composed cheapest session injects the directive",
 	cheapRun.result.systemPrompt.includes("single-model session") &&
-		!cheapRun.result.systemPrompt.includes("qwen3.8-max") &&
-		!cheapRun.result.systemPrompt.includes("qwen3.7-max"),
+		!cheapRun.result.systemPrompt.includes("gpt-5.6-sol") &&
+		!cheapRun.result.systemPrompt.includes("gpt-5.6-terra"),
 );
 
 const prefixedRungRun = await runHandler({
-	provider: "qwen-token-plan",
-	id: "qwen-token-plan/qwen3.8-max",
+	provider: "openai-codex",
+	id: "openai-codex/gpt-5.6-sol",
 });
 check(
 	"composed prefixed rung id injects the ladder, not the directive",
-	prefixedRungRun.result.systemPrompt.includes(
-		"`qwen-token-plan/qwen3.8-max`",
-	) && !prefixedRungRun.result.systemPrompt.includes("single-model session"),
+	prefixedRungRun.result.systemPrompt.includes("`openai-codex/gpt-5.6-sol`") &&
+		!prefixedRungRun.result.systemPrompt.includes("single-model session"),
 );
 
 // Composed path for an uncurated provider. With a live model id the handler
@@ -475,8 +408,7 @@ check(
 );
 check(
 	"composed uncurated session injects no catalog rung",
-	!uncuratedRun.result.systemPrompt.includes("gpt-5.6-sol") &&
-		!uncuratedRun.result.systemPrompt.includes("qwen3.8-max"),
+	!uncuratedRun.result.systemPrompt.includes("gpt-5.6-sol"),
 );
 
 const uncuratedNoIdRun = await runHandler({ provider: "deepseek" });
@@ -486,78 +418,47 @@ check(
 );
 
 check(
-	"qwen-token-plan rung refs stay byte-identical",
-	JSON.stringify(CATALOGS["qwen-token-plan"].rungs.map((r) => r.ref)) ===
+	"openai-codex rung refs stay byte-identical",
+	JSON.stringify(CATALOGS["openai-codex"].rungs.map((r) => r.ref)) ===
 		JSON.stringify([
-			"qwen-token-plan/qwen3.8-max",
-			"qwen-token-plan/qwen3.7-max",
-			"qwen-token-plan/qwen3.6-flash",
+			"openai-codex/gpt-5.6-sol",
+			"openai-codex/gpt-5.6-terra",
+			"openai-codex/gpt-5.6-luna",
 		]),
 );
 check(
-	"qwen-token-plan rung texts stay byte-identical",
-	JSON.stringify(CATALOGS["qwen-token-plan"].rungs.map((r) => r.text)) ===
+	"openai-codex rung texts stay byte-identical",
+	JSON.stringify(CATALOGS["openai-codex"].rungs.map((r) => r.text)) ===
 		JSON.stringify([
-			"`qwen-token-plan/qwen3.8-max` — strongest: newest generation and the `max` tier. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-			"`qwen-token-plan/qwen3.7-max` — the `max` tier of the previous generation. Use for ordinary review and prose-driven implementation.",
-			"`qwen-token-plan/qwen3.6-flash` — the `flash` tier: cheap and fast. Use for bulk implementation and mechanical work.",
+			"`openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			"`openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
+			"`openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
 		]),
-);
-
-// Entitlement guard. `GET /compatible-mode/v1/models` on the live key (verified
-// 2026-07-30) grants six text models; pi's bundled catalog lists fifteen. These
-// nine are offered by pi's /model picker but are NOT on the plan and fail at the
-// API, so the ladder must never name one. This is the assertion that catches a
-// future edit that "helpfully" copies a rung from pi's catalog.
-const UNENTITLED = [
-	"qwen3.6-plus",
-	"glm-5.1",
-	"glm-5",
-	"deepseek-v4-flash",
-	"deepseek-v3.2",
-	"kimi-k2.7-code",
-	"kimi-k2.6",
-	"kimi-k2.5",
-	"MiniMax-M2.5",
-];
-for (const model of UNENTITLED) {
-	check(`qwen names no unentitled model: ${model}`, !qwen.includes(model));
-}
-
-// Entitled but deliberately excluded: neither glm-5.2 nor deepseek-v4-pro can be
-// ranked against the Qwen rungs from any published source. glm-5.2 was also the
-// zai top rung while zai was authenticated here; that reason expired with zai,
-// the ranking one did not — so this guard stays.
-check("qwen omits glm-5.2 despite entitlement", !qwen.includes("glm-5.2"));
-check(
-	"qwen omits deepseek-v4-pro despite entitlement",
-	!qwen.includes("deepseek-v4-pro"),
 );
 
 // Single-model directive: a session whose live model is not one of the
-// provider's rungs gets the directive instead of the ladder. The default
-// session model deepseek-v4-flash-0731 is the case this exists for. A session
-// on the CHEAPEST rung gets the same directive — one rung cannot be ranked.
-const directive = buildLadder("qwen-token-plan", "deepseek-v4-flash-0731");
+// provider's rungs gets the directive instead of the ladder. A session on the
+// CHEAPEST rung gets the same directive — one rung cannot be ranked.
+const directive = buildLadder("openai-codex", "gpt-5.6-spark");
 check(
 	"non-rung model gets the single-model directive",
 	directive.includes("single-model session"),
 );
 check(
 	"directive names the session model",
-	directive.includes("`qwen-token-plan/deepseek-v4-flash-0731`"),
+	directive.includes("`openai-codex/gpt-5.6-spark`"),
 );
 check(
 	"directive says pass the session model on every dispatch",
 	directive.includes(
-		"pass `model: qwen-token-plan/deepseek-v4-flash-0731` on every dispatch",
+		"pass `model: openai-codex/gpt-5.6-spark` on every dispatch",
 	),
 );
 check(
 	"directive contains no rung id",
-	!directive.includes("qwen3.8-max") &&
-		!directive.includes("qwen3.7-max") &&
-		!directive.includes("qwen3.6-flash"),
+	!directive.includes("gpt-5.6-sol") &&
+		!directive.includes("gpt-5.6-terra") &&
+		!directive.includes("gpt-5.6-luna"),
 );
 check(
 	"directive contains no doctrine phrase",
@@ -565,38 +466,30 @@ check(
 		!directive.includes("mid-tier floor"),
 );
 check(
-	"deepseek-v4-pro is also non-rung",
-	buildLadder("qwen-token-plan", "deepseek-v4-pro").includes(
-		"single-model session",
-	),
-);
-check(
 	"the cheapest rung gets the single-model directive",
-	buildLadder("qwen-token-plan", "qwen3.6-flash").includes(
-		"single-model session",
-	),
+	buildLadder("openai-codex", "gpt-5.6-luna").includes("single-model session"),
 );
 check(
 	"cheapest-rung directive names the cheapest rung",
-	buildLadder("qwen-token-plan", "qwen3.6-flash").includes(
-		"`qwen-token-plan/qwen3.6-flash`",
+	buildLadder("openai-codex", "gpt-5.6-luna").includes(
+		"`openai-codex/gpt-5.6-luna`",
 	),
 );
 check(
 	"the mid rung gets a sliced ladder, not the directive",
-	buildLadder("qwen-token-plan", "qwen3.7-max").includes(
+	buildLadder("openai-codex", "gpt-5.6-terra").includes(
 		"This ladder lists 2 rungs, strongest first",
 	),
 );
 check(
 	"a top-rung model still gets the ladder",
-	buildLadder("qwen-token-plan", "qwen3.8-max").includes(
-		"`qwen-token-plan/qwen3.8-max`",
+	buildLadder("openai-codex", "gpt-5.6-sol").includes(
+		"`openai-codex/gpt-5.6-sol`",
 	),
 );
 check(
 	"a missing model id still gets the ladder",
-	buildLadder("qwen-token-plan").includes("qwen3.8-max"),
+	buildLadder("openai-codex").includes("gpt-5.6-sol"),
 );
 
 // Rung shape consistency: one entry per rung, each ref appearing in its own
@@ -625,24 +518,6 @@ for (const provider of Object.keys(CATALOGS)) {
 		check(`${provider}: names no ${other} model`, !ladder.includes(`${other}/`));
 	}
 }
-
-// Sourced claims: Qwen publishes generation and tier naming, nothing more. The
-// four generic guards that used to be restated here for qwen alone — no Sonnet
-// comparison, no `mid-tier model` class, no categorical review — now run over
-// every catalog in the invariants loop near the end of this file.
-
-// The console's promotional badges on qwen3.8-max-preview are explicitly
-// limited-time. A credit-cost claim injected into every system prompt would go
-// stale silently, so the rungs must carry none of it — the module comment and
-// pi/README.md hold it instead, where a human reads it. The preview itself is
-// not ranked: the GA supersedes it, and the ladder names no preview.
-check(
-	"qwen encodes no limited-time credit pricing",
-	!qwen.includes("Boost") &&
-		!qwen.includes("10x") &&
-		!qwen.includes("20%") &&
-		!qwen.includes("discount"),
-);
 
 const orRun = await runHandler("openrouter");
 check("composed uncurated provider leaves the prompt untouched", !orRun.result);
@@ -679,7 +554,7 @@ check(
 
 // Doctrine and sourced-claim invariants that hold for EVERY catalog, asserted
 // generically rather than per provider. The per-provider copies this replaces
-// named zai and minimax only, so codex and qwen were never checked against the
+// named zai and minimax only, so codex was never checked against the
 // rejected `mid-tier model` draft or the categorical-review pairing at all —
 // the duplication was hiding a coverage gap, not adding coverage.
 for (const provider of Object.keys(CATALOGS)) {
@@ -723,8 +598,8 @@ for (const provider of Object.keys(CATALOGS)) {
 	);
 	// Sourced claims only. The one cross-vendor comparison this repo ever carried
 	// was glm-4.7 as Sonnet-comparable, sourced from Z.ai's own positioning, and
-	// it left with zai. Neither surviving vendor publishes an equivalent, so no
-	// catalog here may name another vendor's model. Do not restore it from recall.
+	// it left with zai. No catalog here may name another vendor's model. Do not
+	// restore it from recall.
 	check(
 		`${provider}: claims no Sonnet-class capability`,
 		!ladder.includes("Sonnet"),

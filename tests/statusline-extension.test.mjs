@@ -1,6 +1,6 @@
 // Assembled-path tests for pi/extensions/statusline.ts's DEFAULT EXPORT —
 // the block that wires state, event handlers, and the footer factory.
-// Every other extension (flow-skills, model-ladder, qwen-catalog) drives
+// Every other extension (flow-skills, model-ladder) drives
 // its default export through a fake `pi`; the statusline once shipped with
 // green unit tests and a broken assembled path, so this file closes that
 // gap for it too.
@@ -10,7 +10,7 @@
 // dynamic `import("@earendil-works/pi-tui")` cannot resolve under bare node
 // (no jiti, no node_modules in this repo), so a fake is injected through
 // the `StatuslineDeps.tui` seam. No network: the harness model's provider
-// is `qwen-token-plan`, which refreshQuota short-circuits to
+// is `openrouter`, which refreshQuota short-circuits to
 // `{ kind: "none" }` before any fetch.
 // Run: node tests/statusline-extension.test.mjs
 // tier: pi
@@ -35,7 +35,10 @@ const fakeTui = {
 	truncateToWidth: (s, w) => s.slice(0, w),
 };
 
-const assistantEntry = (usage) => ({ type: "message", message: { role: "assistant", usage } });
+const assistantEntry = (usage) => ({
+	type: "message",
+	message: { role: "assistant", usage },
+});
 
 // One activated extension instance. Stubs exactly what the default export
 // touches: pi.on / pi.getThinkingLevel / pi.exec; ctx.model /
@@ -74,13 +77,24 @@ async function makeHarness() {
 	const ctx = {
 		// NOT one of {openai-codex, deepseek}: refreshQuota must take its
 		// no-network early return.
-		model: { provider: "qwen-token-plan", id: "qwen-token-plan/qwen3.8-max", name: "Qwen3.8 Max" },
+		model: {
+			provider: "openrouter",
+			id: "openrouter/test-model",
+			name: "Test Model",
+		},
 		sessionManager: { getEntries: () => entries, getBranch: () => branch },
 		getContextUsage: () => undefined,
-		ui: { setFooter: (f) => { factory = f; } },
+		ui: {
+			setFooter: (f) => {
+				factory = f;
+			},
+		},
 	};
 	const theme = { fg: (_slot, text) => text }; // identity painter: painted == plain
-	const footerData = { getGitBranch: () => "main", onBranchChange: () => () => {} };
+	const footerData = {
+		getGitBranch: () => "main",
+		onBranchChange: () => () => {},
+	};
 	// pi's dock as the footer sees it through `tui.children` (verified against
 	// @earendil-works/pi-coding-agent 0.84.1): a flat list whose last two
 	// entries are the belowEditor widget container and the footer container.
@@ -89,7 +103,10 @@ async function makeHarness() {
 	// itself rather than being handed its own position.
 	const widgetContainerBelow = { children: [] };
 	const footerContainer = { children: [] };
-	const tui = { requestRender: () => {}, children: [widgetContainerBelow, footerContainer] };
+	const tui = {
+		requestRender: () => {},
+		children: [widgetContainerBelow, footerContainer],
+	};
 	const footers = [];
 	return {
 		handlers,
@@ -114,7 +131,9 @@ async function makeHarness() {
 		},
 		// A rewind: the append-only log is untouched (real pi never removes
 		// entries), but the active branch narrows to a prefix/subset.
-		rewindBranch: (b) => { branch = b; },
+		rewindBranch: (b) => {
+			branch = b;
+		},
 		// Emits session_start, then instantiates the footer the handler
 		// registered via ctx.ui.setFooter — the assembled render path.
 		startSession: async () => {
@@ -129,16 +148,28 @@ async function makeHarness() {
 		setWidgetAbove: (shown) => {
 			widgetContainerBelow.children = shown ? [{ render: () => ["fleet"] }] : [];
 		},
-		dispose: () => { for (const f of footers) f.dispose(); },
+		dispose: () => {
+			for (const f of footers) f.dispose();
+		},
 	};
 }
 
-const EVENTS = ["thinking_level_select", "model_select", "message_start", "session_start", "turn_end", "session_tree"];
+const EVENTS = [
+	"thinking_level_select",
+	"model_select",
+	"message_start",
+	"session_start",
+	"turn_end",
+	"session_tree",
+];
 
 check("default export is a function", typeof statusline === "function");
 {
 	const h = await makeHarness();
-	check("activation registers all six statusline handlers", EVENTS.every((e) => typeof h.handlers[e] === "function"));
+	check(
+		"activation registers all six statusline handlers",
+		EVENTS.every((e) => typeof h.handlers[e] === "function"),
+	);
 	h.dispose(); // no footer started — a no-op, kept for symmetry
 }
 
@@ -151,20 +182,45 @@ check("default export is a function", typeof statusline === "function");
 	const footer = await h.startSession();
 	check(
 		"session_start installs a footer with render/dispose/invalidate",
-		typeof footer.render === "function" && typeof footer.dispose === "function" && typeof footer.invalidate === "function",
+		typeof footer.render === "function" &&
+			typeof footer.dispose === "function" &&
+			typeof footer.invalidate === "function",
 	);
 	const before = footer.render(120);
 	check(
 		"footer renders branch, changes, model, and effort",
-		before.some((l) => l.includes("⎇ main") && l.includes("(+3,-1)") && l.includes("Qwen3.8 Max, high")),
+		before.some(
+			(l) =>
+				l.includes("⎇ main") &&
+				l.includes("(+3,-1)") &&
+				l.includes("Test Model, high"),
+		),
 	);
-	check("no stats row while the session has no token usage", !before.some((l) => l.includes("↑")));
+	check(
+		"no stats row while the session has no token usage",
+		!before.some((l) => l.includes("↑")),
+	);
 
-	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
-	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	h.setEntries([
+		assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 }),
+	]);
+	await h.handlers.turn_end(
+		{
+			message: {
+				usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 },
+			},
+		},
+		h.ctx,
+	);
 	const after = footer.render(120);
-	check("turn_end shows session totals in the stats row", after.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")));
-	check("turn_end shows the per-turn cache-hit rate", after.some((l) => l.includes("(turn 90.0%)")));
+	check(
+		"turn_end shows session totals in the stats row",
+		after.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")),
+	);
+	check(
+		"turn_end shows the per-turn cache-hit rate",
+		after.some((l) => l.includes("(turn 90.0%)")),
+	);
 	h.dispose();
 }
 
@@ -177,25 +233,52 @@ check("default export is a function", typeof statusline === "function");
 {
 	const h = await makeHarness();
 	const footer = await h.startSession();
-	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
-	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	h.setEntries([
+		assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 }),
+	]);
+	await h.handlers.turn_end(
+		{
+			message: {
+				usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 },
+			},
+		},
+		h.ctx,
+	);
 
 	const bare = footer.render(120);
-	check("no widget above: the bar opens on its first content line", bare[0] !== "");
-	check("no widget above: precondition, the bar has a main row and a stats row", bare.length === 2);
+	check(
+		"no widget above: the bar opens on its first content line",
+		bare[0] !== "",
+	);
+	check(
+		"no widget above: precondition, the bar has a main row and a stats row",
+		bare.length === 2,
+	);
 
 	h.setWidgetAbove(true);
 	const spaced = footer.render(120);
 	check("a widget above opens a blank line over the bar", spaced[0] === "");
-	check("the blank line is added, not substituted for content", spaced.length === bare.length + 1);
-	check("the bar's own content is untouched by the blank line", spaced.slice(1).join("\n") === bare.join("\n"));
-	check("only one blank line is opened, not one per rendered row", spaced.filter((l) => l === "").length === 1);
+	check(
+		"the blank line is added, not substituted for content",
+		spaced.length === bare.length + 1,
+	);
+	check(
+		"the bar's own content is untouched by the blank line",
+		spaced.slice(1).join("\n") === bare.join("\n"),
+	);
+	check(
+		"only one blank line is opened, not one per rendered row",
+		spaced.filter((l) => l === "").length === 1,
+	);
 	check("the blank line carries no padding of its own", spaced[0].length === 0);
 
 	// Live, without remounting: the FleetView clears itself the moment its last
 	// agent finishes, and the bar has to close the gap on the very next frame.
 	h.setWidgetAbove(false);
-	check("the blank line is dropped again when the widget clears", footer.render(120).join("\n") === bare.join("\n"));
+	check(
+		"the blank line is dropped again when the widget clears",
+		footer.render(120).join("\n") === bare.join("\n"),
+	);
 	h.dispose();
 }
 
@@ -210,23 +293,57 @@ check("default export is a function", typeof statusline === "function");
 {
 	const h = await makeHarness();
 	const footer = await h.startSession();
-	h.setEntries([assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 })]);
-	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
-	check("precondition: turn CH visible after turn_end", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+	h.setEntries([
+		assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 }),
+	]);
+	await h.handlers.turn_end(
+		{
+			message: {
+				usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 },
+			},
+		},
+		h.ctx,
+	);
+	check(
+		"precondition: turn CH visible after turn_end",
+		footer.render(120).some((l) => l.includes("(turn 90.0%)")),
+	);
 
 	await h.handlers.message_start({ message: { role: "assistant" } });
-	check("an assistant message_start keeps the turn CH", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+	check(
+		"an assistant message_start keeps the turn CH",
+		footer.render(120).some((l) => l.includes("(turn 90.0%)")),
+	);
 
 	await h.handlers.message_start({ message: { role: "user" } });
 	const afterUser = footer.render(120);
-	check("a user message_start clears the stale turn CH", !afterUser.some((l) => l.includes("(turn"))); // RED
-	check("session totals survive the per-turn reset", afterUser.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")));
+	check(
+		"a user message_start clears the stale turn CH",
+		!afterUser.some((l) => l.includes("(turn")),
+	); // RED
+	check(
+		"session totals survive the per-turn reset",
+		afterUser.some((l) => l.includes("↑300 ↓60 R900 W50 CH72.0%")),
+	);
 
-	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
-	check("the next turn_end restores a turn CH", footer.render(120).some((l) => l.includes("(turn 90.0%)")));
+	await h.handlers.turn_end(
+		{
+			message: {
+				usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 },
+			},
+		},
+		h.ctx,
+	);
+	check(
+		"the next turn_end restores a turn CH",
+		footer.render(120).some((l) => l.includes("(turn 90.0%)")),
+	);
 
 	const restarted = await h.startSession();
-	check("a restarted session does not show the old session's turn CH", !restarted.render(120).some((l) => l.includes("(turn"))); // RED
+	check(
+		"a restarted session does not show the old session's turn CH",
+		!restarted.render(120).some((l) => l.includes("(turn")),
+	); // RED
 	h.dispose();
 }
 
@@ -237,11 +354,19 @@ check("default export is a function", typeof statusline === "function");
 // input/cacheRead/output and hid the whole row.
 {
 	const h = await makeHarness();
-	h.setEntries([assistantEntry({ input: 0, output: 0, cacheRead: 0, cacheWrite: 500 })]);
+	h.setEntries([
+		assistantEntry({ input: 0, output: 0, cacheRead: 0, cacheWrite: 500 }),
+	]);
 	const footer = await h.startSession();
 	const lines = footer.render(120);
-	check("cacheWrite-only usage still shows the stats row", lines.some((l) => l.includes("W500"))); // RED
-	check("cacheWrite-only stats row renders the full line", lines.some((l) => l.includes("↑0 W500 CH0.0%"))); // RED
+	check(
+		"cacheWrite-only usage still shows the stats row",
+		lines.some((l) => l.includes("W500")),
+	); // RED
+	check(
+		"cacheWrite-only stats row renders the full line",
+		lines.some((l) => l.includes("↑0 W500 CH0.0%")),
+	); // RED
 	h.dispose();
 }
 
@@ -264,12 +389,21 @@ check("default export is a function", typeof statusline === "function");
 			model: { provider, id: `${provider}/m`, name: "M" },
 			sessionManager: { getEntries: () => [], getBranch: () => [] },
 			getContextUsage: () => undefined,
-			ui: { setFooter: (f) => { factory = f; } },
+			ui: {
+				setFooter: (f) => {
+					factory = f;
+				},
+			},
 		};
 		const tui = { renders: 0, requestRender: null };
-		tui.requestRender = () => { tui.renders++; };
+		tui.requestRender = () => {
+			tui.renders++;
+		};
 		const theme = { fg: (_slot, text) => text };
-		const footerData = { getGitBranch: () => null, onBranchChange: () => () => {} };
+		const footerData = {
+			getGitBranch: () => null,
+			onBranchChange: () => () => {},
+		};
 		return {
 			tui,
 			mount: async () => {
@@ -287,14 +421,20 @@ check("default export is a function", typeof statusline === "function");
 
 	const beforeStale = b.tui.renders;
 	await h.handlers.model_select({ model: { provider: "yet-another" } });
-	check("stale dispose does not kill the fresh footer's render handle", b.tui.renders > beforeStale);
+	check(
+		"stale dispose does not kill the fresh footer's render handle",
+		b.tui.renders > beforeStale,
+	);
 
 	// The non-stale path: B's OWN dispose must still clear the handle it
 	// owns, or the guard could be satisfied by simply never clearing at all.
 	footerB.dispose();
 	const beforeOwn = b.tui.renders;
 	await h.handlers.model_select({ model: { provider: "one-more" } });
-	check("the current footer's own dispose still clears its render handle", b.tui.renders === beforeOwn);
+	check(
+		"the current footer's own dispose still clears its render handle",
+		b.tui.renders === beforeOwn,
+	);
 }
 
 // ---- Task 7: session_tree must refresh both stats from current state ----
@@ -319,18 +459,36 @@ check("default export is a function", typeof statusline === "function");
 	const h = await makeHarness();
 	// Session so far: two assistant messages. Sums to input=500 output=60
 	// cacheRead=900 cacheWrite=50 -> CH 900/(500+900+50) = 62.1%.
-	const firstMessage = assistantEntry({ input: 200, output: 0, cacheRead: 0, cacheWrite: 0 });
-	const secondMessage = assistantEntry({ input: 300, output: 60, cacheRead: 900, cacheWrite: 50 });
+	const firstMessage = assistantEntry({
+		input: 200,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+	});
+	const secondMessage = assistantEntry({
+		input: 300,
+		output: 60,
+		cacheRead: 900,
+		cacheWrite: 50,
+	});
 	h.setEntries([firstMessage, secondMessage]);
 	const footer = await h.startSession();
 	// turn_end's own usage argument (independent of the entries above, same
 	// as every other turn_end call in this file): 900/(100+900) = 90.0%.
-	await h.handlers.turn_end({ message: { usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 } } }, h.ctx);
+	await h.handlers.turn_end(
+		{
+			message: {
+				usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0 },
+			},
+		},
+		h.ctx,
+	);
 
 	const before = footer.render(120);
 	check(
 		"precondition: pre-rewind footer shows the full session total and turn CH",
-		before.some((l) => l.includes("↑500 ↓60 R900 W50 CH62.1%")) && before.some((l) => l.includes("(turn 90.0%)")),
+		before.some((l) => l.includes("↑500 ↓60 R900 W50 CH62.1%")) &&
+			before.some((l) => l.includes("(turn 90.0%)")),
 	);
 
 	// Simulate a rewind that discards the second (last) assistant message:
@@ -344,7 +502,9 @@ check("default export is a function", typeof statusline === "function");
 	if (hasHandler) {
 		await h.handlers.session_tree({}, h.ctx);
 	} else {
-		console.log("note - session_tree handler missing; skipped behavioral drivers below to avoid an uninformative TypeError");
+		console.log(
+			"note - session_tree handler missing; skipped behavioral drivers below to avoid an uninformative TypeError",
+		);
 	}
 
 	const after = footer.render(120);
@@ -352,7 +512,9 @@ check("default export is a function", typeof statusline === "function");
 	// -> buildStatsLine renders exactly "↑200" (no ↓/R/W/CH: all three are 0).
 	check(
 		"session_tree drops the discarded turn's session total (500 -> 200)",
-		hasHandler && after.some((l) => l.includes("↑200")) && !after.some((l) => l.includes("↑500")),
+		hasHandler &&
+			after.some((l) => l.includes("↑200")) &&
+			!after.some((l) => l.includes("↑500")),
 	);
 	check(
 		"session_tree clears the discarded turn's cache-hit percentage",
@@ -384,7 +546,11 @@ check("default export is a function", typeof statusline === "function");
 		model: { provider: "yet-another", id: "yet-another/m", name: "M" },
 		sessionManager: { getEntries: () => [], getBranch: () => [] },
 		getContextUsage: () => undefined,
-		ui: { setFooter: (f) => { factory = f; } },
+		ui: {
+			setFooter: (f) => {
+				factory = f;
+			},
+		},
 	};
 	let factory = null;
 	await h.handlers.session_start({}, ctx);
@@ -397,7 +563,10 @@ check("default export is a function", typeof statusline === "function");
 		},
 	};
 	const theme = { fg: (_slot, text) => text };
-	const footerData = { getGitBranch: () => null, onBranchChange: () => () => {} };
+	const footerData = {
+		getGitBranch: () => null,
+		onBranchChange: () => () => {},
+	};
 
 	const originalSetInterval = global.setInterval;
 	const captured = [];
@@ -413,14 +582,20 @@ check("default export is a function", typeof statusline === "function");
 		global.setInterval = originalSetInterval;
 	}
 
-	check("footer mount captured exactly poll + tick intervals", captured.length === 2);
+	check(
+		"footer mount captured exactly poll + tick intervals",
+		captured.length === 2,
+	);
 	// Select tick by its OWN interval (TICK_MS = 30_000, vs poll's 60_000)
 	// rather than by capture position: picking captured[1] would silently
 	// start testing poll -- whose promise chain already .catch()es -- if the
 	// two setInterval calls were ever reordered, and the check would then
 	// pass no matter what tick does.
 	const tickEntries = captured.filter((c) => c.ms === 30_000);
-	check("exactly one captured interval runs on the 30s tick clock", tickEntries.length === 1);
+	check(
+		"exactly one captured interval runs on the 30s tick clock",
+		tickEntries.length === 1,
+	);
 	const tickCallback = tickEntries[0].fn;
 
 	let threw = false;
@@ -429,8 +604,14 @@ check("default export is a function", typeof statusline === "function");
 	} catch {
 		threw = true;
 	}
-	check("tick's throwing requestRender does not propagate out of the interval callback", !threw);
-	check("tick actually called requestRender (so the swallow is not vacuous)", renderCalls === 1);
+	check(
+		"tick's throwing requestRender does not propagate out of the interval callback",
+		!threw,
+	);
+	check(
+		"tick actually called requestRender (so the swallow is not vacuous)",
+		renderCalls === 1,
+	);
 
 	footer.dispose();
 	h.dispose();
