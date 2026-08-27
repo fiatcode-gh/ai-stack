@@ -229,6 +229,11 @@ check("statsline full adds turn CH in parens", buildStatsLine(st, turnSt) === "�
 check("statsline compact adds terse turn CH", buildStatsLine(st, turnSt, true) === "↑300 ↓60 R900 W50 CH72% T90%");
 check("statsline turn with null hitRate adds no turn part", buildStatsLine(st, { input: 0, output: 5, cacheRead: 0, cacheWrite: 0, hitRate: null }) === "↑300 ↓60 R900 W50 CH72.0%");
 check("statsline turn CH shows even when session CH is absent", buildStatsLine({ input: 100, output: 0, cacheRead: 0, cacheWrite: 50, hitRate: null }, turnSt) === "↑100 W50 (turn 90.0%)");
+// A provider that reports no cache fields at all (e.g. ollama-cloud) yields a
+// 0.0 turn hitRate on real input — "no data", not "0% hit". The turn segment
+// hides, mirroring the session CH gate on cache activity.
+check("statsline omits turn when turn has no cache data", buildStatsLine(st, { input: 500, output: 20, cacheRead: 0, cacheWrite: 0, hitRate: 0 }) === "↑300 ↓60 R900 W50 CH72.0%");
+check("statsline compact omits turn when turn has no cache data", buildStatsLine(st, { input: 500, output: 20, cacheRead: 0, cacheWrite: 0, hitRate: 0 }, true) === "↑300 ↓60 R900 W50 CH72%");
 
 // parseCodexUsage — codex reports percent CONSUMED (flip to remaining) and
 // reset_at in epoch SECONDS (convert to ms). The Plus plan exposes a single

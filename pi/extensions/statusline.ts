@@ -496,7 +496,11 @@ export function buildStatsLine(s: TokenStats, turn: TokenStats | null = null, co
 	if ((s.cacheRead > 0 || s.cacheWrite > 0) && s.hitRate !== null) {
 		parts.push(`CH${compact ? Math.round(s.hitRate) : s.hitRate.toFixed(1)}%`);
 	}
-	if (turn && turn.hitRate !== null) {
+	// Same gate as the session CH segment above: a provider that reports no
+	// cache fields at all (e.g. ollama-cloud) yields hitRate 0.0 on real input —
+	// "no data", not "0% hit" — so the turn segment hides instead of reading
+	// as a genuine miss.
+	if (turn && (turn.cacheRead > 0 || turn.cacheWrite > 0) && turn.hitRate !== null) {
 		parts.push(compact ? `T${Math.round(turn.hitRate)}%` : `(turn ${turn.hitRate.toFixed(1)}%)`);
 	}
 	return parts.join(" ");
