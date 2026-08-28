@@ -63,7 +63,7 @@ Every rule gets exactly one home; other files point to it instead of restating. 
 | `SKILL.md` | 3,078 w | ~700 w | Steps survive as short rules. The insertion-point logic (Step 5b), the env-var check, the date/timezone rule, and the diff-and-confirm step all stay — without their justification essays. Step 4's tag table and archetype list become a pointer to `page-archetypes.md`. |
 | `voice.md` | 2,636 w | ~550 w | Rewritten around decisions 2–5. The sub-bullet role taxonomy, default orderings, bundling tests, and multi-part-intro trap shrink to a few lines — the hard cap does the work they used to do. A few verbatim good examples stay. |
 | `conventions.md` | 1,028 w | ~450 w | All rules kept: never commit/sync, 2-space indentation, headings house style (now the single home for it), scan exclusions, AI-stock phrase blocklist, backtick-literal links, pattern substance bar. The retired `#NN` rule paragraph and Logseq history are deleted. |
-| `page-archetypes.md` | 1,475 w | ~300 w | Scaffolds and tone notes deleted. What remains: one table — archetype, when to use it, tag prefix + lead-line pattern, and an exemplar page in the graph to mimic (Project/Service → `OpenClaw.md`, How-to → `Logseq Sync Using Git.md`, Evaluation → `Hermes Agent.md`, Person → `Jimmy.md`, stub → `Fedora Kinoite.md`, capture → `Inbox.md`). The real graph is the template; the skill already requires reading the closest pages before creating one. File naming and casing rules stay here as their single home. |
+| `page-archetypes.md` | 1,475 w | ~300 w | Scaffolds and tone notes deleted. What remains: one table — archetype, when to use it, tag prefix + lead-line pattern, and an exemplar page in the graph to mimic (Project/Service → `Authelia.md`, How-to → `Logseq Sync Using Git.md`, Evaluation → `Hermes Agent.md`, Person → `Jimmy.md`, stub → `Fedora Kinoite.md`, capture → `Inbox.md`). The real graph is the template; the skill already requires reading the closest pages before creating one. File naming and casing rules stay here as their single home. As built: the Project/Service exemplar is `Authelia.md`, not `OpenClaw.md` — review found `OpenClaw.md` and `Server Stack.md` are untagged root pages, so they contradicted the row's tagged lead-line pattern; the row now also notes that roots stay untagged. |
 
 Hard ceiling: no file larger than 850 words (the largest flow skill). Targets above are guidance.
 
@@ -86,6 +86,10 @@ This session, written under the new rules:
   - fix — hard cap of 3 sub-bullets per DONE, each 1–2 plain sentences. plain English only: no aphorisms, no idioms, no AI process narration ("three lenses converged" is out), no severity emoji
   - TODO retrofit old journal days to the new voice once it has proven itself on a few fresh entries
 ```
+
+## As built (2026-08-28)
+
+Final word counts: SKILL.md 847, voice.md 737, conventions.md 441, page-archetypes.md 401 — 2,426 total, down from 8,217. Two small additions beyond the letter of the decisions, both from review rounds: the guard test's emoji check covers near-miss substitutes (🟠🟢✅❌ and the bare ⚠) rather than only the four named emoji, and voice.md's Formatting section points at `conventions.md` for indentation and the banned-phrase list so the write path still surfaces both rules. The sibling sweep also updated three stale section citations in `retrofit/SKILL.md` and aligned its process-bullet rule with decision 4.
 
 ## Success criteria
 

@@ -37,7 +37,7 @@ Each anchor phrase must appear in its home file and in none of the other three. 
 - `tests/journal-update-slim.test.mjs` (create)
 - `shared/skills/journal-update/references/voice.md` (replace content)
 
-- [ ] Write the failing test — create `tests/journal-update-slim.test.mjs` with exactly:
+- [x] Write the failing test — create `tests/journal-update-slim.test.mjs` with exactly:
 
 ```js
 // Guard: journal-update stays slim and plain — word ceilings, no archive
@@ -103,8 +103,8 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] Run it, confirm it fails: `node tests/journal-update-slim.test.mjs` — the word-ceiling check fails (current voice.md is 2,636 words).
-- [ ] Replace the entire content of `shared/skills/journal-update/references/voice.md` with:
+- [x] Run it, confirm it fails: `node tests/journal-update-slim.test.mjs` — the word-ceiling check fails (current voice.md is 2,636 words).
+- [x] Replace the entire content of `shared/skills/journal-update/references/voice.md` with:
 
 ```markdown
 # The user's writing voice — weft graph register
@@ -172,8 +172,8 @@ Phrase a lesson as a plain instruction ("build the reviewer's fix before trustin
 - Group the day under `## [[Project]]` headings; project-less one-offs stay flat at the top. Placement rules live in journal-update's SKILL.md; the heading house style in `conventions.md`.
 ```
 
-- [ ] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` — all green. Also run `node tests/skills-content-guard.test.mjs` — still green.
-- [ ] Commit:
+- [x] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` — all green. Also run `node tests/skills-content-guard.test.mjs` — still green.
+- [x] Commit:
 
 ```bash
 git add tests/journal-update-slim.test.mjs shared/skills/journal-update/references/voice.md
@@ -186,7 +186,7 @@ git commit -m "refactor(weft): rewrite voice.md — plain voice, 3-sub-bullet ca
 - `tests/journal-update-slim.test.mjs` (extend)
 - `shared/skills/journal-update/references/conventions.md` (replace content)
 
-- [ ] Write the failing test — in `tests/journal-update-slim.test.mjs`, add to `FILES`:
+- [x] Write the failing test — in `tests/journal-update-slim.test.mjs`, add to `FILES`:
 
 ```js
 	"references/conventions.md": readFileSync(
@@ -202,8 +202,8 @@ and add to `ANCHORS`:
 	["tab/4-space nesting", "references/conventions.md"],
 ```
 
-- [ ] Run it, confirm it fails: `node tests/journal-update-slim.test.mjs` — the current conventions.md is 1,028 words, over the 850 ceiling.
-- [ ] Replace the entire content of `shared/skills/journal-update/references/conventions.md` with:
+- [x] Run it, confirm it fails: `node tests/journal-update-slim.test.mjs` — the current conventions.md is 1,028 words, over the 850 ceiling.
+- [x] Replace the entire content of `shared/skills/journal-update/references/conventions.md` with:
 
 ```markdown
 # weft skill set — shared conventions
@@ -251,8 +251,8 @@ A bare `[[X]]` renders as a live link and indexes a backlink. When naming the sy
 A new `[[Pattern]]` page needs 2+ sightings, or 1 sighting plus an obviously recurring shape. One sighting in one context is a lesson nested under its DONE bullet, not a page.
 ```
 
-- [ ] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` and `node tests/skills-content-guard.test.mjs` — all green.
-- [ ] Commit:
+- [x] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` and `node tests/skills-content-guard.test.mjs` — all green.
+- [x] Commit:
 
 ```bash
 git add tests/journal-update-slim.test.mjs shared/skills/journal-update/references/conventions.md
@@ -265,7 +265,7 @@ git commit -m "refactor(weft): slim conventions.md — rules keep one home, hist
 - `tests/journal-update-slim.test.mjs` (extend)
 - `shared/skills/journal-update/references/page-archetypes.md` (replace content)
 
-- [ ] Write the failing test — add to `FILES`:
+- [x] Write the failing test — add to `FILES`:
 
 ```js
 	"references/page-archetypes.md": readFileSync(
@@ -280,8 +280,8 @@ and add to `ANCHORS`:
 	["Title Case", "references/page-archetypes.md"],
 ```
 
-- [ ] Run it, confirm it fails: the current file is 1,475 words, over the 850 ceiling.
-- [ ] Replace the entire content of `shared/skills/journal-update/references/page-archetypes.md` with:
+- [x] Run it, confirm it fails: the current file is 1,475 words, over the 850 ceiling.
+- [x] Replace the entire content of `shared/skills/journal-update/references/page-archetypes.md` with:
 
 ```markdown
 # Page archetypes
@@ -319,8 +319,8 @@ Exceptions: top-level projects (`[[Fruit Tracker]]`, `[[Server Stack]]`) take no
 - If nothing fits, don't force an archetype — write the journal bullet and decide next time the topic recurs.
 ```
 
-- [ ] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` and `node tests/skills-content-guard.test.mjs`.
-- [ ] Commit:
+- [x] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` and `node tests/skills-content-guard.test.mjs`.
+- [x] Commit:
 
 ```bash
 git add tests/journal-update-slim.test.mjs shared/skills/journal-update/references/page-archetypes.md
@@ -333,7 +333,7 @@ git commit -m "refactor(weft): page-archetypes.md becomes a pointer table — th
 - `tests/journal-update-slim.test.mjs` (extend)
 - `shared/skills/journal-update/SKILL.md` (replace content)
 
-- [ ] Write the failing test — add to `FILES`:
+- [x] Write the failing test — add to `FILES`:
 
 ```js
 	"SKILL.md": readFileSync(path.join(dir, "SKILL.md"), "utf8"),
@@ -345,8 +345,8 @@ and add to `ANCHORS`:
 	["Asia/Jakarta", "SKILL.md"],
 ```
 
-- [ ] Run it, confirm it fails: the current SKILL.md is 3,078 words (ceiling), and it still contains `without re-reading the diff` (archive-mandate check).
-- [ ] Replace the entire content of `shared/skills/journal-update/SKILL.md` with the following. The `description:` value in the frontmatter is the current file's, copied verbatim and unchanged:
+- [x] Run it, confirm it fails: the current SKILL.md is 3,078 words (ceiling), and it still contains `without re-reading the diff` (archive-mandate check).
+- [x] Replace the entire content of `shared/skills/journal-update/SKILL.md` with the following. The `description:` value in the frontmatter is the current file's, copied verbatim and unchanged:
 
 ```markdown
 ---
@@ -424,8 +424,8 @@ Replace an empty-day stub (`- nothing notable`) instead of leaving it above real
 - Reformatting or deleting existing substantive bullets unless asked.
 ```
 
-- [ ] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` (all four files now guarded) and `node tests/skills-content-guard.test.mjs`.
-- [ ] Commit:
+- [x] Run the tests, confirm they pass: `node tests/journal-update-slim.test.mjs` (all four files now guarded) and `node tests/skills-content-guard.test.mjs`.
+- [x] Commit:
 
 ```bash
 git add tests/journal-update-slim.test.mjs shared/skills/journal-update/SKILL.md
@@ -436,7 +436,7 @@ git commit -m "refactor(weft): slim journal-update SKILL.md — journal is glanc
 
 **Files:** possibly `shared/skills/retrofit/SKILL.md`, `shared/skills/find-todo/SKILL.md`, `shared/skills/memory-update/SKILL.md`, `shared/skills/memory-gc/SKILL.md`, `shared/skills/recall-memory/SKILL.md` — only if a contradiction is found.
 
-- [ ] Check every pointer from the sibling skills into the rewritten references still resolves:
+- [x] Check every pointer from the sibling skills into the rewritten references still resolves:
 
 ```bash
 grep -n "voice.md\|conventions.md\|page-archetypes.md" shared/skills/{retrofit,find-todo,memory-update,memory-gc,recall-memory}/SKILL.md
@@ -444,7 +444,7 @@ grep -n "voice.md\|conventions.md\|page-archetypes.md" shared/skills/{retrofit,f
 
 For each hit that names a section (for example, "Headings" in `conventions.md`, "The lesson bar" in `voice.md`), open the rewritten reference and confirm a section of that name still exists. The rewrites above keep these section names on purpose: `The lesson bar`, `Headings`, `Block indentation`, `Scan exclusions`, `Substance bar`.
 
-- [ ] Grep the siblings for restatements that now contradict the new rules:
+- [x] Grep the siblings for restatements that now contradict the new rules:
 
 ```bash
 grep -rn "reconstruct\|severity\|🔴\|🟡\|sub-bullet role\|em-dash discipline" shared/skills/{retrofit,find-todo,memory-update,memory-gc,recall-memory}/SKILL.md
@@ -452,13 +452,13 @@ grep -rn "reconstruct\|severity\|🔴\|🟡\|sub-bullet role\|em-dash discipline
 
 Fix only contradictions (a sibling asserting the old depth mandate, the old role taxonomy as a requirement, or severity emoji as house style). Leave everything else untouched — this task is not a rewrite of the siblings.
 
-- [ ] Run the full suite, confirm it passes:
+- [x] Run the full suite, confirm it passes:
 
 ```bash
 tests/run.sh shared
 ```
 
-- [ ] Commit only if sibling files changed; otherwise this task ends with the green suite as its evidence:
+- [x] Commit only if sibling files changed; otherwise this task ends with the green suite as its evidence:
 
 ```bash
 git add shared/skills/retrofit/SKILL.md   # plus any other sibling actually edited
@@ -475,3 +475,11 @@ git commit -m "fix(weft): align sibling skill pointers with the slimmed referenc
 - Spec decision 6 (slim all four, one home per rule, 850 ceiling, sibling sweep) → Tasks 1–4 ceilings and anchors tested; Task 5 sweeps siblings.
 - Spec decision 7 (out of scope) → no task touches the graph or rewrites old journals. Correct by omission.
 - Success criteria 2–5 are enforced by `tests/journal-update-slim.test.mjs`; criterion 1 is judged in field use.
+
+## Recorded Minor findings (Task 4 review)
+
+The plan's embedded SKILL.md block measured 887 words — over its own 850 ceiling — so verbatim transcription was impossible; wording was trimmed to fit. Three semantic trims were fixed in a review round. The remaining Minor rewording (articles dropped, "conventionally" dropped before "trailing", singular→plural in the stub rule, "in full" dropped in 5c) is accepted: substance intact, ceiling binding. For the final whole-branch review to re-triage.
+
+## Recorded Minor findings (Task 4 fix re-review)
+
+Three word drops in the fix commit's offsetting trims, all judged low risk by the re-reviewer: "typically" dropped from the Step 0 export example, "day's" dropped twice ("from the first bullet", "trailing other sections"). The re-reviewer's Important finding on "two more recent non-empty days" was overruled: that is the plan's approved wording (plan line 378); the reviewer diffed against the pre-redesign file.
