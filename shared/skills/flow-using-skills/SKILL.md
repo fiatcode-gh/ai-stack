@@ -29,6 +29,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 | flow-debugging            | A bug, test failure, or unexpected behavior appears                       |
 | flow-verification         | You are about to claim work is done, fixed, or passing                    |
 | flow-reviewing-prs        | The user wants to review or re-review an existing pull request            |
+| flow-auditing-codebases   | The user wants a whole-codebase audit or health check                     |
 | flow-receiving-pr-reviews | Feedback arrived on the user's own pull request and must be answered      |
 | flow-finishing            | All tasks are complete and the branch must be integrated                  |
 

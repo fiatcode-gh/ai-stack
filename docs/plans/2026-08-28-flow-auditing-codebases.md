@@ -20,7 +20,7 @@
 
 **Files:** `shared/skills/flow-auditing-codebases/references/audit-lenses.md` (create)
 
-- [ ] Create the directory and write `references/audit-lenses.md` with exactly this content:
+- [x] Create the directory and write `references/audit-lenses.md` with exactly this content:
 
 ````markdown
 # Codebase audit lenses
@@ -160,39 +160,39 @@ split is inspired by Anthropic's `pr-review-toolkit`. This wording is
 original and does not copy either upstream.
 ````
 
-- [ ] Run `node tests/skills-content-guard.test.mjs` and confirm the new file passes (no forbidden strings).
-- [ ] Commit: `git add shared/skills/flow-auditing-codebases && git commit -m "feat(flow): audit lens contract for flow-auditing-codebases"`
+- [x] Run `node tests/skills-content-guard.test.mjs` and confirm the new file passes (no forbidden strings).
+- [x] Commit: `git add shared/skills/flow-auditing-codebases && git commit -m "feat(flow): audit lens contract for flow-auditing-codebases"`
 
 ### Task 2: Skill body and structural tests (red, then green)
 
 **Files:** `shared/skills/flow-auditing-codebases/SKILL.md` (create), `shared/skills/flow-using-skills/SKILL.md` (modify), `tests/flow-skills.test.mjs` (modify)
 
-- [ ] Write the failing test. In `tests/flow-skills.test.mjs`, inside the `EXPECTED` map's `"flow-using-skills"` array, add `"flow-auditing-codebases"` after the `"flow-reviewing-prs"` entry. Then add this new top-level entry after the `"flow-reviewing-prs"` entry of the `EXPECTED` map:
+- [x] Write the failing test. In `tests/flow-skills.test.mjs`, inside the `EXPECTED` map's `"flow-using-skills"` array, add `"flow-auditing-codebases"` after the `"flow-reviewing-prs"` entry. Then add this new top-level entry after the `"flow-reviewing-prs"` entry of the `EXPECTED` map:
 
 ```js
-	"flow-auditing-codebases": [
-		"codebase at rest",
-		"flow-reviewing-prs",
-		"flow-debugging",
-		"one permitted write",
-		"git rev-parse HEAD",
-		"docs/reports/",
-		"Agent reports are claims",
-		"simplicity and clean code",
-		"At risk",
-		"Needs attention",
-		"journal-update",
-	],
+ "flow-auditing-codebases": [
+  "codebase at rest",
+  "flow-reviewing-prs",
+  "flow-debugging",
+  "one permitted write",
+  "git rev-parse HEAD",
+  "docs/reports/",
+  "Agent reports are claims",
+  "simplicity and clean code",
+  "At risk",
+  "Needs attention",
+  "journal-update",
+ ],
 ```
 
-- [ ] Run `node tests/flow-skills.test.mjs`; confirm it fails on `flow-auditing-codebases: SKILL.md exists` and on `flow-using-skills: contains "flow-auditing-codebases"`.
-- [ ] Add the table row to `shared/skills/flow-using-skills/SKILL.md`, directly after the `flow-reviewing-prs` row, padding the name column to match (26 characters):
+- [x] Run `node tests/flow-skills.test.mjs`; confirm it fails on `flow-auditing-codebases: SKILL.md exists` and on `flow-using-skills: contains "flow-auditing-codebases"`. (Confirmed: 186/188, exit 1.)
+- [x] Add the table row to `shared/skills/flow-using-skills/SKILL.md`, directly after the `flow-reviewing-prs` row, padding the name column to match (26 characters):
 
 ```
 | flow-auditing-codebases   | The user wants a whole-codebase audit or health check                     |
 ```
 
-- [ ] Write `shared/skills/flow-auditing-codebases/SKILL.md` with exactly this content:
+- [x] Write `shared/skills/flow-auditing-codebases/SKILL.md` with exactly this content:
 
 ```markdown
 ---
@@ -247,12 +247,12 @@ the diff anchors for whole-tree ones.
 ## 2. Select and dispatch lenses
 
 Read references/audit-lenses.md. General always runs; the applicability
-rules there gate silent failures, types and contracts, simplicity and
-clean code, dependencies and rot, and architecture drift. Dispatch all
-applicable specialists in parallel, blind to one another. Give each the
-absolute target path, head hash, packet, shared contract, and only its
-lens. Choose an explicit model per the session's model guidance; higher
-risk gets a stronger model.
+rules there gate silent failures, types and contracts,
+simplicity and clean code, dependencies and rot, and architecture drift.
+Dispatch all applicable specialists in parallel, blind to one another.
+Give each the absolute target path, head hash, packet, shared contract,
+and only its lens. Choose an explicit model per the session's model
+guidance; higher risk gets a stronger model.
 
 One failed specialist gets one retry. A second failure marks the audit
 partial. Everything is pre-existing: severity reflects current risk,
@@ -292,29 +292,42 @@ persist follow-ups to the weft graph backlog, and invoke journal-update
 with the finding counts — its own approval gate covers wording.
 ```
 
-- [ ] Run `node tests/flow-skills.test.mjs` and `node tests/skills-content-guard.test.mjs`; both pass. Confirm `SKILL.md` is at or under 120 lines (`wc -l`).
-- [ ] Commit: `git add shared/skills tests/flow-skills.test.mjs && git commit -m "feat(flow): add flow-auditing-codebases skill"`
+- [x] Run `node tests/flow-skills.test.mjs` and `node tests/skills-content-guard.test.mjs`; both pass. Confirm `SKILL.md` is at or under 120 lines (`wc -l`).
+- [x] Commit: `git add shared/skills tests/flow-skills.test.mjs && git commit -m "feat(flow): add flow-auditing-codebases skill"`
+
+> **Deviation, reviewed APPROVED:** the fence above originally hard-wrapped
+> "simplicity and clean code" across a line break, so its own EXPECTED phrase
+> could never match. The implementer rewrapped that one paragraph in SKILL.md
+> (word stream identical); the fence now shows the shipped wrap.
+> Lesson: never let a required-phrase test's golden string span a wrapped line.
 
 ### Task 3: Full suite
 
 **Files:** none expected; fix fallout if any test outside the two touched files notices the new skill.
 
-- [ ] Run `bash tests/run.sh`.
-- [ ] Fix any fallout the new skill causes elsewhere; rerun until green.
-- [ ] Commit only if files changed: `git commit -am "fix(flow): flow-auditing-codebases suite fallout"` (skip if the tree is already clean).
+- [x] Run `bash tests/run.sh`.
+- [x] Fix any fallout the new skill causes elsewhere; rerun until green. (None: 25/25 suites PASS, zero fallout.)
+- [x] Commit only if files changed: `git commit -am "fix(flow): flow-auditing-codebases suite fallout"` (skipped — tree was clean of fallout; only progress bookkeeping followed).
 
 ### Task 4: Field trial one
 
 **Files:** skill text fixes if the trial exposes gaps; the trial's report lives in the audited repo and is never committed here.
 
-- [ ] Pick the smallest suitable fiatcode repository (default: `~/Development/Projects/fiatcode/minimax-api-util`; the user may name another).
-- [ ] Follow `shared/skills/flow-auditing-codebases/SKILL.md` step by step against that repository, exactly as written. Note every step that is ambiguous, missing, or wrong.
-- [ ] Fix confirmed gaps in the skill text; rerun `node tests/flow-skills.test.mjs` and `node tests/skills-content-guard.test.mjs` after each change.
-- [ ] Commit only if the skill text changed: `git commit -am "fix(flow): flow-auditing-codebases field-trial corrections"`
+- [x] Pick the smallest suitable fiatcode repository (default: `~/Development/Projects/fiatcode/minimax-api-util`; the user may name another).
+- [x] Follow `shared/skills/flow-auditing-codebases/SKILL.md` step by step against that repository, exactly as written. Note every step that is ambiguous, missing, or wrong.
+- [x] Fix confirmed gaps in the skill text; rerun `node tests/flow-skills.test.mjs` and `node tests/skills-content-guard.test.mjs` after each change.
+
+  Five corrections applied in commit `1bf8a22`, reviewer-APPROVED: full-status provenance (untracked files are first-class subjects), specialist final message must be the full report, working-tree state in the report header, execution-without-mutation sanctioned in the shared contract, architecture-drift gate requires real boundaries.
+  > **Recorded Minor (from review, never loops):** the shared contract's first bullet says the only write "anywhere in the audit" is the report file, which now reads in tension with the sanctioned temp-file/ephemeral-env writes outside the target. Suggested fix: scope bullet 1 to "inside the audited tree" and "the target's dependencies". Same tension pre-exists in SKILL.md Read-only rules.
+- [x] Commit only if the skill text changed: `git commit -am "fix(flow): flow-auditing-codebases field-trial corrections"`
 
 ### Task 5: Field trial two (stability run)
 
 **Files:** same policy as Task 4.
 
-- [ ] If Task 4 changed the skill text, repeat the trial on a different small fiatcode repository and confirm a clean run. If Task 4 needed no changes, Task 4's clean run already marks the skill stable; record that and stop.
-- [ ] Report stability to the user. The spec's Testing section is then satisfied.
+- [x] If Task 4 changed the skill text, repeat the trial on a different small fiatcode repository and confirm a clean run. If Task 4 needed no changes, Task 4's clean run already marks the skill stable; record that and stop.
+
+  Trial two: `kuwot-api` (Node/TypeScript, 224 LOC, clean tree, no docs dir). Clean run — zero specialist retries (trial one had one), all five corrections performed as designed, no new skill gaps surfaced; one controller packet inference corrected by a lens (not a skill gap). Report: `kuwot-api/docs/reports/2026-08-28-audit-kuwot-api.md`, rating Needs attention (0 Critical, 10 Important), no claim dropped in verification.
+- [x] Report stability to the user. The spec's Testing section is then satisfied.
+
+  **Stable** per the spec's two-trial rule (2026-08-28).
