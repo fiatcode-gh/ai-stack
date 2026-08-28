@@ -7,8 +7,10 @@
  * with the widgets stacked above it (see COLORS), plus provider-aware
  * usage quotas that follow the active model: Codex Plus plan usage via a
  * `curl` poll of the usage endpoint on an `openai-codex` model, DeepSeek
- * credit balance via HTTP on a `deepseek` model, and no right-hand group on
- * any other provider.
+ * credit balance via HTTP on a `deepseek` model, Ollama Cloud session/weekly
+ * usage via HTTP on an `ollama-cloud` model (period labels `5h`/`7d` — the
+ * endpoint exposes no reset timestamps), and no right-hand group on
+ * any other provider. All quota sources share one 120s poll (POLL_MS).
  * Single line, left/right justified; degrades full -> compact -> two lines as
  * the terminal narrows, never dropping a segment. The stats row shows session
  * token totals plus the cache-hit rate as a session average and per current
@@ -184,6 +186,10 @@ export function parseNumstat(stdout: string): {
 export interface QuotaWindow {
 	remainingPct: number;
 	endMs: number | null;
+	/** Window length label ("5h" | "7d") for providers that expose no reset
+	 * timestamp — rendered beside the percentage so two unlabeled gauges
+	 * cannot be confused. Absent on codex, which renders as before. */
+	label?: string;
 }
 
 /** One currency's remaining balance, as reported by the provider. */
@@ -373,6 +379,70 @@ export function parseDeepseekBalance(json: string): Quota | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Parse `GET ollama.com/api/usage`; null on any fault.
+ *
+ * Ollama reports two windows as 0–1 fractions CONSUMED (`usage`), flipped
+ * to percent REMAINING with `100 -`, like every windows provider. Both
+ * windows are required: the endpoint has always sent the pair, and a
+ * payload missing one is shape drift better caught as transient than
+ * half-rendered. Verified live 2026-08-28 — and the endpoint exposes NO
+ * reset timestamps (open feature request ollama/ollama#15132), so `endMs`
+ * is null and the renderer drops the countdown; the labels ("5h"/"7d")
+ * state the window length instead. `models[]` request counts and the
+ * 4-week `activity` block are tolerated and ignored: the gauge is the two
+ * percentages, nothing else. `remainingPct` clamps to 0–100 so an API
+ * drift past 1.0 cannot render a negative gauge.
+ */
+export function parseOllamaUsage(json: string): Quota | null {
+	try {
+		const limits = JSON.parse(json)?.limits;
+		if (!limits || typeof limits !== "object") return null;
+		const window = (usage: unknown, label: string): QuotaWindow | null => {
+			const used = finiteNumber(usage);
+			if (used === null) return null;
+			return {
+				remainingPct: 100 - Math.min(Math.max(Math.round(used * 100), 0), 100),
+				endMs: null,
+				label,
+			};
+		};
+		const session = window(limits.session?.usage, "5h");
+		if (!session) return null;
+		const weekly = window(limits.weekly?.usage, "7d");
+		if (!weekly) return null;
+		return { kind: "windows", windows: [session, weekly] };
+	} catch {
+		return null;
+	}
+}
+
+/** No ollama-cloud credential in auth.json — raised by the dispatcher before any HTTP call. */
+export const OLLAMA_NO_KEY: QuotaFetch = {
+	kind: "fatal",
+	full: "ollama key missing",
+	compact: "no key",
+};
+
+/** The ollama-cloud API key from pi's auth store — see `readAuthKey`. */
+export function readOllamaKey(
+	env: NodeJS.ProcessEnv,
+	readFile: (path: string) => string,
+): string | null {
+	return readAuthKey(env, readFile, "ollama-cloud");
+}
+
+/** Classify an ollama usage HTTP attempt — see `classifyProviderFetch`. */
+export function readOllamaFetch(
+	status: number | null,
+	body: string,
+): QuotaFetch {
+	return classifyProviderFetch(status, body, parseOllamaUsage, {
+		full: "ollama auth failed",
+		compact: "ollama auth",
+	});
 }
 
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
@@ -697,19 +767,25 @@ export function buildGroups(s: Snapshot): {
 				? [{ text: "~", color: COLORS.stale }, ...balances]
 				: balances;
 		}
-		// A window with no known reset renders its percentage and drops the
-		// countdown — the gauge is still true, only the timer is unknown.
-		const window = (w: QuotaWindow): Token[] =>
-			w.endMs === null
-				? [{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage }]
-				: [
-						{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage },
-						sep(" "),
-						{
-							text: compactDuration(w.endMs - s.now),
-							color: COLORS.resetTimer,
-						},
-					];
+		// A window renders as label (when present, quiet metadata) -> gauge ->
+		// countdown. A label without a reset stamp is the ollama shape: the
+		// label states the window LENGTH because no timestamp exists (the
+		// renderer drops the countdown exactly as for any endMs-less window).
+		const window = (w: QuotaWindow): Token[] => {
+			const out: Token[] = w.label
+				? [{ text: w.label, color: COLORS.resetTimer }, sep(" ")]
+				: [];
+			out.push({
+				text: formatUsage(w.remainingPct, compact),
+				color: COLORS.usage,
+			});
+			if (w.endMs !== null)
+				out.push(sep(" "), {
+					text: compactDuration(w.endMs - s.now),
+					color: COLORS.resetTimer,
+				});
+			return out;
+		};
 		const gauges: Token[] = q.windows.flatMap((w, i) =>
 			i > 0 ? [sep(compact ? "|" : " | "), ...window(w)] : window(w),
 		);
@@ -830,11 +906,12 @@ export function makeGenerationGuard(): {
 	};
 }
 
-const POLL_MS = 60_000; // quota refresh
+export const POLL_MS = 120_000; // quota refresh — all sources (user-set 2026-08-28)
 const TICK_MS = 30_000; // liveness re-render so timers count down while idle
 const FETCH_TIMEOUT_MS = 8_000;
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/codex/usage";
 const DEEPSEEK_BALANCE_URL = "https://api.deepseek.com/user/balance";
+const OLLAMA_USAGE_URL = "https://ollama.com/api/usage";
 const CURL_MAX_TIME_S = 8; // curl-enforced transfer deadline
 const CURL_KILL_MS = 10_000; // belt to --max-time's suspenders: hard kill a wedged child
 
@@ -850,12 +927,17 @@ export interface QuotaHttpSource {
 	buildHeaders: (key: string) => Record<string, string>;
 }
 
-export const QUOTA_HTTP: Record<"deepseek", QuotaHttpSource> = {
-	deepseek: {
-		url: DEEPSEEK_BALANCE_URL,
-		buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
-	},
-};
+export const QUOTA_HTTP: Record<"deepseek" | "ollama-cloud", QuotaHttpSource> =
+	{
+		deepseek: {
+			url: DEEPSEEK_BALANCE_URL,
+			buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+		},
+		"ollama-cloud": {
+			url: OLLAMA_USAGE_URL,
+			buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+		},
+	};
 
 /**
  * Test seam for the assembled path. Bare `node` (no jiti, no node_modules
@@ -941,6 +1023,14 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			readDeepseekFetch,
 		);
 
+	const fetchOllama = () =>
+		fetchProviderQuota(
+			QUOTA_HTTP["ollama-cloud"],
+			readOllamaKey,
+			OLLAMA_NO_KEY,
+			readOllamaFetch,
+		);
+
 	// Codex usage rides a curl child process because Cloudflare accepts curl's
 	// TLS fingerprint but hard-challenges Node fetch/undici (verified
 	// 2026-07-29; see the design doc). The auth headers travel as a curl
@@ -1012,13 +1102,15 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	const refreshQuota = async () => {
 		const token = quotaGuard.begin();
 		const p = provider;
-		if (p !== "openai-codex" && p !== "deepseek") {
+		if (p !== "openai-codex" && p !== "deepseek" && p !== "ollama-cloud") {
 			quotaState = { kind: "none" };
 			return;
 		}
 		const fetched = await (p === "deepseek"
 			? fetchDeepseek()
-			: fetchCodex()
+			: p === "ollama-cloud"
+				? fetchOllama()
+				: fetchCodex()
 		).catch((): QuotaFetch => ({ kind: "transient" }));
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
 		quotaState = applyFetch(quotaState, fetched);

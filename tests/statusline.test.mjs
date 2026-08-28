@@ -20,6 +20,10 @@ import {
 	parseDeepseekBalance,
 	parseCodexUsage,
 	readDeepseekKey,
+	readOllamaKey,
+	OLLAMA_NO_KEY,
+	parseOllamaUsage,
+	readOllamaFetch,
 	readCodexToken,
 	readDeepseekFetch,
 	CODEX_NO_LOGIN,
@@ -29,6 +33,7 @@ import {
 	readCodexFetch,
 	CURL_MISSING,
 	CODEX_UA,
+	POLL_MS,
 	applyFetch,
 	makeGenerationGuard,
 	buildGroups,
@@ -254,6 +259,74 @@ check(
 	"no leading separator when git group empty",
 	plain(g3.leftFull).startsWith("Opus 4.8"),
 );
+
+// Labeled windows (ollama): a muted label token beside the accent gauge,
+// per spec 2026-08-28. Unlabeled windows (codex) must render exactly as
+// before — the label is opt-in metadata, not a layout change.
+{
+	const gl = buildGroups({
+		...snap,
+		quota: {
+			kind: "ok",
+			quota: {
+				kind: "windows",
+				windows: [
+					{ remainingPct: 90, endMs: null, label: "5h" },
+					{ remainingPct: 96, endMs: null, label: "7d" },
+				],
+			},
+		},
+	});
+	check(
+		"labeled right full reads 5h then 7d",
+		plain(gl.rightFull).includes("5h 90.0% | 7d 96.0%"),
+	);
+	check(
+		"labeled right compact keeps labels",
+		plain(gl.rightCompact).includes("5h 90%|7d 96%"),
+	);
+	const labelTok = gl.rightFull[0];
+	check(
+		"label rides the resetTimer slot, gauge the usage slot",
+		labelTok.text === "5h" &&
+			labelTok.color === COLORS.resetTimer &&
+			gl.rightFull[2].color === COLORS.usage,
+	);
+	const gStale = buildGroups({
+		...snap,
+		quota: {
+			kind: "stale",
+			quota: {
+				kind: "windows",
+				windows: [
+					{ remainingPct: 90, endMs: null, label: "5h" },
+					{ remainingPct: 96, endMs: null, label: "7d" },
+				],
+			},
+		},
+	});
+	check(
+		"stale marks labeled gauges with ~",
+		plain(gStale.rightFull).startsWith("~"),
+	);
+	// Future-proofing: a provider that ships reset stamps keeps label order
+	// label -> percentage -> countdown.
+	const gStamp = buildGroups({
+		...snap,
+		quota: {
+			kind: "ok",
+			quota: {
+				kind: "windows",
+				windows: [{ remainingPct: 66, endMs: 1_000_000, label: "5h" }],
+			},
+		},
+	});
+	check(
+		"label with reset stamp orders label, gauge, countdown",
+		plain(gStamp.rightFull).includes("5h 66.0%") &&
+			plain(gStamp.rightFull).includes("16m"),
+	);
+}
 
 // layout: colorless tokens + an identity painter so painted == plain; the theme
 // is only available inside the harness, so layout takes the painter injected.
@@ -656,9 +729,12 @@ check(
 );
 
 // One parameterized sweep over the per-provider wrappers: each must target its
-// own JSON key and share readAuthKey's fault behavior. Only one wrapper is left,
-// but the loop stays so a re-added provider is covered by construction.
-for (const { label, read } of [{ label: "deepseek", read: readDeepseekKey }]) {
+// own JSON key and share readAuthKey's fault behavior. The loop stays so a
+// re-added provider is covered by construction.
+for (const { label, read } of [
+	{ label: "deepseek", read: readDeepseekKey },
+	{ label: "ollama-cloud", read: readOllamaKey },
+]) {
 	const entry = (e) => () =>
 		JSON.stringify({ [label]: e, other: { type: "api_key", key: "nope" } });
 	check(
@@ -841,6 +917,101 @@ check(
 	parseDeepseekBalance("{not json") === null,
 );
 
+// parseOllamaUsage — GET ollama.com/api/usage returns two windows as 0–1
+// fractions CONSUMED and NO reset timestamps (verified live 2026-08-28;
+// feature request ollama/ollama#15132). Labels state the window length.
+const OLLAMA_USAGE = JSON.stringify({
+	activity: {
+		cost: "0.00000",
+		period: {
+			type: "last_4_weeks",
+			starting_at: "2026-08-03T00:00:00Z",
+			ending_at: "2026-08-28T02:43:18.604731Z",
+		},
+	},
+	limits: {
+		session: {
+			usage: 0.104,
+			models: [{ name: "glm-5.3-flash", request_count: 120 }],
+		},
+		weekly: { usage: 0.04, models: [{ name: "glm-5.2", request_count: 82 }] },
+	},
+});
+{
+	const q = parseOllamaUsage(OLLAMA_USAGE);
+	check(
+		"ollama live payload -> two labeled windows, remaining flipped",
+		q != null &&
+			q.kind === "windows" &&
+			q.windows.length === 2 &&
+			q.windows[0].remainingPct === 90 &&
+			q.windows[0].endMs === null &&
+			q.windows[0].label === "5h" &&
+			q.windows[1].remainingPct === 96 &&
+			q.windows[1].endMs === null &&
+			q.windows[1].label === "7d",
+	);
+	check(
+		"ollama usage 0 -> 100 remaining",
+		parseOllamaUsage(
+			JSON.stringify({
+				limits: { session: { usage: 0 }, weekly: { usage: 0 } },
+			}),
+		).windows[0].remainingPct === 100,
+	);
+	check(
+		"ollama usage 1 -> 0 remaining",
+		parseOllamaUsage(
+			JSON.stringify({
+				limits: { session: { usage: 1 }, weekly: { usage: 1 } },
+			}),
+		).windows[1].remainingPct === 0,
+	);
+	check(
+		"ollama usage past 1 clamps to 0 remaining",
+		parseOllamaUsage(
+			JSON.stringify({
+				limits: { session: { usage: 1.5 }, weekly: { usage: 0.2 } },
+			}),
+		).windows[0].remainingPct === 0,
+	);
+	check(
+		"ollama missing session window -> null",
+		parseOllamaUsage(JSON.stringify({ limits: { weekly: { usage: 0.2 } } })) ===
+			null,
+	);
+	check(
+		"ollama missing weekly window -> null",
+		parseOllamaUsage(
+			JSON.stringify({ limits: { session: { usage: 0.2 } } }),
+		) === null,
+	);
+	check(
+		"ollama missing limits -> null",
+		parseOllamaUsage(JSON.stringify({ activity: {} })) === null,
+	);
+	check(
+		"ollama string fraction -> null",
+		parseOllamaUsage(
+			JSON.stringify({
+				limits: { session: { usage: "0.1" }, weekly: { usage: 0.2 } },
+			}),
+		) === null,
+	);
+	check(
+		"ollama malformed json -> null",
+		parseOllamaUsage("{not json") === null,
+	);
+	check(
+		"ollama tolerates absent models/activity",
+		parseOllamaUsage(
+			JSON.stringify({
+				limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } },
+			}),
+		)?.windows[0].remainingPct === 90,
+	);
+}
+
 // classifyProviderFetch — the shared status ladder behind the per-provider
 // classifiers. Labels and parser are injected, so this asserts the ladder
 // itself, not any one provider's wrapper. Sequenced after DS_BALANCE because
@@ -873,14 +1044,21 @@ check(
 );
 
 // One parameterized sweep over the per-provider classifier wrappers: labels and
-// parser are per-provider, the status ladder is shared. Only one wrapper is
-// left, but the loop stays so a re-added provider is covered by construction.
+// parser are per-provider, the status ladder is shared. The loop stays so a
+// re-added provider is covered by construction.
 for (const { label, read, valid, okCheck } of [
 	{
 		label: "deepseek",
 		read: readDeepseekFetch,
 		valid: DS_BALANCE,
 		okCheck: (q) => q.kind === "credit" && q.balances[0].amount === 4.28,
+	},
+	// Display labels drop "-cloud": the bar renders "ollama auth failed".
+	{
+		label: "ollama",
+		read: readOllamaFetch,
+		valid: OLLAMA_USAGE,
+		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 90,
 	},
 ]) {
 	check(
@@ -934,10 +1112,33 @@ check(
 );
 
 check(
+	"QUOTA_HTTP ollama-cloud: Bearer auth, no Content-Type",
+	(() => {
+		const h = QUOTA_HTTP["ollama-cloud"].buildHeaders("ok");
+		return (
+			QUOTA_HTTP["ollama-cloud"].url === "https://ollama.com/api/usage" &&
+			h.Authorization === "Bearer ok" &&
+			!("Content-Type" in h)
+		);
+	})(),
+);
+
+// One poll loop drives every quota source at 120s — a user decision pinned
+// here so a sweep cannot quietly revert the cadence. TICK_MS (re-render
+// liveness) is a separate knob and stays 30s.
+check("quota poll cadence is 120s", POLL_MS === 120_000);
+
+check(
 	"DEEPSEEK_NO_KEY marker shape",
 	DEEPSEEK_NO_KEY.kind === "fatal" &&
 		DEEPSEEK_NO_KEY.full === "deepseek key missing" &&
 		DEEPSEEK_NO_KEY.compact === "no key",
+);
+check(
+	"OLLAMA_NO_KEY marker shape",
+	OLLAMA_NO_KEY.kind === "fatal" &&
+		OLLAMA_NO_KEY.full === "ollama key missing" &&
+		OLLAMA_NO_KEY.compact === "no key",
 );
 
 // applyFetch

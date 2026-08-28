@@ -24,9 +24,10 @@ polling slows from 60s to 120s.
 
 **Files:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`
 
-- [ ] Failing tests — add to `tests/statusline.test.mjs`:
+- [x] Failing tests — add to `tests/statusline.test.mjs`:
   - imports: add `parseOllamaUsage` to the import list from `../pi/extensions/statusline.ts`.
   - after the deepseek parser block:
+
     ```js
     // parseOllamaUsage — GET ollama.com/api/usage returns two windows as 0–1
     // fractions CONSUMED and NO reset timestamps (verified live 2026-08-28;
@@ -63,20 +64,24 @@ polling slows from 60s to 120s.
       check("ollama tolerates absent models/activity", parseOllamaUsage(JSON.stringify({ limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } } }))?.windows[0].remainingPct === 90);
     }
     ```
+
   - run `node tests/statusline.test.mjs` — confirm the new checks FAIL (import is `undefined`, calling it throws).
-- [ ] Implementation — in `pi/extensions/statusline.ts`:
+- [x] Implementation — in `pi/extensions/statusline.ts`:
   - widen the `QuotaWindow` interface (doc comment keeps the endMs paragraph, adds):
+
     ```ts
     export interface QuotaWindow {
-    	remainingPct: number;
-    	endMs: number | null;
-    	/** Window length label ("5h" | "7d") for providers that expose no reset
-    	 * timestamp — rendered beside the percentage so two unlabeled gauges
-    	 * cannot be confused. Absent on codex, which renders as before. */
-    	label?: string;
+     remainingPct: number;
+     endMs: number | null;
+     /** Window length label ("5h" | "7d") for providers that expose no reset
+      * timestamp — rendered beside the percentage so two unlabeled gauges
+      * cannot be confused. Absent on codex, which renders as before. */
+     label?: string;
     }
     ```
+
   - after `parseDeepseekBalance`'s block (before `DEEPSEEK_NO_KEY`):
+
     ```ts
     /**
      * Parse `GET ollama.com/api/usage`; null on any fault.
@@ -94,75 +99,80 @@ polling slows from 60s to 120s.
      * drift past 1.0 cannot render a negative gauge.
      */
     export function parseOllamaUsage(json: string): Quota | null {
-    	try {
-    		const limits = JSON.parse(json)?.limits;
-    		if (!limits || typeof limits !== "object") return null;
-    		const window = (usage: unknown, label: string): QuotaWindow | null => {
-    			const used = finiteNumber(usage);
-    			if (used === null) return null;
-    			return {
-    				remainingPct: 100 - Math.min(Math.max(Math.round(used * 100), 0), 100),
-    				endMs: null,
-    				label,
-    			};
-    		};
-    		const session = window(limits.session?.usage, "5h");
-    		if (!session) return null;
-    		const weekly = window(limits.weekly?.usage, "7d");
-    		if (!weekly) return null;
-    		return { kind: "windows", windows: [session, weekly] };
-    	} catch {
-    		return null;
-    	}
+     try {
+      const limits = JSON.parse(json)?.limits;
+      if (!limits || typeof limits !== "object") return null;
+      const window = (usage: unknown, label: string): QuotaWindow | null => {
+       const used = finiteNumber(usage);
+       if (used === null) return null;
+       return {
+        remainingPct: 100 - Math.min(Math.max(Math.round(used * 100), 0), 100),
+        endMs: null,
+        label,
+       };
+      };
+      const session = window(limits.session?.usage, "5h");
+      if (!session) return null;
+      const weekly = window(limits.weekly?.usage, "7d");
+      if (!weekly) return null;
+      return { kind: "windows", windows: [session, weekly] };
+     } catch {
+      return null;
+     }
     }
     ```
-- [ ] Run `node tests/statusline.test.mjs` — confirm all pass.
-- [ ] Commit: `git add -A && git commit -m "feat(pi): parse ollama cloud usage windows"`
+
+- [x] Run `node tests/statusline.test.mjs` — confirm all pass.
+- [x] Commit: `git add -A && git commit -m "feat(pi): parse ollama cloud usage windows"`
 
 ## Task 2: `readOllamaKey` + `OLLAMA_NO_KEY`
 
 **Files:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - imports: add `readOllamaKey`, `OLLAMA_NO_KEY`.
   - extend the key-reader sweep loop's provider list (line ~661) from
     `[{ label: "deepseek", read: readDeepseekKey }]` to
     `[{ label: "deepseek", read: readDeepseekKey }, { label: "ollama-cloud", read: readOllamaKey }]`
     — the loop's `${label}`-keyed JSON and messages then cover ollama by construction.
   - beside the `DEEPSEEK_NO_KEY` shape check:
+
     ```js
     check(
-    	"OLLAMA_NO_KEY marker shape",
-    	OLLAMA_NO_KEY.kind === "fatal" &&
-    		OLLAMA_NO_KEY.full === "ollama key missing" &&
-    		OLLAMA_NO_KEY.compact === "no key",
+     "OLLAMA_NO_KEY marker shape",
+     OLLAMA_NO_KEY.kind === "fatal" &&
+      OLLAMA_NO_KEY.full === "ollama key missing" &&
+      OLLAMA_NO_KEY.compact === "no key",
     );
     ```
-- [ ] Implementation — in `pi/extensions/statusline.ts`, right after `parseOllamaUsage`:
+
+- [x] Implementation — in `pi/extensions/statusline.ts`, right after `parseOllamaUsage`:
+
     ```ts
     /** No ollama-cloud credential in auth.json — raised by the dispatcher before any HTTP call. */
     export const OLLAMA_NO_KEY: QuotaFetch = {
-    	kind: "fatal",
-    	full: "ollama key missing",
-    	compact: "no key",
+     kind: "fatal",
+     full: "ollama key missing",
+     compact: "no key",
     };
 
     /** The ollama-cloud API key from pi's auth store — see `readAuthKey`. */
     export function readOllamaKey(
-    	env: NodeJS.ProcessEnv,
-    	readFile: (path: string) => string,
+     env: NodeJS.ProcessEnv,
+     readFile: (path: string) => string,
     ): string | null {
-    	return readAuthKey(env, readFile, "ollama-cloud");
+     return readAuthKey(env, readFile, "ollama-cloud");
     }
     ```
-- [ ] Run the test — confirm red then green.
-- [ ] Commit: `git add -A && git commit -m "feat(pi): read the ollama-cloud key from the auth store"`
+
+- [x] Run the test — confirm red then green.
+- [x] Commit: `git add -A && git commit -m "feat(pi): read the ollama-cloud key from the auth store"`
 
 ## Task 3: `readOllamaFetch` + `QUOTA_HTTP` entry
 
 **Files:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - imports: add `readOllamaFetch`.
   - extend the classifier sweep loop's provider list (the
     `for (const { label, read, valid, okCheck } of [...])` at line ~880) with
@@ -170,221 +180,237 @@ polling slows from 60s to 120s.
     — display labels drop "-cloud" (`ollama auth failed` / `ollama auth`), so
     the sweep's `${label}` interpolation matches; note that in a comment.
   - extend the QUOTA_HTTP block:
+
     ```js
     check(
-    	"QUOTA_HTTP ollama-cloud: Bearer auth, no Content-Type",
-    	(() => {
-    		const h = QUOTA_HTTP["ollama-cloud"].buildHeaders("ok");
-    		return (
-    			QUOTA_HTTP["ollama-cloud"].url === "https://ollama.com/api/usage" &&
-    			h.Authorization === "Bearer ok" &&
-    			!("Content-Type" in h)
-    		);
-    	})(),
+     "QUOTA_HTTP ollama-cloud: Bearer auth, no Content-Type",
+     (() => {
+      const h = QUOTA_HTTP["ollama-cloud"].buildHeaders("ok");
+      return (
+       QUOTA_HTTP["ollama-cloud"].url === "https://ollama.com/api/usage" &&
+       h.Authorization === "Bearer ok" &&
+       !("Content-Type" in h)
+      );
+     })(),
     );
     ```
-- [ ] Implementation:
+
+- [x] Implementation:
   - constants block (line ~836): add `const OLLAMA_USAGE_URL = "https://ollama.com/api/usage";` after `DEEPSEEK_BALANCE_URL`.
   - widen the table and add the entry:
+
     ```ts
     export const QUOTA_HTTP: Record<"deepseek" | "ollama-cloud", QuotaHttpSource> = {
-    	deepseek: {
-    		url: DEEPSEEK_BALANCE_URL,
-    		buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
-    	},
-    	"ollama-cloud": {
-    		url: OLLAMA_USAGE_URL,
-    		buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
-    	},
+     deepseek: {
+      url: DEEPSEEK_BALANCE_URL,
+      buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+     },
+     "ollama-cloud": {
+      url: OLLAMA_USAGE_URL,
+      buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+     },
     };
     ```
+
   - after `readOllamaKey`:
+
     ```ts
     /** Classify an ollama usage HTTP attempt — see `classifyProviderFetch`. */
     export function readOllamaFetch(
-    	status: number | null,
-    	body: string,
+     status: number | null,
+     body: string,
     ): QuotaFetch {
-    	return classifyProviderFetch(status, body, parseOllamaUsage, {
-    		full: "ollama auth failed",
-    		compact: "ollama auth",
-    	});
+     return classifyProviderFetch(status, body, parseOllamaUsage, {
+      full: "ollama auth failed",
+      compact: "ollama auth",
+     });
     }
     ```
-- [ ] Run the test — confirm red then green.
-- [ ] Commit: `git add -A && git commit -m "feat(pi): classify ollama usage fetches"`
+
+- [x] Run the test — confirm red then green.
+- [x] Commit: `git add -A && git commit -m "feat(pi): classify ollama usage fetches"`
 
 ## Task 4: labeled rendering in `buildGroups`
 
 **Files:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`
 
-- [ ] Failing tests — in the buildGroups block (after the `g3` checks):
+- [x] Failing tests — in the buildGroups block (after the `g3` checks):
+
     ```js
     // Labeled windows (ollama): a muted label token beside the accent gauge,
     // per spec 2026-08-28. Unlabeled windows (codex) must render exactly as
     // before — the label is opt-in metadata, not a layout change.
     {
-    	const gl = buildGroups({
-    		...snap,
-    		quota: {
-    			kind: "ok",
-    			quota: {
-    				kind: "windows",
-    				windows: [
-    					{ remainingPct: 90, endMs: null, label: "5h" },
-    					{ remainingPct: 96, endMs: null, label: "7d" },
-    				],
-    			},
-    		},
-    	});
-    	check("labeled right full reads 5h then 7d", plain(gl.rightFull).includes("5h 90.0% | 7d 96.0%"));
-    	check("labeled right compact keeps labels", plain(gl.rightCompact).includes("5h 90%|7d 96%"));
-    	const labelTok = gl.rightFull[0];
-    	check(
-    		"label rides the resetTimer slot, gauge the usage slot",
-    		labelTok.text === "5h" && labelTok.color === COLORS.resetTimer && gl.rightFull[2].color === COLORS.usage,
-    	);
-    	const gStale = buildGroups({
-    		...snap,
-    		quota: { kind: "stale", quota: { kind: "windows", windows: [{ remainingPct: 90, endMs: null, label: "5h" }, { remainingPct: 96, endMs: null, label: "7d" }] } },
-    	});
-    	check("stale marks labeled gauges with ~", plain(gStale.rightFull).startsWith("~"));
-    	// Future-proofing: a provider that ships reset stamps keeps label order
-    	// label -> percentage -> countdown.
-    	const gStamp = buildGroups({
-    		...snap,
-    		quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000, label: "5h" }] } },
-    	});
-    	check("label with reset stamp orders label, gauge, countdown", plain(gStamp.rightFull).includes("5h 66.0%") && plain(gStamp.rightFull).includes("16m"));
+     const gl = buildGroups({
+      ...snap,
+      quota: {
+       kind: "ok",
+       quota: {
+        kind: "windows",
+        windows: [
+         { remainingPct: 90, endMs: null, label: "5h" },
+         { remainingPct: 96, endMs: null, label: "7d" },
+        ],
+       },
+      },
+     });
+     check("labeled right full reads 5h then 7d", plain(gl.rightFull).includes("5h 90.0% | 7d 96.0%"));
+     check("labeled right compact keeps labels", plain(gl.rightCompact).includes("5h 90%|7d 96%"));
+     const labelTok = gl.rightFull[0];
+     check(
+      "label rides the resetTimer slot, gauge the usage slot",
+      labelTok.text === "5h" && labelTok.color === COLORS.resetTimer && gl.rightFull[2].color === COLORS.usage,
+     );
+     const gStale = buildGroups({
+      ...snap,
+      quota: { kind: "stale", quota: { kind: "windows", windows: [{ remainingPct: 90, endMs: null, label: "5h" }, { remainingPct: 96, endMs: null, label: "7d" }] } },
+     });
+     check("stale marks labeled gauges with ~", plain(gStale.rightFull).startsWith("~"));
+     // Future-proofing: a provider that ships reset stamps keeps label order
+     // label -> percentage -> countdown.
+     const gStamp = buildGroups({
+      ...snap,
+      quota: { kind: "ok", quota: { kind: "windows", windows: [{ remainingPct: 66, endMs: 1_000_000, label: "5h" }] } },
+     });
+     check("label with reset stamp orders label, gauge, countdown", plain(gStamp.rightFull).includes("5h 66.0%") && plain(gStamp.rightFull).includes("16m"));
     }
     ```
-- [ ] Implementation — replace the `window` helper inside `buildGroups`'s `right`:
+
+- [x] Implementation — replace the `window` helper inside `buildGroups`'s `right`:
+
     ```ts
-    	// A window renders as label (when present, quiet metadata) -> gauge ->
-    	// countdown. A label without a reset stamp is the ollama shape: the
-    	// label states the window LENGTH because no timestamp exists (the
-    	// renderer drops the countdown exactly as for any endMs-less window).
-    	const window = (w: QuotaWindow): Token[] => {
-    		const out: Token[] = w.label
-    			? [{ text: w.label, color: COLORS.resetTimer }, sep(" ")]
-    			: [];
-    		out.push({
-    			text: formatUsage(w.remainingPct, compact),
-    			color: COLORS.usage,
-    		});
-    		if (w.endMs !== null)
-    			out.push(
-    				sep(" "),
-    				{
-    					text: compactDuration(w.endMs - s.now),
-    					color: COLORS.resetTimer,
-    				},
-    			);
-    		return out;
-    	};
+     // A window renders as label (when present, quiet metadata) -> gauge ->
+     // countdown. A label without a reset stamp is the ollama shape: the
+     // label states the window LENGTH because no timestamp exists (the
+     // renderer drops the countdown exactly as for any endMs-less window).
+     const window = (w: QuotaWindow): Token[] => {
+      const out: Token[] = w.label
+       ? [{ text: w.label, color: COLORS.resetTimer }, sep(" ")]
+       : [];
+      out.push({
+       text: formatUsage(w.remainingPct, compact),
+       color: COLORS.usage,
+      });
+      if (w.endMs !== null)
+       out.push(
+        sep(" "),
+        {
+         text: compactDuration(w.endMs - s.now),
+         color: COLORS.resetTimer,
+        },
+       );
+      return out;
+     };
     ```
-- [ ] Run the test — confirm red then green; the pre-existing unlabeled `g`/`g2`/`g3` checks are the codex regression guard and must stay green untouched.
-- [ ] Commit: `git add -A && git commit -m "feat(pi): render labeled quota windows"`
+
+- [x] Run the test — confirm red then green; the pre-existing unlabeled `g`/`g2`/`g3` checks are the codex regression guard and must stay green untouched.
+- [x] Commit: `git add -A && git commit -m "feat(pi): render labeled quota windows"`
 
 ## Task 5: wiring — dispatch, POLL_MS 120s, assembled path
 
 **Files:** `pi/extensions/statusline.ts`, `tests/statusline-extension.test.mjs`
 
-- [ ] Failing test — append to `tests/statusline-extension.test.mjs`:
+- [x] Failing test — append to `tests/statusline-extension.test.mjs`:
+
     ```js
     // ---- ollama-cloud dispatch: the shared poll fetches /api/usage and the
     // bar renders labeled windows. Fetch is stubbed and the credential store
     // points at a fixture dir, so the test never touches the real auth.json
     // or the network.
     {
-    	const h = await makeHarness();
-    	const footer = await h.startSession();
-    	const realFetch = globalThis.fetch;
-    	const realAuthDir = process.env.PI_AUTH_DIR;
-    	const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
-    	const { join } = await import("node:path");
-    	const { tmpdir } = await import("node:os");
-    	const dir = mkdtempSync(join(tmpdir(), "statusline-auth-"));
-    	writeFileSync(
-    		join(dir, "auth.json"),
-    		JSON.stringify({ "ollama-cloud": { type: "api_key", key: "test-key" } }),
-    	);
-    	process.env.PI_AUTH_DIR = dir;
-    	globalThis.fetch = async () => ({
-    		status: 200,
-    		text: async () =>
-    			JSON.stringify({ limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } } }),
-    	});
-    	try {
-    		await h.handlers.model_select({
-    			model: { provider: "ollama-cloud", id: "ollama-cloud/glm-5.3-flash", name: "GLM" },
-    		});
-    		const lines = footer.render(160);
-    		check(
-    			"model_select to ollama-cloud renders labeled usage windows",
-    			lines.some((l) => l.includes("5h 90.0% | 7d 96.0%")),
-    		);
-    		// A provider with no quota source clears the group instead of riding
-    		// ollama's numbers (existing behavior, now over the ollama branch).
-    		await h.handlers.model_select({
-    			model: { provider: "openrouter", id: "openrouter/x", name: "X" },
-    		});
-    		check(
-    			"model_select away from ollama clears the gauges",
-    			!footer.render(160).some((l) => l.includes("5h")),
-    		);
-    	} finally {
-    		globalThis.fetch = realFetch;
-    		if (realAuthDir === undefined) delete process.env.PI_AUTH_DIR;
-    		else process.env.PI_AUTH_DIR = realAuthDir;
-    		rmSync(dir, { recursive: true, force: true });
-    		h.dispose();
-    	}
+     const h = await makeHarness();
+     const footer = await h.startSession();
+     const realFetch = globalThis.fetch;
+     const realAuthDir = process.env.PI_AUTH_DIR;
+     const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+     const { join } = await import("node:path");
+     const { tmpdir } = await import("node:os");
+     const dir = mkdtempSync(join(tmpdir(), "statusline-auth-"));
+     writeFileSync(
+      join(dir, "auth.json"),
+      JSON.stringify({ "ollama-cloud": { type: "api_key", key: "test-key" } }),
+     );
+     process.env.PI_AUTH_DIR = dir;
+     globalThis.fetch = async () => ({
+      status: 200,
+      text: async () =>
+       JSON.stringify({ limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } } }),
+     });
+     try {
+      await h.handlers.model_select({
+       model: { provider: "ollama-cloud", id: "ollama-cloud/glm-5.3-flash", name: "GLM" },
+      });
+      const lines = footer.render(160);
+      check(
+       "model_select to ollama-cloud renders labeled usage windows",
+       lines.some((l) => l.includes("5h 90.0% | 7d 96.0%")),
+      );
+      // A provider with no quota source clears the group instead of riding
+      // ollama's numbers (existing behavior, now over the ollama branch).
+      await h.handlers.model_select({
+       model: { provider: "openrouter", id: "openrouter/x", name: "X" },
+      });
+      check(
+       "model_select away from ollama clears the gauges",
+       !footer.render(160).some((l) => l.includes("5h")),
+      );
+     } finally {
+      globalThis.fetch = realFetch;
+      if (realAuthDir === undefined) delete process.env.PI_AUTH_DIR;
+      else process.env.PI_AUTH_DIR = realAuthDir;
+      rmSync(dir, { recursive: true, force: true });
+      h.dispose();
+     }
     }
     ```
-- [ ] Implementation — in `pi/extensions/statusline.ts`:
+
+- [x] Implementation — in `pi/extensions/statusline.ts`:
   - constants: `const POLL_MS = 120_000; // quota refresh — all sources (user-set 2026-08-28)` and export it (`export const POLL_MS = …`) with the comment; `TICK_MS` unchanged.
   - after `fetchDeepseek`:
+
     ```ts
     const fetchOllama = () =>
-    	fetchProviderQuota(
-    		QUOTA_HTTP["ollama-cloud"],
-    		readOllamaKey,
-    		OLLAMA_NO_KEY,
-    		readOllamaFetch,
-    	);
+     fetchProviderQuota(
+      QUOTA_HTTP["ollama-cloud"],
+      readOllamaKey,
+      OLLAMA_NO_KEY,
+      readOllamaFetch,
+     );
     ```
+
   - `refreshQuota` dispatch:
+
     ```ts
-    	const p = provider;
-    	if (p !== "openai-codex" && p !== "deepseek" && p !== "ollama-cloud") {
-    		quotaState = { kind: "none" };
-    		return;
-    	}
-    	const fetched = await (p === "deepseek"
-    		? fetchDeepseek()
-    		: p === "ollama-cloud"
-    			? fetchOllama()
-    			: fetchCodex()
-    	).catch((): QuotaFetch => ({ kind: "transient" }));
+     const p = provider;
+     if (p !== "openai-codex" && p !== "deepseek" && p !== "ollama-cloud") {
+      quotaState = { kind: "none" };
+      return;
+     }
+     const fetched = await (p === "deepseek"
+      ? fetchDeepseek()
+      : p === "ollama-cloud"
+       ? fetchOllama()
+       : fetchCodex()
+     ).catch((): QuotaFetch => ({ kind: "transient" }));
     ```
-- [ ] Run `node tests/statusline-extension.test.mjs` — confirm red then green; run `node tests/statusline.test.mjs` too.
-- [ ] Commit: `git add -A && git commit -m "feat(pi): wire ollama-cloud quota into the statusline, poll 120s"`
+
+- [x] Run `node tests/statusline-extension.test.mjs` — confirm red then green; run `node tests/statusline.test.mjs` too.
+- [x] Commit: `git add -A && git commit -m "feat(pi): wire ollama-cloud quota into the statusline, poll 120s"`
 
 ## Task 6: docs + full gate
 
 **Files:** `pi/extensions/statusline.ts` (header comment), `pi/README.md`
 
-- [ ] Header comment of `statusline.ts`: extend the provider list sentence with
+- [x] Header comment of `statusline.ts`: extend the provider list sentence with
       "Ollama Cloud session/weekly usage via HTTP on an `ollama-cloud` model
       (period labels `5h`/`7d` — the endpoint exposes no reset timestamps), and
       poll every 120s".
-- [ ] `pi/README.md`: find the statusline section and add the ollama-cloud
+- [x] `pi/README.md`: find the statusline section and add the ollama-cloud
       bullet (usage from `auth.json` / `pi /login`; labels give the window
       length; 120s poll).
-- [ ] `sh tests/run.sh pi` — full pi-tier gate green.
-- [ ] `npx biome check pi/extensions/statusline.ts tests/` — clean (or `npx biome check --write` then re-run tests).
-- [ ] Commit: `git add -A && git commit -m "docs(pi): statusline ollama-cloud quota and 120s poll"`
+- [x] `sh tests/run.sh pi` — full pi-tier gate green.
+- [x] `npx biome check pi/extensions/statusline.ts tests/` — clean (or `npx biome check --write` then re-run tests).
+- [x] Commit: `git add -A && git commit -m "docs(pi): statusline ollama-cloud quota and 120s poll"`
 
 ## Live verification (after Task 6, manual — on the installed pi)
 
@@ -395,3 +421,15 @@ polling slows from 60s to 120s.
 - `/theme` switch → new tokens repaint through the same slots.
 - On codex/deepseek models → previous renderings byte-identical; poll now
   fires every 120s (watch network or log).
+
+## Execution record (2026-08-28)
+
+All six tasks executed task-by-task under TDD on branch `ollama-statusline`
+(base e2a51b9). Final gates: 255/255 `tests/statusline.test.mjs`, 35/35
+`tests/statusline-extension.test.mjs`, `sh tests/run.sh pi` 17/17 suites,
+biome clean on touched files.
+
+Whole-branch review (subagent, `e2a51b9..HEAD`): **APPROVED** — spec walk
+clean, no Critical/Important findings. Three Minor findings (stale comments
+the diff made inaccurate: two sweep-loop headers claiming "only one wrapper
+is left", one "poll's 60_000" cadence note) — fixed directly in d9b0f2a.

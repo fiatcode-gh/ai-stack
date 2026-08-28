@@ -90,10 +90,15 @@ Alongside the skills, pi/ carries the harness glue:
   Node's, with the auth headers fed over stdin so the token never reaches
   argv, env, or disk. On a `deepseek` model, the account's remaining credit
   from `api.deepseek.com/user/balance` — a dollar balance (`$4.28`), keyed
-  from the same `auth.json` store. Credentials come from `auth.json` under
+  from the same `auth.json` store. On an `ollama-cloud` model, the account's
+  session and weekly usage from `ollama.com/api/usage` — two labeled windows
+  (`5h 90% | 7d 96%`; the labels state the window length because the
+  endpoint exposes no reset timestamps), keyed from the same store.
+  Credentials come from `auth.json` under
   `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
-  environment variable. On any other provider, no usage segments at all;
+  environment variable. All gauges poll every 120s. On any other provider,
+  no usage segments at all;
   this repo's `settings.example.json` sets `defaultProvider` to
   `openai-codex`, while the live `~/.pi/agent/settings.json` uses `deepseek`.
   Percentages are always **remaining** — Codex reports _consumed_, so its

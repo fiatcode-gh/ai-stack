@@ -588,7 +588,7 @@ check("default export is a function", typeof statusline === "function");
 		"footer mount captured exactly poll + tick intervals",
 		captured.length === 2,
 	);
-	// Select tick by its OWN interval (TICK_MS = 30_000, vs poll's 60_000)
+	// Select tick by its OWN interval (TICK_MS = 30_000, vs poll's 120_000)
 	// rather than by capture position: picking captured[1] would silently
 	// start testing poll -- whose promise chain already .catch()es -- if the
 	// two setInterval calls were ever reordered, and the check would then
@@ -617,6 +617,62 @@ check("default export is a function", typeof statusline === "function");
 
 	footer.dispose();
 	h.dispose();
+}
+
+// ---- ollama-cloud dispatch: the shared poll fetches /api/usage and the
+// bar renders labeled windows. Fetch is stubbed and the credential store
+// points at a fixture dir, so the test never touches the real auth.json
+// or the network.
+{
+	const h = await makeHarness();
+	const footer = await h.startSession();
+	const realFetch = globalThis.fetch;
+	const realAuthDir = process.env.PI_AUTH_DIR;
+	const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+	const { join } = await import("node:path");
+	const { tmpdir } = await import("node:os");
+	const dir = mkdtempSync(join(tmpdir(), "statusline-auth-"));
+	writeFileSync(
+		join(dir, "auth.json"),
+		JSON.stringify({ "ollama-cloud": { type: "api_key", key: "test-key" } }),
+	);
+	process.env.PI_AUTH_DIR = dir;
+	globalThis.fetch = async () => ({
+		status: 200,
+		text: async () =>
+			JSON.stringify({
+				limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } },
+			}),
+	});
+	try {
+		await h.handlers.model_select({
+			model: {
+				provider: "ollama-cloud",
+				id: "ollama-cloud/glm-5.3-flash",
+				name: "GLM",
+			},
+		});
+		const lines = footer.render(160);
+		check(
+			"model_select to ollama-cloud renders labeled usage windows",
+			lines.some((l) => l.includes("5h 90.0% | 7d 96.0%")),
+		);
+		// A provider with no quota source clears the group instead of riding
+		// ollama's numbers (existing behavior, now over the ollama branch).
+		await h.handlers.model_select({
+			model: { provider: "openrouter", id: "openrouter/x", name: "X" },
+		});
+		check(
+			"model_select away from ollama clears the gauges",
+			!footer.render(160).some((l) => l.includes("5h")),
+		);
+	} finally {
+		globalThis.fetch = realFetch;
+		if (realAuthDir === undefined) delete process.env.PI_AUTH_DIR;
+		else process.env.PI_AUTH_DIR = realAuthDir;
+		rmSync(dir, { recursive: true, force: true });
+		h.dispose();
+	}
 }
 
 console.log(`\n${n - fails}/${n} passed`);
