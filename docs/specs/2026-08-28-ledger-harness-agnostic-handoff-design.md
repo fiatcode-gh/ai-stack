@@ -1,0 +1,185 @@
+# Ledger-driven development: harness-agnostic handoff — design
+
+**Date:** 2026-08-28
+**Status:** approved — **experiment**. Field trial decides whether this
+graduates; expect revisions after the first real epic runs on it.
+
+## Goal
+
+Make the `ledger-driven-development` skill work with any architect/worker
+harness pair — Claude Code to Claude Code, Claude Code to pi, pi to Claude
+Code, pi to pi — by making the filesystem the primary communication channel
+between the architect session and the build sessions.
+
+## The reframe that makes it possible
+
+The current skill (Claude-only tier, `claude/skills/`) already stores every
+durable artifact on disk: the build prompt is canonical ("send the path,
+never the prompt"), mid-flight questions are appended to a handoff record,
+and the worker mirrors its verification block to `BUILD-REPORT.md` because
+"the channel can fail in ways neither side notices." The live
+session-to-session message channel carries only three things — dispatch, a
+completion ping, and mid-flight questions — and each already has a file twin.
+
+This design promotes the file layer from fallback to protocol, and demotes
+live messaging to a per-harness convenience. Two layers:
+
+1. **The floor (the protocol).** What every harness can do: files in a
+   mailbox directory, a foreground shell poll for a blocked worker, the user
+   relaying between idle sessions. The floor alone completes an epic on any
+   of the four pairs.
+2. **The upgrades (per-harness conveniences).** Optional mechanisms that
+   remove a manual step without changing the files or the rules. The test
+   for the layer boundary: remove an upgrade and the epic still finishes
+   (the user pokes a session by hand); remove a floor piece and the sessions
+   cannot exchange questions and answers at all.
+
+## The mailbox
+
+A per-story directory beside the ledger, with one single-writer file per
+side. The current design's single shared handoff record has already produced
+a real two-writer collision (a duplicated decision number); nobody shares a
+write target here.
+
+```
+<ledger-home>/handoff/<story>/
+  architect.md    # architect writes: dispatch note, answers, corrections
+  worker.md       # worker writes: questions, pre-declared deviations,
+                  # done / blocked notices
+  BUILD-REPORT.md # worker writes once at the end (unchanged from today)
+```
+
+Rules:
+
+- Each entry is appended with a sequence number and a timestamp. "New mail"
+  means: the other side's file has an entry newer than the last one I read.
+- A restarted or compacted session re-reads both files and re-binds. The
+  record is the channel, so "corrections get written down" holds by
+  construction — there is no undocumented conversation to lose.
+- When the story closes, the two files are merged chronologically into the
+  ledger's handoff history, replacing today's single handoff record fold.
+- A correction that changes a locked decision or the shape of the spec is
+  still promoted to a ledger decision entry before the worker continues,
+  exactly as today.
+
+## The three legs of the conversation
+
+### Dispatch (architect → worker)
+
+User-brokered in every pair, which is already the authorization story: the
+user creates the worker session, and that gesture grants its permissions.
+The pointer prompt the user pastes as the worker's first message names two
+paths:
+
+> You are the build session for `<STORY>`. Read in full and execute:
+> `<build prompt path>`. Converse with the architect through
+> `<handoff directory>`: append to `worker.md`, read answers from
+> `architect.md`. Your ordinary printed output reaches nobody.
+
+The architect also appends the dispatch note to `architect.md`, so the
+mailbox is complete from the first message.
+
+### Mid-flight questions (worker ↔ architect)
+
+- The worker appends the question to `worker.md`, then waits with a
+  **bounded foreground shell poll** — one shell command that sleeps in a
+  loop until `architect.md` gains a newer entry or a timeout expires. A
+  blocked worker has nothing else to do, so foreground blocking is correct
+  behavior, and it needs no background-task capability. The exact poll
+  command is given verbatim in the build prompt; the timeout must sit under
+  the harness shell tool's own command cap (Claude Code: 10 minutes; pi's
+  cap to be confirmed in the field trial).
+- On timeout the worker stops and tells its user: "I asked the architect a
+  question in the mailbox and got no answer — please poke the architect
+  session." The loop always closes through the human with latency; it never
+  deadlocks.
+- The architect answers by appending to `architect.md`. While a build is
+  out, the architect checks the mailbox **between work units and at every
+  turn start** — a check is an instant read, not a wait — so an actively
+  working architect answers within one work unit without any waiting
+  machinery.
+
+### Completion (worker → architect)
+
+The worker writes `BUILD-REPORT.md`, appends a done notice to `worker.md`,
+and stops. The architect learns of it by the same interleaved checks, by an
+idle-wake upgrade where one exists, or by the user saying so.
+
+## Per-harness upgrades
+
+Documented in one short section of the protocol reference, phrased
+abstractly ("if your harness can run a background command that re-invokes
+you when it exits, start a mailbox watch"), with concrete mechanisms named
+in harness-bound documentation:
+
+- **Claude Code:** background shell watch on the mailbox wakes an idle
+  architect; the existing named-session handshake (background session named
+  after the branch, message tool, `[ref]` addressing, the mandatory
+  background-mode trap) remains available for Claude-to-Claude dispatch and
+  replies. These live in a Claude-tier reference, not in the shared skill.
+- **pi:** the `pi-background-tasks` extension (npm) claims an automatic
+  follow-up wake when an agent-launched background task finishes, which
+  would give a pi architect the same idle-wake. **This claim is unverified**
+  — it is recorded as the candidate mechanism and must be checked against
+  the real extension during the first field trial (start a short background
+  sleep, walk away, observe whether the session wakes). Until verified, pi
+  sessions rely on interleaved checks and user relay.
+
+Explicitly rejected: any broker daemon, message queue, or other stateful
+intermediary. The method exists because sessions and channels die and files
+survive; a broker reintroduces the failure mode the ledger was designed
+against, and nothing in a single-user setup needs it.
+
+## Repository restructure
+
+- The skill moves from `claude/skills/ledger-driven-development/` to
+  `shared/skills/ledger-driven-development/`: the loop, the ledger skeleton,
+  recon-and-spec, the verification doctrine, and the build-prompt reference
+  rewritten around the mailbox protocol (a new or absorbed
+  `handoff-protocol` reference). Wording becomes harness-neutral so
+  `tests/skills-content-guard.test.mjs` passes — the guard bans the literal
+  string "Claude Code", backticked tool names, and the `weft:` prefix, which
+  light rewording handles.
+- The Claude plugin keeps a small **harness-bound reference** carrying the
+  Claude-only upgrades (named-session handshake, background-mode trap,
+  background watch), with the `harness-bound:` justification
+  `tests/tier-boundary.test.mjs` requires. The plugin composes the shared
+  skill the same way the flow plugin does: symlinks into `shared/skills/`
+  plus the extra reference.
+- pi needs nothing built: it discovers `shared/skills/` in place through the
+  `skills` array in its settings. The pi upgrade is an install note, not
+  code.
+- The `HARNESS-BOUND` marker file for the old location is removed; whatever
+  residue is genuinely Claude-only stays under `claude/` with its
+  justification.
+
+## Error handling
+
+- **Lost or silent channel:** impossible to lose silently — the mailbox is
+  the channel, and `BUILD-REPORT.md` is still written unconditionally, so
+  the architect reads results off disk even if no notice was ever seen.
+- **Worker poll timeout:** degrade to user relay, never hang (see above).
+- **Session death or compaction on either side:** re-read the story's two
+  mailbox files and the build prompt; everything needed to re-bind is on
+  disk.
+- **Write collision:** prevented structurally — one writer per file.
+
+## Testing
+
+- Existing structural suites must pass after the move:
+  `skills-content-guard` (shared content stays harness-neutral),
+  `tier-boundary` (the Claude-tier reference carries its justification),
+  and any completeness test the Claude plugin wiring touches.
+- Behavioral validation is a **field trial**, per the house doctrine for
+  skills: run one real epic on the file protocol (first pair of
+  convenience: Claude architect + pi worker exercises the floor hardest),
+  mark stable after two or three clean uses. The pi background-wake claim
+  and pi's shell timeout cap are verified inside that trial, not before.
+
+## Cut from this version
+
+- pi notify or mailbox extensions of our own — no code on the pi side.
+- Immediate validation of `pi-background-tasks` — deferred into the trial.
+- Any broker, queue, socket, or daemon — rejected outright, not deferred.
+- Changes to the ledger skeleton, recon, spec, or verification doctrine
+  content beyond neutral rewording and the handoff replacement.
