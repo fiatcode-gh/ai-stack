@@ -1,7 +1,7 @@
 # Codebase Audit Skill Design
 
 **Date:** 2026-08-28
-**Status:** Draft
+**Status:** Approved
 **Skill:** `flow-auditing-codebases`
 
 ## Problem
