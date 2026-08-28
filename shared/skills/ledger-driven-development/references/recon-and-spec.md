@@ -68,8 +68,8 @@ unconfirmed.
 
 Before writing any spec, put your reading in front of the user: what you think the
 work is, what the recon changed about it, the forks that follow, and your
-recommendation. Then get a decision. `brainstorming` is the skill for this; the
-fallback is to do the same thing inline.
+recommendation. Then get a decision. `flow-brainstorming` is the skill for this;
+the fallback is to do the same thing inline.
 
 This is a standing step, not an exception for hard cases. It is cheap here and
 expensive after a build session has shipped the wrong scope. What comes back gets

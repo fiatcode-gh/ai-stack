@@ -131,8 +131,9 @@ One paragraph: which epic this is, and what it is trying to change.
 ## Session continuity
 
 Before compacting, flush any decided-but-unwritten state into this ledger, then
-compact. Preferred instead of compacting: start a fresh session once context is
-around half consumed, and re-orient from the continuation handoff plus this file.
+compact. Preferred instead of compacting: when the user calls the session long —
+they can see the gauge; the session cannot — start a fresh one and re-orient
+from the continuation handoff plus this file.
 
 ### RESUME snapshot — <YYYY-MM-DD> (CURRENT)
 
@@ -264,8 +265,10 @@ After every returned handoff, in this order:
    review state.
 3. **Regenerate the RESUME snapshot.** Mark the previous one superseded rather
    than replacing it. Say which numbers are fresh and which are carried forward.
-4. **Regenerate the continuation handoff** at roughly half context, or at session
-   end. It is the re-orientation entry point for the next session; the ledger
-   stays the canonical memory.
+4. **Regenerate the continuation handoff** after every closed wave, when the
+   user says to, and at session end — event-triggered, never on a context
+   threshold the session cannot measure (see `references/architect-handoff.md`).
+   It is the re-orientation entry point for the next session; the ledger stays
+   the canonical memory.
 5. Close any unit mailbox whose unit is done, folding it into
    **Handoff history**.

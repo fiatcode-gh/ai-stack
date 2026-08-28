@@ -137,6 +137,11 @@ prompt must say this outright, and name the mechanism: append entries to
 `worker.md` in the unit's handoff directory, read answers from
 `architect.md`.
 
+**And restate the channel mechanics in the prompt itself.** The worker reads
+the prompt, not this skill's references — a pointer is not enough here either.
+Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
+format, and the bounded poll loop with its timeout branch.
+
 **And require the report file.** The worker mirrors its verification block to
 `BUILD-REPORT.md` in the handoff directory. The architect may be cleared,
 compacted, or simply not listening when the work finishes — the report on
@@ -144,8 +149,8 @@ disk turns that into an inconvenience rather than a lost wave.
 
 ### When to write to the mailbox
 
-Append to `worker.md` and wait (bounded poll, then tell your user — the exact
-loop is in the protocol reference) when:
+Append to `worker.md` and wait (the bounded poll restated above, then tell
+your user) when:
 
 - a spec claim looks wrong
 - an inherited gate turns out not to be real

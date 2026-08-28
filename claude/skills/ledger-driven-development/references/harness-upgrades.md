@@ -39,7 +39,10 @@ converts it to interactive; don't.
 
 A Claude Code worker may message the architect session directly (the recipient
 is the sender of its dispatch) *in addition to* appending to `worker.md` —
-never instead of it.
+never instead of it. The floor's pointer prompt says to converse *only*
+through the handoff directory, so when dispatching live, append one clause to
+it: "You may also message me directly in reply — the mailbox stays the
+record." Without that clause an obedient worker never replies live.
 
 ## Idle wake: the background mailbox watch
 
