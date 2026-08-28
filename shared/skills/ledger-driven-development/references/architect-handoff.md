@@ -49,7 +49,7 @@ are still on disk even though nobody read them.
 
 So the new architect, immediately, before any other work:
 
-1. **Read the ledger for open units** — the artifact index and any story
+1. **Read the ledger for open units** — the artifact index and any unit
    mailbox still marked open name the branches that should have live sessions.
 2. **Read each open unit's mailbox**: `worker.md` for unanswered questions
    and pre-declared deviations, `BUILD-REPORT.md` for work that finished while

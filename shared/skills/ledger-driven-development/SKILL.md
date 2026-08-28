@@ -83,7 +83,8 @@ rather than per-action, because a background session acts without prompting.
 
 ## The handoff channel
 
-Architect and build sessions converse through a per-unit file mailbox — one per build session:
+Architect and build sessions converse through a per-unit file mailbox, one per
+build session:
 single-writer files, a bounded foreground poll for a blocked worker, the user
 relaying between idle sessions as the floor. The full protocol is
 `references/handoff-protocol.md`; both roles follow it. A

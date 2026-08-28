@@ -165,6 +165,6 @@ per round, and the architect cannot grant them on the channel's behalf.
 The mailbox is the record — every question and answer is already on disk,
 which is what makes the channel documented by construction. A correction that
 changes a **locked decision** or the **shape of the spec** is still promoted
-to a ledger decision entry **before the worker continues**. When the story
+to a ledger decision entry **before the worker continues**. When the unit
 closes, the two mailbox files fold chronologically into the ledger's
 `Handoff history`.

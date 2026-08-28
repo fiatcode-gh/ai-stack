@@ -47,10 +47,10 @@ While a build is out, the architect can start a background shell watch so an
 idle session wakes when mail arrives, instead of relying only on interleaved
 checks or the user:
 
-    # Bash tool with run_in_background: true, from the story's handoff dir
+    # Bash tool with run_in_background: true, from the unit's handoff dir
     touch .architect-last-read
     timeout 3600 sh -c 'until [ worker.md -nt .architect-last-read ]; do sleep 30; done'
 
 When the command exits, the harness re-invokes the session: read the mailbox,
-stamp, answer, and restart the watch if the story is still open. Exit 124 is a
+stamp, answer, and restart the watch if the unit is still open. Exit 124 is a
 quiet hour, which is normal for a long build — just restart it.
