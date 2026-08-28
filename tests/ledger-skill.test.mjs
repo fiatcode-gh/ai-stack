@@ -119,5 +119,17 @@ check(
 );
 check("protocol has the bounded poll", proto.includes("-nt"));
 
+// 7. The Claude-tier upgrades reference: a real file in the Claude-only tier,
+// where session-launch vocabulary is permitted.
+const upPath = path.join(canonical, "references/harness-upgrades.md");
+check("claude harness-upgrades.md exists", existsSync(upPath));
+const up = existsSync(upPath) ? collapse(readFileSync(upPath, "utf8")) : "";
+check(
+	"upgrades carry the named-session handshake",
+	up.includes("claude -n <branch> --bg"),
+);
+check("upgrades carry the background watch", up.includes("run_in_background"));
+check("upgrades keep the mailbox as the record", up.includes("worker.md"));
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
