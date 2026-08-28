@@ -104,7 +104,7 @@ const EXPECTED = {
 	],
 	"flow-reviewing-prs": [
 		"existing pull request",
-		"general lens always runs",
+		"Correctness lens (COR) always runs",
 		"injected model ladder",
 		"Agent reports are claims",
 		"Future follow-ups",
@@ -120,7 +120,6 @@ const EXPECTED = {
 		"git rev-parse HEAD",
 		"docs/reports/",
 		"Agent reports are claims",
-		"simplicity and clean code",
 		"At risk",
 		"Needs attention",
 		"journal-update",
@@ -155,7 +154,10 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	if (!exists) continue;
 	const text = readFileSync(file, "utf8");
 	const cap = DEFAULT_LINE_CAP;
-	check(`${name}: <= ${cap} lines`, text.split("\n").length <= cap);
+	check(
+		`${name}: <= ${cap} lines`,
+		text.replace(/\n$/, "").split("\n").length <= cap,
+	);
 	const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
 	check(`${name}: has frontmatter`, Boolean(fm));
 	check(
@@ -171,6 +173,24 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	for (const phrase of mustContain)
 		check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
 }
+
+// Simplicity and clean-code guidance moved into the Code health lens in
+// references/audit-lenses.md.
+const auditLensesPath = path.join(
+	skillsDir,
+	"flow-auditing-codebases/references/audit-lenses.md",
+);
+const auditLenses = existsSync(auditLensesPath)
+	? readFileSync(auditLensesPath, "utf8")
+	: "";
+check(
+	"flow-auditing-codebases: Code health (CDH) lens in audit-lenses.md",
+	auditLenses.includes("## Code health (CDH) — always"),
+);
+check(
+	"flow-auditing-codebases: clean-code guidance in the Code health lens",
+	auditLenses.includes("cohesion, precise names, duplication, deep nesting"),
+);
 
 // Claude Code delivery: the fiatcode marketplace exposes every flow-*
 // skill through the flow plugin. Completeness both ways — a flow-*

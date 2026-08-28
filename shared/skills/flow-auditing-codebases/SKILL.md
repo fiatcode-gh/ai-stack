@@ -7,8 +7,8 @@ description: Use when asked to audit, health-check, or assess a whole codebase o
 
 Audit a codebase at rest: no diff, no forge, no verdict to post. The
 deliverable is a markdown report. This skill reuses flow-reviewing-prs's
-machinery (packet, blind parallel lenses, verified synthesis) and swaps
-the diff anchors for whole-tree ones.
+machinery (packet, parallel lenses, verified synthesis) and swaps the diff
+anchors for whole-tree ones.
 
 ## Scope guard
 
@@ -34,10 +34,11 @@ the diff anchors for whole-tree ones.
 ## 1. Build the audit packet
 
 1. Record provenance: repository path, `git rev-parse HEAD` (not a git
-   repository: say so and continue), date, scope. Run full `git status`
-   and record the working-tree state verbatim — never truncate it; the
-   audit target is the tree as it sits, dirty or clean, and untracked
-   source files are first-class audit subjects.
+   repository: say so and continue), date, scope. Run full `git status` and
+   record the working-tree state verbatim — never truncate it; the audit
+   target is the tree as it sits, dirty or clean, and untracked source files
+   are first-class audit subjects. The verbatim state goes in the report
+   header; the specialist packet carries it in path form.
 2. Read project instructions, README, architecture docs, CI config.
 3. Map the tree: layout, entry points, manifests and lockfiles,
    build/run/test commands.
@@ -49,17 +50,26 @@ the diff anchors for whole-tree ones.
    governing requirements document to arbitrate.
 7. Too large to traverse meaningfully: propose scoping to named areas
    first. Do not start half-blind.
+8. The packet is metadata only, capped at roughly 200 lines: repository
+   path, head hash, working-tree state in path form, scope, tree map,
+   entry points, manifests and lockfiles, test inventory, config and
+   secrets surfaces (paths only, never values), docs inventory. Never
+   inline file contents; each lens names its own on-demand scans.
+   Oversize: list paths instead of quoting; specialists fetch the rest
+   themselves.
 
 ## 2. Select and dispatch lenses
 
-Read references/audit-lenses.md. General always runs; the applicability
-rules there gate silent failures, types and contracts,
-simplicity and clean code, dependencies and rot, and architecture drift.
-Dispatch all applicable specialists in parallel, blind to one another.
-Give each the absolute target path, head hash, packet, shared contract,
-and only its lens. Require each specialist's final message to be its
-full lens report, never a status update. Choose an explicit model per
-the session's model guidance; higher risk gets a stronger model.
+Read references/audit-lenses.md. All four lenses — Code health (CDH),
+Tests and contracts (TTC), Docs and structure (DST), and Security and
+dependencies (SEC) — always run; their internal guards handle absent
+subjects in one line. Each lens carries its own scan recipe; specialists
+run their own scoped scans from the metadata-only packet. Dispatch all
+four in parallel, blind to one another. Give each the absolute target
+path, head hash, packet, shared contract, and only its lens.
+
+Choose an explicit model per the session's model guidance; SEC and
+higher-risk loads get a stronger model, DST may use a cheaper one.
 
 One failed specialist gets one retry. A second failure marks the audit
 partial. Everything is pre-existing: severity reflects current risk,
@@ -68,10 +78,18 @@ representative example.
 
 ## 3. Verify and synthesize
 
-Agent reports are claims, not evidence. Read the cited and surrounding
-code, check project rules, run targeted tests or diagnostics when they
-add proof. Remove unsupported claims; merge duplicates; investigate
-conflicts instead of voting.
+Agent reports are claims, not evidence.
+
+- Every `Critical` and `Important`: read the cited and surrounding code,
+  check project rules, and run targeted tests or diagnostics when they
+  add proof.
+- `Minor` findings: batch spot-check. Verify the ones cheap to check (a
+  single `file:line` read) and sample the rest. Label unverified ones
+  "not independently verified". Remove or demote to observation any that
+  fail verification.
+
+Remove unsupported claims; merge duplicates; investigate conflicts
+instead of voting.
 
 ## 4. Rate the audit
 
@@ -87,12 +105,14 @@ Path: docs/reports/YYYY-MM-DD-audit-<slug>.md in the audited repository
 not git-excluded, ask the user before touching any exclude file — the
 report stays the audit's only write.
 
-Sections: header (repository, head hash, working-tree state, date, scope,
-lens provenance);
-executive summary with the rating; packet snapshot; per-lens verified
-findings; strengths; verification notes (claims that did not verify);
-follow-ups table (every Important and Minor maps to fix via flow,
-backlog entry, or watch); dispatch log.
+Sections: header (repository, head hash, working-tree state verbatim,
+date, scope, lens provenance); executive summary with the rating; packet
+summary (head, working-tree state in path form, scope counts, lens list —
+never the packet verbatim); per-lens verified findings, with unverified
+`Minor` findings carrying the "not independently verified" label;
+strengths; verification notes (claims that did not verify); follow-ups
+table (every Important and Minor maps to fix via flow, backlog entry, or
+watch); dispatch log (one line per specialist).
 
 Write the file, then present the executive summary and path. No approval
 gate: nothing leaves the machine. Afterwards offer both, never auto-run:

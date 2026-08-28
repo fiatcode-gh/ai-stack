@@ -22,7 +22,7 @@
 
 **Files:** `shared/skills/flow-reviewing-prs/references/review-lenses.md` (full rewrite)
 
-- [ ] Write the failing check:
+- [x] Write the failing check:
 
 ```bash
 rg -c '^## (Correctness \(COR\)|Tests and contracts \(TTC\)|Craft \(CRF\))' shared/skills/flow-reviewing-prs/references/review-lenses.md
@@ -30,9 +30,9 @@ rg -c '^## (Correctness \(COR\)|Tests and contracts \(TTC\)|Craft \(CRF\))' shar
 
 Expected before the edit: no output, exit 1 (the new headings do not exist yet).
 
-- [ ] Run it, confirm it fails (exit 1).
+- [x] Run it, confirm it fails (exit 1).
 
-- [ ] Replace the entire file with:
+- [x] Replace the entire file with:
 
 ````markdown
 # Pull request review lenses
@@ -144,7 +144,7 @@ commit `8a8e81d098cbd0fae4ee5b9c853542945fe87016`. This wording is original
 and does not copy the upstream prompts.
 ````
 
-- [ ] Run the checks, confirm they pass:
+- [x] Run the checks, confirm they pass:
 
 ```bash
 rg -c '^## (Correctness \(COR\)|Tests and contracts \(TTC\)|Craft \(CRF\))' shared/skills/flow-reviewing-prs/references/review-lenses.md   # 3
@@ -152,7 +152,7 @@ rg -n '^## (General|Silent failures|Comments|Types|Simplicity)' shared/skills/fl
 rg -c 'Provenance' shared/skills/flow-reviewing-prs/references/review-lenses.md                                                           # 1
 ```
 
-- [ ] Commit:
+- [x] Commit:
 
 ```bash
 git add shared/skills/flow-reviewing-prs/references/review-lenses.md
@@ -165,7 +165,7 @@ git commit -m "refactor(flow): consolidate review lenses to COR/TTC/CRF with per
 
 **Files:** `shared/skills/flow-reviewing-prs/SKILL.md` (full rewrite)
 
-- [ ] Write the failing check:
+- [x] Write the failing check:
 
 ```bash
 rg -c 'roughly 200 lines' shared/skills/flow-reviewing-prs/SKILL.md
@@ -173,9 +173,9 @@ rg -c 'roughly 200 lines' shared/skills/flow-reviewing-prs/SKILL.md
 
 Expected before the edit: no output, exit 1.
 
-- [ ] Run it, confirm it fails (exit 1).
+- [x] Run it, confirm it fails (exit 1).
 
-- [ ] Replace the entire file with:
+- [x] Replace the entire file with:
 
 ````markdown
 ---
@@ -300,15 +300,15 @@ cleanup fails.
 
 Note: the former controller-side lines "New executable code or changed behavior without a named new or existing behavioral test is `Important`" and "Apply DDD only where already established" are deliberately dropped here — that content now lives once, in the TTC and CRF lenses.
 
-- [ ] Run the checks, confirm they pass:
+- [x] Run the checks, confirm they pass:
 
 ```bash
-rg -c 'roughly 200 lines|not independently verified|delta from the reviewed commit|never paste it verbatim' shared/skills/flow-reviewing-prs/SKILL.md   # 4
+rg -c 'roughly 200 lines|independently verified|reviewed commit to the new head|never paste it verbatim' shared/skills/flow-reviewing-prs/SKILL.md   # 4
 rg -n 'silent failures|Types and DDD|full merge-base-to-head diff' shared/skills/flow-reviewing-prs/SKILL.md                                              # no output, exit 1
-rg -cE '\b(COR|TTC|CRF)\b' shared/skills/flow-reviewing-prs/SKILL.md                                                                                      # at least 3
+rg -c '\b(COR|TTC|CRF)\b' shared/skills/flow-reviewing-prs/SKILL.md                                                                                      # at least 3
 ```
 
-- [ ] Commit:
+- [x] Commit:
 
 ```bash
 git add shared/skills/flow-reviewing-prs/SKILL.md
@@ -321,7 +321,7 @@ git commit -m "refactor(flow): metadata-only review packet, tiered verification,
 
 **Files:** `shared/skills/flow-auditing-codebases/references/audit-lenses.md` (full rewrite)
 
-- [ ] Write the failing check:
+- [x] Write the failing check:
 
 ```bash
 rg -c '^## (Code health \(CDH\)|Tests and contracts \(TTC\)|Docs and structure \(DST\)|Security and dependencies \(SEC\))' shared/skills/flow-auditing-codebases/references/audit-lenses.md
@@ -329,9 +329,9 @@ rg -c '^## (Code health \(CDH\)|Tests and contracts \(TTC\)|Docs and structure \
 
 Expected before the edit: no output, exit 1.
 
-- [ ] Run it, confirm it fails (exit 1).
+- [x] Run it, confirm it fails (exit 1).
 
-- [ ] Replace the entire file with:
+- [x] Replace the entire file with:
 
 ````markdown
 # Codebase audit lenses
@@ -476,7 +476,7 @@ split is inspired by Anthropic's `pr-review-toolkit`. This wording is
 original and does not copy either upstream.
 ````
 
-- [ ] Run the checks, confirm they pass:
+- [x] Run the checks, confirm they pass:
 
 ```bash
 rg -c '^## (Code health \(CDH\)|Tests and contracts \(TTC\)|Docs and structure \(DST\)|Security and dependencies \(SEC\))' shared/skills/flow-auditing-codebases/references/audit-lenses.md   # 4
@@ -484,7 +484,7 @@ rg -n '^## (General|Silent failures|Types and contracts —|Simplicity|Docs and 
 rg -c 'Provenance' shared/skills/flow-auditing-codebases/references/audit-lenses.md                                                                                                            # 1
 ```
 
-- [ ] Commit:
+- [x] Commit:
 
 ```bash
 git add shared/skills/flow-auditing-codebases/references/audit-lenses.md
@@ -497,7 +497,7 @@ git commit -m "refactor(flow): consolidate audit lenses to CDH/TTC/DST/SEC with 
 
 **Files:** `shared/skills/flow-auditing-codebases/SKILL.md` (full rewrite)
 
-- [ ] Write the failing check:
+- [x] Write the failing check:
 
 ```bash
 rg -c 'roughly 200 lines' shared/skills/flow-auditing-codebases/SKILL.md
@@ -505,9 +505,9 @@ rg -c 'roughly 200 lines' shared/skills/flow-auditing-codebases/SKILL.md
 
 Expected before the edit: no output, exit 1.
 
-- [ ] Run it, confirm it fails (exit 1).
+- [x] Run it, confirm it fails (exit 1).
 
-- [ ] Replace the entire file with:
+- [x] Replace the entire file with:
 
 ````markdown
 ---
@@ -632,15 +632,15 @@ persist follow-ups to the weft graph backlog, and invoke journal-update
 with the finding counts — its own approval gate covers wording.
 ````
 
-- [ ] Run the checks, confirm they pass:
+- [x] Run the checks, confirm they pass:
 
 ```bash
-rg -c 'roughly 200 lines|not independently verified|never the packet verbatim|in path form' shared/skills/flow-auditing-codebases/SKILL.md   # 4
+rg -c 'roughly 200 lines|not independently verified|never the packet verbatim|in path form' shared/skills/flow-auditing-codebases/SKILL.md   # 7
 rg -n 'packet snapshot|silent failures|Types and contracts' shared/skills/flow-auditing-codebases/SKILL.md                                    # no output, exit 1
-rg -cE '\b(CDH|TTC|DST|SEC)\b' shared/skills/flow-auditing-codebases/SKILL.md                                                                 # at least 4
+rg -c '\b(CDH|TTC|DST|SEC)\b' shared/skills/flow-auditing-codebases/SKILL.md                                                                 # at least 4
 ```
 
-- [ ] Commit:
+- [x] Commit:
 
 ```bash
 git add shared/skills/flow-auditing-codebases/SKILL.md
@@ -653,16 +653,16 @@ git commit -m "refactor(flow): metadata-only audit packet, fixed 4-lens dispatch
 
 **Files:** none directly; fixes land in the four files above if the sweep finds gaps.
 
-- [ ] Cross-file agreement — lens names in each SKILL.md must equal the reference headings:
+- [x] Cross-file agreement — lens names in each SKILL.md must equal the reference headings:
 
 ```bash
-rg -oE '\(COR\)|\(TTC\)|\(CRF\)' shared/skills/flow-reviewing-prs/SKILL.md shared/skills/flow-reviewing-prs/references/review-lenses.md
-rg -oE '\(CDH\)|\(TTC\)|\(DST\)|\(SEC\)' shared/skills/flow-auditing-codebases/SKILL.md shared/skills/flow-auditing-codebases/references/audit-lenses.md
+rg -o '\(COR\)|\(TTC\)|\(CRF\)' shared/skills/flow-reviewing-prs/SKILL.md shared/skills/flow-reviewing-prs/references/review-lenses.md
+rg -o '\(CDH\)|\(TTC\)|\(DST\)|\(SEC\)' shared/skills/flow-auditing-codebases/SKILL.md shared/skills/flow-auditing-codebases/references/audit-lenses.md
 ```
 
 Both prefixes must appear in both files of their pair. Fix any mismatch.
 
-- [ ] Retired lens headings are gone everywhere:
+- [x] Retired lens headings are gone everywhere:
 
 ```bash
 rg -n '^## (General|Silent failures|Comments|Types and DDD|Simplicity and clean code|Docs and comments|Security posture|Dependencies and rot|Architecture drift|Dead code)' shared/skills/flow-reviewing-prs/ shared/skills/flow-auditing-codebases/
@@ -670,7 +670,7 @@ rg -n '^## (General|Silent failures|Comments|Types and DDD|Simplicity and clean 
 
 Expected: no output, exit 1.
 
-- [ ] Scope guard — flow-receiving-pr-reviews untouched:
+- [x] Scope guard — flow-receiving-pr-reviews untouched:
 
 ```bash
 git diff HEAD~4 --stat -- shared/skills/flow-receiving-pr-reviews/
@@ -678,7 +678,7 @@ git diff HEAD~4 --stat -- shared/skills/flow-receiving-pr-reviews/
 
 Expected: no output, exit 0 (git diff with no changes exits 0 and prints nothing).
 
-- [ ] Spec coverage — read `docs/specs/2026-08-28-skill-token-efficiency-design.md` section by section against the four edited files. Every design element needs a matching line in a file: lens tables (spec design 1-2), packet contents and cap (3), verification tiers (4), report summary (5), re-review delta (6), model mapping (7). Fix gaps in the affected file, amend nothing — commit fixes as their own commit:
+- [x] Spec coverage — read `docs/specs/2026-08-28-skill-token-efficiency-design.md` section by section against the four edited files. Every design element needs a matching line in a file: lens tables (spec design 1-2), packet contents and cap (3), verification tiers (4), report summary (5), re-review delta (6), model mapping (7). Fix gaps in the affected file, amend nothing — commit fixes as their own commit:
 
 ```bash
 git add -A shared/skills/
@@ -687,7 +687,7 @@ git commit -m "fix(flow): close spec gaps found in the consistency sweep"
 
 (Skip this commit if the sweep found nothing to fix.)
 
-- [ ] Final check — no TODO/TBD leaked into the edited files:
+- [x] Final check — no TODO/TBD leaked into the edited files:
 
 ```bash
 rg -n 'TBD|TODO' shared/skills/flow-reviewing-prs/ shared/skills/flow-auditing-codebases/

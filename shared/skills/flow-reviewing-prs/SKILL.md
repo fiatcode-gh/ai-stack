@@ -31,44 +31,56 @@ Review as a reviewer. Never modify the contributor's branch.
 3. In that worktree, read project instructions, architecture docs, pull request
    text, linked requirements, commits, checks, and existing review threads.
 4. Conflict between requirements? Stop and ask which text governs.
-5. Record full merge-base-to-head diff, changed-line map, tests, and risk areas.
-   Start at the diff; trace related unchanged code only as needed.
+5. Build a metadata-only packet, capped at roughly 200 lines: worktree path,
+   base and head hashes, pull request text summary with the governing
+   requirement passages quoted, commit list, checks summary, existing review
+   threads summary, changed-file list with per-file insertions and deletions
+   (`git diff --stat` level, never the diff itself), a risk map naming changed
+   files that touch authentication, authorization, secrets, payments,
+   destructive operations, migrations, concurrency, or external contracts, and
+   test locations. Oversize: list paths instead of quoting and keep only the
+   governing requirement passages; specialists fetch the rest themselves.
 
 ## Re-review after fixes
 
 Read the current account's latest submitted verdict, reviewed commit, summary,
 inline comments, and findings not proven resolved. Forgejo thread resolution is
 unknown: recheck every prior finding. Compare that tree to the new head to
-verify each fix and inspect new code, even after a force-push. Also review the
-full pull request range for regressions. Ambiguous prior commit: ask, never
-guess.
+verify each fix, even after a force-push. Then review the delta from the
+reviewed commit to the new head, with full attention on delta-touched files
+and their direct callers; do not re-read the full pull request range.
+Ambiguous prior commit: ask, never guess.
 
 ## 2. Select and dispatch lenses
 
-The general lens always runs. Read
-[`references/review-lenses.md`](references/review-lenses.md). Add tests, silent
-failures, comments, types and Domain-Driven Design, and simplicity only when
-their applicability rules match.
+Read [`references/review-lenses.md`](references/review-lenses.md). The
+Correctness lens (COR) always runs; add Tests and contracts (TTC) and Craft
+(CRF) only when their applicability rules match. Every lens carries its own
+diff scoping recipe; specialists fetch their own diff from the metadata-only
+packet.
 
-For each lens, assess risk and judgment load. Choose an explicit model from the
-injected model ladder; higher risk gets a stronger model. Use no fixed provider
-or model. Dispatch all applicable specialists in parallel, blind to one
-another. Give each the absolute worktree, exact head, packet, Shared contract,
-and only its lens.
+For each lens, assess risk and judgment load. Choose an explicit model from
+the injected model ladder; COR and higher-risk loads get the stronger model,
+CRF may use a cheaper one. Use no fixed provider or model. Dispatch all
+applicable specialists in parallel, blind to one another. Give each the
+absolute worktree, exact head, packet, Shared contract, and only its lens.
 
 One failed specialist gets one retry; reasoning failure gets a stronger model.
 A second failure makes the review incomplete and comment-only.
 
 ## 3. Verify and synthesize
 
-Agent reports are claims, not evidence. For every finding, read the cited and
-surrounding code, check project rules, and run targeted tests or diagnostics
-when they add proof. Remove unsupported claims; merge duplicates; investigate
-conflicts instead of voting.
+Agent reports are claims, not evidence.
 
-New executable code or changed behavior without a named new or existing
-behavioral test is `Important`. Apply DDD only where already established.
-Clean-code concerns use cohesion and concrete risk, never rigid size limits.
+- Every `Critical` and `Important`: read the cited and surrounding code, check
+  project rules, and run targeted tests or diagnostics when they add proof.
+- `Minor` findings: batch spot-check. Verify the ones cheap to check (a single
+  `file:line` read) and sample the rest. Label unverified ones "not
+  independently verified". Remove or demote to observation any that fail
+  verification.
+
+Remove unsupported claims; merge duplicates; investigate conflicts instead of
+voting.
 
 ## 4. Draft the verdict
 
@@ -82,11 +94,13 @@ Clean-code concerns use cohesion and concrete risk, never rigid size limits.
   into this pull request or track it separately.
 
 Always draft one summary with head identifier, scope, verification, strengths,
-blockers, clarification needs, follow-ups, and formal action. Add inline
+blockers, clarification needs, follow-ups, and formal action. The packet
+appears in the report only as a summary; never paste it verbatim. Add inline
 comments only when behavior crosses modules, risk touches authentication,
 authorization, secrets, payments, destructive operations, migrations,
-concurrency, or external contracts, or the review has at least three independent
-`Critical` or `Important` findings. Each must target a changed line.
+concurrency, or external contracts, or the review has at least three
+independent `Critical` or `Important` findings. Each must target a changed
+line.
 
 Show the exact draft and wait. Declined: post nothing and clean up.
 

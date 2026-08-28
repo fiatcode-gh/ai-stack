@@ -151,23 +151,34 @@ No fixed provider or model is named.
   4-lens dispatch, tiered verification, report summary rule.
 - `shared/skills/flow-auditing-codebases/references/audit-lenses.md` — lens
   consolidation with internal guards, updated shared contract.
+- `tests/flow-reviewing-prs.test.mjs`, `tests/flow-skills.test.mjs` —
+  implementation addition (found in the final whole-branch review): the
+  repository's contract tests asserted the retired lens contract; they are
+  aligned to the consolidated lenses and to wc-style line counting. The
+  audit lens prefix pointer wording was also corrected to point at the lens
+  heading.
 
 Provenance notes in both lens files are preserved.
 
 ## Validation
 
-These skills are prompt-programs, not code; validation is structural plus a
-field trial:
+Validation is structural, contract-test, and field-trial based (the repo
+ships dependency-free contract tests under `tests/` that assert skill
+content; they were aligned to the consolidated lens contract):
 
-1. Consistency pass: grep both skill directories for the retired lens names
+1. Contract tests: `sh tests/run.sh` passes after the change; the test
+   assertions verify the new lens headings, the COR dispatch line, the
+   Code health lens location of the clean-code guidance, and the 120-line
+   cap on the audit SKILL.md.
+2. Consistency pass: grep both skill directories for the retired lens names
    (General, Tests, Silent failures, Comments, Types and DDD, Simplicity,
    Docs and comments, Security posture, Dependencies and rot, Architecture
    drift, Dead code as lens headings); SKILL.md and references must agree;
    no dangling references.
-2. Field trial: run the next real pull request review and the next audit on
+3. Field trial: run the next real pull request review and the next audit on
    the new text. Compare token usage and call counts against past runs, and
    confirm the same classes of findings still appear.
-3. Two clean field uses mark the change stable.
+4. Two clean field uses mark the change stable.
 
 ## Success criteria
 

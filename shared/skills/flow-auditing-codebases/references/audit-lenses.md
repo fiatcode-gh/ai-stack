@@ -14,9 +14,10 @@ code; they never edit the audited tree.
   bytecode/cache writes suppressed. Never install into the target.
 - State the supplied repository path and head hash in the report. Stop
   on a mismatch.
-- Start from the audit packet. Trace the definitions, callers, tests,
-  contracts, and project rules needed to prove a finding. Skip
-  generated and vendored trees as code.
+- The packet is metadata. Run your own scoped scans with the recipe in
+  your lens, then trace the definitions, callers, tests, contracts, and
+  project rules needed to prove a finding. Skip generated and vendored
+  trees as code.
 - Everything is pre-existing. Severity reflects current risk, never
   age. Distinguish systemic patterns from isolated instances.
 - Report a pattern once: one finding, all locations, one representative
@@ -27,7 +28,7 @@ code; they never edit the audited tree.
 Return each finding in this form:
 
 ```text
-ID: LENS-N
+ID: <PREFIX>-N
 Severity: Critical | Important | Minor
 Confidence: 0-100
 Location: file:line
@@ -38,6 +39,9 @@ Remedy: specific direction, not a full patch
 Verification: code traced and command run, or static evidence only
 ```
 
+`<PREFIX>` is the prefix in your lens heading:
+CDH, TTC, DST, or SEC.
+
 `Critical` means security compromise, data loss, outage, destructive
 behavior, or broken primary functionality. `Important` means a verified
 defect, missing behavioral tests on a critical path, silent failure,
@@ -46,24 +50,40 @@ is useful cleanup or clarity work.
 
 ## Applicability
 
-- General, Tests, Docs and comments, Security posture, and Dead code
-  always run.
-- Silent failures runs when error-handling code is present.
-- Types and contracts runs when a type or schema surface is present.
-- Simplicity and clean code runs when non-trivial logic, duplication,
-  or nesting is present.
-- Dependencies and rot runs when a manifest exists.
-- Architecture drift runs when the packet shows layered or multi-module
-  structure with real boundaries to judge. Two flat sibling modules in a
-  small tool have no boundaries to violate: gate closed.
+All four lenses always run. Where a lens's subject is absent, state that
+in one line and move on; never skip the lens. Domain-Driven Design (DDD)
+checks apply only where DDD is established.
 
-## General — always
+## Code health (CDH) — always
 
-Check project rules conformance first. Then correctness patterns, error
-handling posture, edge-case handling, performance, concurrency, and
-side effects at module boundaries. Systemic repetition raises severity.
+Scope recipe: from the packet's tree map, sample the largest logic areas
+and entry points; search for error-handling patterns (`catch`, `except`,
+`fallback`, `retry`, `default`) before tracing failure paths.
 
-## Tests — always
+Check project rules conformance first. Then correctness patterns,
+edge-case handling, performance, concurrency, and side effects at module
+boundaries. Trace failure paths: swallowed errors, overly broad catches,
+unjustified fallbacks, hidden retries, misleading defaults, missing
+cleanup, weak diagnostics, and unactionable user errors; follow the
+repository's error contract and do not demand logging where propagation
+is correct. Systemic repetition raises severity.
+
+Check cohesion, precise names, duplication, deep nesting, mixed
+responsibilities, needless abstractions, and functions or classes
+containing separable concerns. Use no rigid line-count threshold.
+Normally grade polish as `Minor`; use `Important` only for a concrete
+correctness or maintenance risk. Report where a pattern concentrates and
+how far it spreads.
+
+Check unused exports and files, orphaned config, commented-out blocks,
+and unreferenced scripts. Prove dead with search, not suspicion;
+runtime registration and dynamic dispatch are not dead. Normally
+`Minor`; `Important` only for concrete maintenance risk.
+
+## Tests and contracts (TTC) — always
+
+Scope recipe: map the packet's critical paths against its test
+inventory; open the type and schema surfaces the tree map names.
 
 Map critical paths to behavioral tests that would fail on regression.
 No suite at all is `Important`. Check boundaries, negative cases,
@@ -71,32 +91,15 @@ errors, async behavior, and contracts; prefer behavior assertions over
 implementation coupling. A critical path with no CI enforcement is
 `Important`.
 
-## Silent failures — error-handling code present
+If a type or schema surface exists: check invalid states,
+encapsulation, construction and mutation boundaries, serialization, and
+compatibility. Absent surface: state that in one line.
 
-Trace failure paths. Check swallowed errors, overly broad catches,
-unjustified fallbacks, hidden retries, misleading defaults, missing
-cleanup, weak diagnostics, and unactionable user errors. Follow the
-repository's error contract; do not demand logging where propagation is
-correct.
+## Docs and structure (DST) — always
 
-## Types and contracts — type or schema surface present
-
-Check invalid states, encapsulation, construction and mutation
-boundaries, serialization, and compatibility. Apply Domain-Driven
-Design (DDD) checks only when repository documentation or established
-structure proves DDD is in use. Never impose DDD on another
-architecture.
-
-## Simplicity and clean code — non-trivial logic present
-
-Check cohesion, precise names, duplication, deep nesting, mixed
-responsibilities, needless abstractions, and functions or classes
-containing separable concerns. Use no rigid line-count threshold.
-Normally grade polish as `Minor`; use `Important` only for a concrete
-correctness or maintenance risk. Report where a pattern concentrates
-and how far it spreads.
-
-## Docs and comments — always
+Scope recipe: from the packet's docs inventory, verify README and
+architecture docs against the implementation; walk the tree map for
+module boundaries.
 
 Code explains what through naming and structure; comments explain why,
 invariants, constraints, or non-obvious context. Verify README,
@@ -105,36 +108,33 @@ drift, stale text, redundant narration, unnecessary inline comments,
 and missing why-context. A docs-versus-tree contradiction recorded in
 the packet is a finding here.
 
-## Security posture — always
+If the tree map shows layered or multi-module structure with real
+boundaries: check layering violations, dependency cycles, boundary
+erosion, and mixed responsibilities at module level, judged against the
+structure the repository actually establishes, never an imported ideal.
+Two flat sibling modules in a small tool have no boundaries to violate:
+say so in one line.
 
-Check secrets in the tree (cite file:line, redact values), dependency
-CVE surface, authentication and authorization handling, input
-validation at boundaries, and config hygiene. Distinguish exploitable
-paths from theoretical ones.
+## Security and dependencies (SEC) — always
 
-## Dependencies and rot — manifest present
+Scope recipe: scan the packet's config and secrets surfaces (paths
+only); search the tree for secret patterns; read the manifests and
+lockfiles from the packet's inventory.
 
-List outdated, deprecated, or known-vulnerable dependencies from
-manifests and lockfiles. Read-only checks only: network CVE lookups and
-npm audit-style queries are fine; installs and upgrades are not. Note
-abandoned or single-maintainer dependencies as risk.
+Check secrets in the tree (cite file:line, redact values),
+authentication and authorization handling, input validation at
+boundaries, and config hygiene. Distinguish exploitable paths from
+theoretical ones.
 
-## Architecture drift — layered or multi-module evident
-
-Check layering violations, dependency cycles, boundary erosion, and
-mixed responsibilities at module level. Judge against the structure the
-repository actually establishes, never an imported ideal.
-
-## Dead code and cruft — always
-
-Check unused exports and files, orphaned config, commented-out blocks,
-and unreferenced scripts. Prove dead with search, not suspicion;
-runtime registration and dynamic dispatch are not dead. Normally
-`Minor`; `Important` only for concrete maintenance risk.
+If a manifest exists: list outdated, deprecated, or known-vulnerable
+dependencies from manifests and lockfiles. Read-only checks only:
+network CVE lookups and npm audit-style queries are fine; installs and
+upgrades are not. Note abandoned or single-maintainer dependencies as
+risk. Absent manifest: state that in one line.
 
 ## Provenance
 
-Re-aimed from the pull request review lenses in
+Re-aimed from the consolidated pull request review lenses in
 `shared/skills/flow-reviewing-prs/references/review-lenses.md`, whose
 split is inspired by Anthropic's `pr-review-toolkit`. This wording is
 original and does not copy either upstream.

@@ -55,14 +55,21 @@ check("review lenses reference exists", lenses.length > 0);
 for (const heading of [
 	"Shared contract",
 	"Applicability",
+	"Correctness (COR) — always",
+	"Tests and contracts (TTC) — conditional",
+	"Craft (CRF) — conditional",
+])
+	check(`lenses include ${heading}`, has(lenses, `## ${heading}`));
+
+// Retired per-lens headings from the pre-consolidation contract.
+for (const retired of [
 	"General — always",
-	"Tests",
 	"Silent failures",
 	"Comments",
 	"Types and DDD",
 	"Simplicity and clean code",
 ])
-	check(`lenses include ${heading}`, has(lenses, `## ${heading}`));
+	check(`lenses retire ${retired}`, !has(lenses, `## ${retired}`));
 
 for (const phrase of [
 	"Review is read-only",
@@ -149,7 +156,7 @@ for (const phrase of [
 	"existing pull request",
 	"forge-status retrieval",
 	"exact head",
-	"general lens always runs",
+	"The Correctness lens (COR) always runs",
 	"in parallel",
 	"injected model ladder",
 	"stronger model",
