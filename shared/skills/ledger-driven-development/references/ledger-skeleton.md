@@ -79,16 +79,17 @@ docs/<domain>/
   RECON-<YYYY-MM-DD>.md           epic-level recon
   <unit>-spec-<STORY>.md          one per story in the unit
   <unit>-build-prompt.md          one per unit — never split
-  <unit>-handoff.md               one per unit, open until the branch lands
+  handoff/<unit>/                 story mailbox — architect.md, worker.md,
+                                  BUILD-REPORT.md; open until the branch lands
   adr/<NNNN>-<slug>.md            only when a fork earns a record of its own
   decisions/<YYYY-MM-DD>-<slug>.md   SHARED mode only — one file per decision;
                                      in local mode the log stays inside LEDGER.md
 ```
 
-`<unit>` is **the branch name**, which is also the build session's name. One
-string names the branch, the session and every file belonging to that handoff —
-so `git branch`, the peer listing and `ls docs/<domain>/` all agree, and a stale
-artifact is obvious because nothing else carries its prefix.
+`<unit>` is **the branch name**. One string names the branch, the mailbox
+directory and every file belonging to that handoff — so `git branch` and
+`ls docs/<domain>/` agree, and a stale artifact is obvious because nothing else
+carries its prefix.
 
 Pick the naming once, at bootstrap, and record it in the ledger. Left unstated it
 drifts every run: the same artifact has been written as `LEND-06-build-prompt.md`
