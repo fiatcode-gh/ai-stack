@@ -71,6 +71,8 @@ is useful cleanup or clarity work.
   always run.
 - Silent failures runs when error-handling code is present.
 - Types and contracts runs when a type or schema surface is present.
+- Simplicity and clean code runs when non-trivial logic, duplication,
+  or nesting is present.
 - Dependencies and rot runs when a manifest exists.
 - Architecture drift runs when layered or multi-module structure is
   evident from the packet.
@@ -79,8 +81,7 @@ is useful cleanup or clarity work.
 
 Check project rules conformance first. Then correctness patterns, error
 handling posture, edge-case handling, performance, concurrency, and
-side effects at module boundaries. Judge cohesion and naming; fold
-simplicity concerns in here. Systemic repetition raises severity.
+side effects at module boundaries. Systemic repetition raises severity.
 
 ## Tests — always
 
@@ -106,12 +107,23 @@ Design (DDD) checks only when repository documentation or established
 structure proves DDD is in use. Never impose DDD on another
 architecture.
 
+## Simplicity and clean code — non-trivial logic present
+
+Check cohesion, precise names, duplication, deep nesting, mixed
+responsibilities, needless abstractions, and functions or classes
+containing separable concerns. Use no rigid line-count threshold.
+Normally grade polish as `Minor`; use `Important` only for a concrete
+correctness or maintenance risk. Report where a pattern concentrates
+and how far it spreads.
+
 ## Docs and comments — always
 
-Verify README, architecture docs, and inline comments against the
-implementation. Flag drift, stale text, redundant narration, and
-missing why-context on non-obvious code. A docs-versus-tree
-contradiction recorded in the packet is a finding here.
+Code explains what through naming and structure; comments explain why,
+invariants, constraints, or non-obvious context. Verify README,
+architecture docs, and inline comments against the implementation. Flag
+drift, stale text, redundant narration, unnecessary inline comments,
+and missing why-context. A docs-versus-tree contradiction recorded in
+the packet is a finding here.
 
 ## Security posture — always
 
@@ -166,6 +178,7 @@ original and does not copy either upstream.
 		"git rev-parse HEAD",
 		"docs/reports/",
 		"Agent reports are claims",
+		"simplicity and clean code",
 		"At risk",
 		"Needs attention",
 		"journal-update",
@@ -234,12 +247,12 @@ the diff anchors for whole-tree ones.
 ## 2. Select and dispatch lenses
 
 Read references/audit-lenses.md. General always runs; the applicability
-rules there gate silent failures, types and contracts, dependencies and
-rot, and architecture drift. Dispatch all applicable specialists in
-parallel, blind to one another. Give each the absolute target path, head
-hash, packet, shared contract, and only its lens. Choose an explicit
-model per the session's model guidance; higher risk gets a stronger
-model.
+rules there gate silent failures, types and contracts, simplicity and
+clean code, dependencies and rot, and architecture drift. Dispatch all
+applicable specialists in parallel, blind to one another. Give each the
+absolute target path, head hash, packet, shared contract, and only its
+lens. Choose an explicit model per the session's model guidance; higher
+risk gets a stronger model.
 
 One failed specialist gets one retry. A second failure marks the audit
 partial. Everything is pre-existing: severity reflects current risk,

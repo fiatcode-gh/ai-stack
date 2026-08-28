@@ -40,8 +40,6 @@ The audit skill reuses that machinery and swaps the anchors.
   most new machinery.
 - No committed-report option. Reports are git-excluded, matching the
   `docs/reports/` doctrine.
-- No standalone simplicity lens. Its concerns fold into general and
-  dead code to keep the specialist count reasonable.
 - No eval harness. Validation is field trials, per the skill-building
   doctrine.
 - The audit never edits code. Fixes run through the normal flow
@@ -107,8 +105,8 @@ named areas first. Do not start half-blind.
 
 ### 2. Select and dispatch lenses
 
-`references/audit-lenses.md` defines nine lenses; applicability rules
-gate the conditional four. General always runs. The first five re-aim
+`references/audit-lenses.md` defines ten lenses; applicability rules
+gate the conditional five. General always runs. The first six re-aim
 pull request review lenses onto the packet anchor; the last four exist
 only for audits.
 
@@ -118,6 +116,7 @@ only for audits.
 | Tests | always (no suite is itself a finding) |
 | Silent failures | error-handling code present |
 | Types and contracts | type/schema surface present; DDD only where established |
+| Simplicity and clean code | non-trivial logic, duplication, or nesting present |
 | Docs and comments | always |
 | Security posture | always |
 | Dependencies and rot | a manifest exists |
