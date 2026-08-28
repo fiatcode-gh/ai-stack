@@ -1,7 +1,7 @@
 # Ollama Cloud usage windows in the statusline
 
 **Date:** 2026-08-28
-**Status:** Draft — awaiting approval
+**Status:** Approved (poll amended to 120s, 2026-08-28)
 **Location:** `pi/extensions/statusline.ts`, `tests/statusline.test.mjs`, `pi/README.md`
 
 ## Goal
@@ -130,10 +130,15 @@ no label are untouched (codex regression guard).
 - `fetchOllama()` — the shared `fetchProviderQuota` path:
   `readOllamaKey` → GET → `readOllamaFetch`, same shape as `fetchDeepseek`.
 - `refreshQuota` dispatch gains `p === "ollama-cloud"` → `fetchOllama()`.
-- Poll cadence unchanged (60s). `pi-ollama-cloud`'s own opt-in status bar
-  (`/ollama-usage-status`) polls the same endpoint on a 5-minute timer and is
-  currently off; if the user ever enables both, they duplicate by choice —
-  no coordination is built.
+- **Poll cadence 60s → 120s** (user decision, 2026-08-28): `POLL_MS` rises to
+  120_000 for ALL quota sources — codex, deepseek, and ollama share the one
+  poll loop, and none of these gauges move fast enough to warrant 60s. The
+  codex curl child (the most expensive path) and the undocumented ollama
+  endpoint both benefit from the gentler cadence. `TICK_MS` stays 30s — it
+  drives countdown re-rendering, not fetching. `pi-ollama-cloud`'s own opt-in
+  status bar (`/ollama-usage-status`) polls `/api/usage` on a 5-minute timer
+  and is currently off; if the user ever enables both, they duplicate by
+  choice — no coordination is built.
 
 ## Error handling
 
@@ -198,5 +203,5 @@ slots.
 - No settings-page cookie scraping.
 - No `OLLAMA_API_KEY` env fallback — auth.json only, like deepseek.
 - No activity cost, no per-model request counts — the gauge is two percentages.
-- No poll-cadence change (60s stands).
 - No coordination with `pi-ollama-cloud`'s opt-in `/ollama-usage-status` bar.
+- No per-provider poll cadences — one shared 120s `POLL_MS` for every source.
