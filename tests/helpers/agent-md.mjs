@@ -11,7 +11,8 @@ import { readFileSync } from "node:fs";
 
 export function readAgentMd(filePath) {
 	const lines = readFileSync(filePath, "utf8").split("\n");
-	if (lines[0] !== "---") throw new Error(`${filePath}: no opening frontmatter fence`);
+	if (lines[0] !== "---")
+		throw new Error(`${filePath}: no opening frontmatter fence`);
 	const end = lines.indexOf("---", 1);
 	if (end < 0) throw new Error(`${filePath}: unterminated frontmatter`);
 
@@ -27,5 +28,12 @@ export function readAgentMd(filePath) {
 		if (i > 0) frontmatter[line.slice(0, i).trim()] = line.slice(i + 1).trim();
 	}
 
-	return { frontmatter, keys, body: lines.slice(end + 1).join("\n").trim() };
+	return {
+		frontmatter,
+		keys,
+		body: lines
+			.slice(end + 1)
+			.join("\n")
+			.trim(),
+	};
 }

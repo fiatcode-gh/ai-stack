@@ -58,9 +58,11 @@ function entries(rel) {
 function codeUnits() {
 	const out = [];
 	for (const e of entries("claude/hooks"))
-		if (e.isFile() && e.name.endsWith(".sh")) out.push(`claude/hooks/${e.name}`);
+		if (e.isFile() && e.name.endsWith(".sh"))
+			out.push(`claude/hooks/${e.name}`);
 	for (const e of entries("pi/extensions"))
-		if (e.isFile() && e.name.endsWith(".ts")) out.push(`pi/extensions/${e.name}`);
+		if (e.isFile() && e.name.endsWith(".ts"))
+			out.push(`pi/extensions/${e.name}`);
 	for (const e of entries("pi/agents"))
 		if (e.isFile() && e.name.endsWith(".md")) out.push(`pi/agents/${e.name}`);
 	return out;

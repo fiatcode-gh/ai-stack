@@ -69,7 +69,10 @@ resetBootstrapCache();
 
 const bootstrap = getBootstrapContent();
 check("bootstrap loads", typeof bootstrap === "string");
-check("bootstrap has marker", bootstrap.includes("flow-using-skills bootstrap"));
+check(
+	"bootstrap has marker",
+	bootstrap.includes("flow-using-skills bootstrap"),
+);
 check(
 	"bootstrap names the skills directory",
 	bootstrap.includes(`Skills directory: ${skillsDir}`),
@@ -103,7 +106,9 @@ const injected = await handlers.context({ messages: fresh });
 check(
 	"context injects the bootstrap",
 	injected.messages.length === 2 &&
-		injected.messages[0].content[0].text.includes("flow-using-skills bootstrap"),
+		injected.messages[0].content[0].text.includes(
+			"flow-using-skills bootstrap",
+		),
 );
 check("original message preserved", injected.messages[1] === fresh[0]);
 const again = await handlers.context({ messages: injected.messages });

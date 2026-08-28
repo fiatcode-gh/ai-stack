@@ -51,7 +51,9 @@ function check(name, cond) {
 // pointed at a fixture path (or deleted from its env), and the TypeScript
 // side is called with a minimal {WEFT_GRAPH, WEFT_PROJECT} object, not
 // process.env, so a real value there could not leak in even by accident.
-const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "ai-stack-memory-parity-"));
+const sandbox = fs.mkdtempSync(
+	path.join(os.tmpdir(), "ai-stack-memory-parity-"),
+);
 // Cleanup on exit rather than as a trailing statement: runShell() rethrows a
 // spawnSync error, and an uncaught throw would skip a trailing rmSync and leak
 // the sandbox. `exit` handlers still run after an uncaught exception.
@@ -119,8 +121,14 @@ function assertParity(name, shellResult, tsBlock) {
 		return;
 	}
 	check(`${name}: ts does not return null`, tsBlock !== null);
-	const expected = Buffer.concat([Buffer.from(tsBlock, "utf8"), Buffer.from("\n")]);
-	check(`${name}: shell raw stdout === ts block + "\\n"`, shellResult.stdout.equals(expected));
+	const expected = Buffer.concat([
+		Buffer.from(tsBlock, "utf8"),
+		Buffer.from("\n"),
+	]);
+	check(
+		`${name}: shell raw stdout === ts block + "\\n"`,
+		shellResult.stdout.equals(expected),
+	);
 }
 
 // --- case 1: normal hub ------------------------------------------------------
@@ -221,7 +229,8 @@ function assertParity(name, shellResult, tsBlock) {
 // that command substitution does not strip is the shape that actually
 // exercises the guard.
 {
-	const hub = "   \t  \n\t\n## [[Something]]\n- LEAK_MARK should never appear\n";
+	const hub =
+		"   \t  \n\t\n## [[Something]]\n- LEAK_MARK should never appear\n";
 	const graph = writeHub("case5-whitespace-only", hub);
 	const shellResult = runShell(graph, "fruit-tracker");
 	const tsBlock = runTs(graph, "fruit-tracker");
@@ -262,7 +271,8 @@ function assertParity(name, shellResult, tsBlock) {
 // same prefix, so the two behave identically on this legacy shape rather
 // than one silently keeping compatibility the other dropped.
 {
-	const hub = "- intro line\n- ## Global — workflow\n- GLOBAL_MARK g\n- ## [[Fruit Tracker]]\n- FRUIT_MARK f\n";
+	const hub =
+		"- intro line\n- ## Global — workflow\n- GLOBAL_MARK g\n- ## [[Fruit Tracker]]\n- FRUIT_MARK f\n";
 	const graph = writeHub("case9-bulleted", hub);
 	const shellResult = runShell(graph, "fruit-tracker");
 	const tsBlock = runTs(graph, "fruit-tracker");
@@ -293,15 +303,27 @@ function assertParity(name, shellResult, tsBlock) {
 	const exactResult = runShell(graph, "fruit-tracker");
 	const exactBlock = runTs(graph, "fruit-tracker");
 	assertParity("case10 exact kebab key", exactResult, exactBlock);
-	if (exactBlock !== null) check("case10: kebab key matches Fruit Tracker", exactBlock.includes("FRUIT_MARK"));
+	if (exactBlock !== null)
+		check(
+			"case10: kebab key matches Fruit Tracker",
+			exactBlock.includes("FRUIT_MARK"),
+		);
 
 	// "FRUIT!!Tracker" strips to the same "fruittracker" as "Fruit Tracker"
 	// under norm() (non-alnum stripped, lowercased) -- differs from the
 	// canonical key only in normalisation-irrelevant characters.
 	const variantResult = runShell(graph, "FRUIT!!Tracker");
 	const variantBlock = runTs(graph, "FRUIT!!Tracker");
-	assertParity("case10 normalisation-irrelevant variant key", variantResult, variantBlock);
-	if (variantBlock !== null) check("case10: variant key also matches Fruit Tracker", variantBlock.includes("FRUIT_MARK"));
+	assertParity(
+		"case10 normalisation-irrelevant variant key",
+		variantResult,
+		variantBlock,
+	);
+	if (variantBlock !== null)
+		check(
+			"case10: variant key also matches Fruit Tracker",
+			variantBlock.includes("FRUIT_MARK"),
+		);
 }
 
 // case11: a BARE "## Global" heading, with no em-dash descriptor at all.
@@ -311,14 +333,21 @@ function assertParity(name, shellResult, tsBlock) {
 // the no-dash case would slip through all of them. Both sides agree today, so
 // this is a pin on behaviour nothing else covers, not a red driver.
 {
-	const hub = "intro prose.\n\n## Global\n- GLOBAL_MARK\n\n## [[Other Thing]]\n- LEAK_MARK\n";
+	const hub =
+		"intro prose.\n\n## Global\n- GLOBAL_MARK\n\n## [[Other Thing]]\n- LEAK_MARK\n";
 	const graph = writeHub("case11-global-no-dash", hub);
 	const shellResult = runShell(graph, "nomatch");
 	const tsBlock = runTs(graph, "nomatch");
 	assertParity("case11 bare '## Global' with no em-dash", shellResult, tsBlock);
 	if (tsBlock !== null) {
-		check("case11: bare Global section is emitted", tsBlock.includes("GLOBAL_MARK"));
-		check("case11: the unmatched project section is still excluded", !tsBlock.includes("LEAK_MARK"));
+		check(
+			"case11: bare Global section is emitted",
+			tsBlock.includes("GLOBAL_MARK"),
+		);
+		check(
+			"case11: the unmatched project section is still excluded",
+			!tsBlock.includes("LEAK_MARK"),
+		);
 	}
 }
 
@@ -339,9 +368,17 @@ function assertParity(name, shellResult, tsBlock) {
 // Hermetic git, matching both peers: an ambient global/system config
 // (core.worktree, an init template, a submodule setting) could skew the
 // derivation under test, which is exactly the git layout being probed.
-const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+const GIT_ENV = {
+	...process.env,
+	GIT_CONFIG_GLOBAL: "/dev/null",
+	GIT_CONFIG_SYSTEM: "/dev/null",
+};
 function git(cwd, ...args) {
-	execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"], env: GIT_ENV });
+	execFileSync("git", args, {
+		cwd,
+		stdio: ["ignore", "pipe", "pipe"],
+		env: GIT_ENV,
+	});
 }
 
 // Sibling to runShell, not an added parameter on it: every existing call site
@@ -403,10 +440,16 @@ function assertGitParity(name, cwd, graph, expectedKey) {
 	const shellResult = runShellCwd(cwd, graph);
 	const tsBlock = runTsCwd(cwd, graph);
 	assertParity(name, shellResult, tsBlock);
-	check(`${name}: ts-derived key === "${expectedKey}"`, projectKey(cwd, {}) === expectedKey);
+	check(
+		`${name}: ts-derived key === "${expectedKey}"`,
+		projectKey(cwd, {}) === expectedKey,
+	);
 	if (tsBlock !== null) {
 		check(`${name}: global present`, tsBlock.includes("GLOBAL_MARK"));
-		check(`${name}: decoy Wrong Project never leaks`, !tsBlock.includes("LEAK_MARK"));
+		check(
+			`${name}: decoy Wrong Project never leaks`,
+			!tsBlock.includes("LEAK_MARK"),
+		);
 	}
 }
 
@@ -418,11 +461,27 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 	const solo = path.join(gitSandbox, "solo");
 	fs.mkdirSync(path.join(solo, "nested", "deep"), { recursive: true });
 	git(solo, "init", "-q", "-b", "main");
-	git(solo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+	git(
+		solo,
+		"-c",
+		"user.email=t@t",
+		"-c",
+		"user.name=t",
+		"commit",
+		"-q",
+		"--allow-empty",
+		"-m",
+		"init",
+	);
 
 	const soloGraph = writeGitHub("gitfix-solo-hub", "solo");
 	assertGitParity("git-derived: plain repo", solo, soloGraph, "solo");
-	assertGitParity("git-derived: nested subdir of plain repo", path.join(solo, "nested", "deep"), soloGraph, "solo");
+	assertGitParity(
+		"git-derived: nested subdir of plain repo",
+		path.join(solo, "nested", "deep"),
+		soloGraph,
+		"solo",
+	);
 
 	// shapes 3+4: linked worktree, deliberately NOT named after the repo, and
 	// a subdirectory inside it -- both must resolve to the MAIN repo's
@@ -431,25 +490,58 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 	git(solo, "worktree", "add", "--detach", "-q", wt, "HEAD");
 	fs.mkdirSync(path.join(wt, "nested"), { recursive: true });
 
-	assertGitParity("git-derived: linked worktree (unrelated dirname)", wt, soloGraph, "solo");
-	assertGitParity("git-derived: subdir inside that worktree", path.join(wt, "nested"), soloGraph, "solo");
+	assertGitParity(
+		"git-derived: linked worktree (unrelated dirname)",
+		wt,
+		soloGraph,
+		"solo",
+	);
+	assertGitParity(
+		"git-derived: subdir inside that worktree",
+		path.join(wt, "nested"),
+		soloGraph,
+		"solo",
+	);
 
 	// shapes 5+6: a submodule keeps its OWN basename (a different project);
 	// the superproject keeps its own basename too.
 	const superp = path.join(gitSandbox, "superproj");
 	fs.mkdirSync(superp, { recursive: true });
 	git(superp, "init", "-q", "-b", "main");
-	git(superp, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
 	git(
 		superp,
-		"-c", "protocol.file.allow=always",
-		"-c", "user.email=t@t",
-		"-c", "user.name=t",
-		"submodule", "add", "-q", solo, "vendor/mylib",
+		"-c",
+		"user.email=t@t",
+		"-c",
+		"user.name=t",
+		"commit",
+		"-q",
+		"--allow-empty",
+		"-m",
+		"init",
+	);
+	git(
+		superp,
+		"-c",
+		"protocol.file.allow=always",
+		"-c",
+		"user.email=t@t",
+		"-c",
+		"user.name=t",
+		"submodule",
+		"add",
+		"-q",
+		solo,
+		"vendor/mylib",
 	);
 
 	const submodGraph = writeGitHub("gitfix-submodule-hub", "mylib");
-	assertGitParity("git-derived: submodule", path.join(superp, "vendor", "mylib"), submodGraph, "mylib");
+	assertGitParity(
+		"git-derived: submodule",
+		path.join(superp, "vendor", "mylib"),
+		submodGraph,
+		"mylib",
+	);
 
 	const superGraph = writeGitHub("gitfix-superproj-hub", "superproj");
 	assertGitParity("git-derived: superproject", superp, superGraph, "superproj");
@@ -463,17 +555,34 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 	git(bareRepo, "worktree", "add", "--detach", "-q", bareWt, "HEAD");
 
 	const bareGraph = writeGitHub("gitfix-bare-hub", "mybare");
-	assertGitParity("git-derived: bare-repo worktree", bareWt, bareGraph, "mybare");
+	assertGitParity(
+		"git-derived: bare-repo worktree",
+		bareWt,
+		bareGraph,
+		"mybare",
+	);
 
 	// shape 8: `git init --separate-git-dir` -- the gitdir lives elsewhere and
 	// carries no commondir, so this is NOT a worktree; the working-tree name
 	// wins.
 	const sepDir = path.join(gitSandbox, "sep-repo");
 	fs.mkdirSync(sepDir, { recursive: true });
-	git(gitSandbox, "init", "-q", "--separate-git-dir", path.join(gitSandbox, "sep-gitdir-elsewhere"), sepDir);
+	git(
+		gitSandbox,
+		"init",
+		"-q",
+		"--separate-git-dir",
+		path.join(gitSandbox, "sep-gitdir-elsewhere"),
+		sepDir,
+	);
 
 	const sepGraph = writeGitHub("gitfix-sepgitdir-hub", "sep-repo");
-	assertGitParity("git-derived: separate-git-dir", sepDir, sepGraph, "sep-repo");
+	assertGitParity(
+		"git-derived: separate-git-dir",
+		sepDir,
+		sepGraph,
+		"sep-repo",
+	);
 }
 
 // shape 9: not a git repo at all -- empty key, so Global-only, and no
@@ -497,7 +606,10 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 		if (parent === ancestor) break;
 		ancestor = parent;
 	}
-	check("git-derived: not-a-repo fixture premise (no repo above the sandbox)", !repoAbove);
+	check(
+		"git-derived: not-a-repo fixture premise (no repo above the sandbox)",
+		!repoAbove,
+	);
 
 	const hub =
 		"Intro prose above every heading. Not real memories.\n" +
@@ -512,10 +624,19 @@ fs.mkdirSync(gitSandbox, { recursive: true });
 	const shellResult = runShellCwd(orphan, graph);
 	const tsBlock = runTsCwd(orphan, graph);
 	assertParity("git-derived: not a git repo at all", shellResult, tsBlock);
-	check('git-derived: not a git repo -- ts-derived key === ""', projectKey(orphan, {}) === "");
+	check(
+		'git-derived: not a git repo -- ts-derived key === ""',
+		projectKey(orphan, {}) === "",
+	);
 	if (tsBlock !== null) {
-		check("git-derived: not a git repo -- global present", tsBlock.includes("GLOBAL_MARK"));
-		check("git-derived: not a git repo -- decoy Wrong Project never leaks", !tsBlock.includes("LEAK_MARK"));
+		check(
+			"git-derived: not a git repo -- global present",
+			tsBlock.includes("GLOBAL_MARK"),
+		);
+		check(
+			"git-derived: not a git repo -- decoy Wrong Project never leaks",
+			!tsBlock.includes("LEAK_MARK"),
+		);
 	}
 }
 
@@ -562,7 +683,18 @@ function runTsCwdKey(cwd, graph, key) {
 const wsRepo = path.join(gitSandbox, "ws-repo");
 fs.mkdirSync(wsRepo, { recursive: true });
 git(wsRepo, "init", "-q", "-b", "main");
-git(wsRepo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init");
+git(
+	wsRepo,
+	"-c",
+	"user.email=t@t",
+	"-c",
+	"user.name=t",
+	"commit",
+	"-q",
+	"--allow-empty",
+	"-m",
+	"init",
+);
 const wsGraph = writeHub(
 	"ws-hub",
 	"Intro.\n\n" +
@@ -581,7 +713,10 @@ const wsGraph = writeHub(
 	const tsBlock = runTsCwdKey(wsRepo, wsGraph, " ");
 	assertParity("ws-1 WEFT_PROJECT is a single space", shellResult, tsBlock);
 	if (tsBlock !== null) {
-		check("ws-1: falls through to derived key, project section present", tsBlock.includes("WS_MARK"));
+		check(
+			"ws-1: falls through to derived key, project section present",
+			tsBlock.includes("WS_MARK"),
+		);
 		check("ws-1: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
 	}
 }
@@ -593,7 +728,10 @@ const wsGraph = writeHub(
 	const tsBlock = runTsCwdKey(wsRepo, wsGraph, "\t \n");
 	assertParity("ws-2 WEFT_PROJECT is mixed whitespace", shellResult, tsBlock);
 	if (tsBlock !== null) {
-		check("ws-2: falls through to derived key, project section present", tsBlock.includes("WS_MARK"));
+		check(
+			"ws-2: falls through to derived key, project section present",
+			tsBlock.includes("WS_MARK"),
+		);
 		check("ws-2: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
 	}
 }
@@ -623,7 +761,10 @@ const wsGraph = writeHub(
 	const tsBlock = runTs(graph, "  fruit-tracker  ");
 	assertParity("ws-3 WEFT_PROJECT padded real key", shellResult, tsBlock);
 	if (tsBlock !== null) {
-		check("ws-3: padded key still matches Fruit Tracker", tsBlock.includes("FRUIT_MARK"));
+		check(
+			"ws-3: padded key still matches Fruit Tracker",
+			tsBlock.includes("FRUIT_MARK"),
+		);
 		check("ws-3: decoy never leaks", !tsBlock.includes("LEAK_MARK"));
 	}
 }
@@ -690,20 +831,44 @@ const wsGraph = writeHub(
 	const graph = writeHub("harness-axis", hub);
 
 	// matching harness key
-	assertParity("harness claude", runShell(graph, "nonesuch", "claude"), runTs(graph, "nonesuch", "claude"));
-	assertParity("harness pi", runShell(graph, "nonesuch", "pi"), runTs(graph, "nonesuch", "pi"));
+	assertParity(
+		"harness claude",
+		runShell(graph, "nonesuch", "claude"),
+		runTs(graph, "nonesuch", "claude"),
+	);
+	assertParity(
+		"harness pi",
+		runShell(graph, "nonesuch", "pi"),
+		runTs(graph, "nonesuch", "pi"),
+	);
 
 	// no argument on the shell side pairs with "" on the TypeScript side
-	assertParity("harness absent", runShell(graph, "nonesuch"), runTs(graph, "nonesuch"));
+	assertParity(
+		"harness absent",
+		runShell(graph, "nonesuch"),
+		runTs(graph, "nonesuch"),
+	);
 
 	// an explicitly empty argument must behave identically to no argument
-	assertParity("harness empty string", runShell(graph, "nonesuch", ""), runTs(graph, "nonesuch", ""));
+	assertParity(
+		"harness empty string",
+		runShell(graph, "nonesuch", ""),
+		runTs(graph, "nonesuch", ""),
+	);
 
 	// whitespace-only: norm() collapses it to "" on both sides
-	assertParity("harness whitespace only", runShell(graph, "nonesuch", "   "), runTs(graph, "nonesuch", "   "));
+	assertParity(
+		"harness whitespace only",
+		runShell(graph, "nonesuch", "   "),
+		runTs(graph, "nonesuch", "   "),
+	);
 
 	// the two axes must not collide, identically on both sides
-	assertParity("project key claude, no harness", runShell(graph, "claude"), runTs(graph, "claude"));
+	assertParity(
+		"project key claude, no harness",
+		runShell(graph, "claude"),
+		runTs(graph, "claude"),
+	);
 	assertParity(
 		"harness claude, unmatched project",
 		runShell(graph, "nonesuch", "claude"),
@@ -711,7 +876,11 @@ const wsGraph = writeHub(
 	);
 
 	// both axes matching at once
-	assertParity("project and harness both match", runShell(graph, "claude", "claude"), runTs(graph, "claude", "claude"));
+	assertParity(
+		"project and harness both match",
+		runShell(graph, "claude", "claude"),
+		runTs(graph, "claude", "claude"),
+	);
 }
 
 console.log("");

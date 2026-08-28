@@ -1,7 +1,7 @@
 {
-  "workflow": "none",
-  "searchRouting": {
-    "providers": ["exa", "anysearch"],
-    "fallbackOn": ["transient", "quota", "network"]
-  }
+	"workflow": "none",
+	"searchRouting": {
+		"providers": ["exa", "anysearch"],
+		"fallbackOn": ["transient", "quota", "network"]
+	}
 }

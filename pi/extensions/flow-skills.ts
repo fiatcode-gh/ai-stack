@@ -43,9 +43,10 @@ export function getBootstrapContent(
 		// trees (settings.json roots elsewhere) sit in the same session,
 		// so a bootstrap that merely points at "its" directory could be
 		// resolved to the wrong one.
-		const body = stripFrontmatter(
-			readFileSync(skillPath, "utf8"),
-		).replaceAll("<skills-dir>", skillsDir);
+		const body = stripFrontmatter(readFileSync(skillPath, "utf8")).replaceAll(
+			"<skills-dir>",
+			skillsDir,
+		);
 		cachedBootstrap = `<EXTREMELY_IMPORTANT>
 ${BOOTSTRAP_MARKER}
 

@@ -20,13 +20,22 @@ import { fileURLToPath } from "node:url";
 import { readAgentMd } from "./helpers/agent-md.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const agentDir = process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
+const agentDir =
+	process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
 const upstreamPath = path.join(
-	agentDir, "npm", "node_modules", "@tintinweb", "pi-subagents", "dist", "default-agents.js",
+	agentDir,
+	"npm",
+	"node_modules",
+	"@tintinweb",
+	"pi-subagents",
+	"dist",
+	"default-agents.js",
 );
 
 if (!fs.existsSync(upstreamPath)) {
-	console.log("SKIP - @tintinweb/pi-subagents not installed; nothing to diff against");
+	console.log(
+		"SKIP - @tintinweb/pi-subagents not installed; nothing to diff against",
+	);
 	console.log(`       looked for ${upstreamPath}`);
 	console.log("       (set PI_CODING_AGENT_DIR to point at a pi agent dir)");
 	process.exit(0);
@@ -46,11 +55,15 @@ function check(name, cond, detail) {
 
 const { DEFAULT_AGENTS } = await import(upstreamPath);
 const up = DEFAULT_AGENTS.get("Explore");
-const { frontmatter: fm, body } = readAgentMd(path.join(here, "../pi/agents/Explore.md"));
+const { frontmatter: fm, body } = readAgentMd(
+	path.join(here, "../pi/agents/Explore.md"),
+);
 
 check("upstream still defines an Explore agent", up !== undefined);
 if (!up) {
-	console.log("\nupstream dropped Explore entirely — our override is now unanchored");
+	console.log(
+		"\nupstream dropped Explore entirely — our override is now unanchored",
+	);
 	process.exit(1);
 }
 
@@ -63,14 +76,19 @@ check(
 	"  reformatted away from a quoted scalar — teach this guard the new shape",
 );
 
-const ourDescription = fm.description?.startsWith('"') ? JSON.parse(fm.description) : fm.description;
+const ourDescription = fm.description?.startsWith('"')
+	? JSON.parse(fm.description)
+	: fm.description;
 check(
 	"description matches upstream",
 	ourDescription === up.description,
 	`  ours:     ${JSON.stringify(ourDescription)}\n  upstream: ${JSON.stringify(up.description)}`,
 );
 
-const ourTools = (fm.tools ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+const ourTools = (fm.tools ?? "")
+	.split(",")
+	.map((t) => t.trim())
+	.filter(Boolean);
 check(
 	"tools match upstream builtinToolNames, in order",
 	JSON.stringify(ourTools) === JSON.stringify(up.builtinToolNames),
@@ -132,13 +150,21 @@ check(
 // declare resolves to `undefined` and is silently dropped — with every named
 // comparison still green. This closes the class by pinning the key set itself.
 const COMPARED = [
-	"builtinToolNames", "description", "displayName", "extensions",
-	"model", "promptMode", "skills", "systemPrompt",
+	"builtinToolNames",
+	"description",
+	"displayName",
+	"extensions",
+	"model",
+	"promptMode",
+	"skills",
+	"systemPrompt",
 ];
 // Cannot drift meaningfully: `name` is the Map key we look Explore up by, and
 // `isDefault` is upstream's own bookkeeping for "ships with the package".
 const IGNORED = ["name", "isDefault"];
-const seen = Object.keys(up).filter((k) => up[k] !== undefined).sort();
+const seen = Object.keys(up)
+	.filter((k) => up[k] !== undefined)
+	.sort();
 const expected = [...COMPARED, ...IGNORED].sort();
 check(
 	"upstream Explore defines no field this guard ignores",

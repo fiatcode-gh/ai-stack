@@ -1,8 +1,8 @@
 {
-  "name": "ledger-driven-development",
-  "description": "Run a multi-story engineering epic as an architect session that specs, hands off, and verifies, backed by a durable decision ledger that survives context compaction.",
-  "author": {
-    "name": "fiatcode",
-    "email": "103254895+fiatcode-gh@users.noreply.github.com"
-  }
+	"name": "ledger-driven-development",
+	"description": "Run a multi-story engineering epic as an architect session that specs, hands off, and verifies, backed by a durable decision ledger that survives context compaction.",
+	"author": {
+		"name": "fiatcode",
+		"email": "103254895+fiatcode-gh@users.noreply.github.com"
+	}
 }

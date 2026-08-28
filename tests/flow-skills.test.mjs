@@ -67,7 +67,10 @@ const EXPECTED = {
 		"Watch it fail",
 		"SAFETY NET",
 	],
-	"flow-debugging": ["NO FIX WITHOUT ROOT CAUSE FIRST", "3 failed fix attempts"],
+	"flow-debugging": [
+		"NO FIX WITHOUT ROOT CAUSE FIRST",
+		"3 failed fix attempts",
+	],
 	"flow-verification": ["NO CLAIM WITHOUT FRESH EVIDENCE", "git diff"],
 	"flow-executing-plans": [
 		"never write code yourself",

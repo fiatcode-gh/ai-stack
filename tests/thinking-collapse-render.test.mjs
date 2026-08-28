@@ -75,23 +75,40 @@ function check(name, cond) {
 // the same width the extension is handed in a live session.
 const identity = (t) => t;
 const theme = {
-	heading: identity, link: identity, linkUrl: identity, code: identity,
-	codeBlock: identity, codeBlockBorder: identity, quote: identity,
-	quoteBorder: identity, hr: identity, listBullet: identity, bold: identity,
-	italic: identity, strikethrough: identity, underline: identity,
+	heading: identity,
+	link: identity,
+	linkUrl: identity,
+	code: identity,
+	codeBlock: identity,
+	codeBlockBorder: identity,
+	quote: identity,
+	quoteBorder: identity,
+	hr: identity,
+	listBullet: identity,
+	bold: identity,
+	italic: identity,
+	strikethrough: identity,
+	underline: identity,
 };
 const TERMINAL_WIDTH = 80;
 const collapsed = { expanded: false };
 
 function renderThinking(text, isStreaming, state = collapsed) {
-	return new Markdown(text, 1, 0, theme, { italic: true }, {
-		transform: (markdown, availableWidth) =>
-			transformThinking(
-				markdown,
-				{ messageType: "assistant-thinking", isStreaming, availableWidth },
-				state,
-			),
-	}).render(TERMINAL_WIDTH);
+	return new Markdown(
+		text,
+		1,
+		0,
+		theme,
+		{ italic: true },
+		{
+			transform: (markdown, availableWidth) =>
+				transformThinking(
+					markdown,
+					{ messageType: "assistant-thinking", isStreaming, availableWidth },
+					state,
+				),
+		},
+	).render(TERMINAL_WIDTH);
 }
 
 const streamHeight = (text) => renderThinking(text, true).length;
@@ -220,7 +237,10 @@ const pathological = [
 		"a finished block renders the label, the cue and the tail",
 		finishedLines.length === TAIL_LINES + 2,
 	);
-	check("the label leads", text[0].includes("Thinking") && text[0].includes("lines"));
+	check(
+		"the label leads",
+		text[0].includes("Thinking") && text[0].includes("lines"),
+	);
 	check(
 		"the cue names the expand key directly above the tail",
 		text[1].includes("earlier") && text[1].includes("alt+t"),
@@ -262,7 +282,9 @@ const pathological = [
 	const lines = renderThinking(short, false).map((line) => line.trimEnd());
 	check(
 		"a short finished block is untouched",
-		lines.length === 3 && lines[0].includes("one") && lines[2].includes("three"),
+		lines.length === 3 &&
+			lines[0].includes("one") &&
+			lines[2].includes("three"),
 	);
 	const timedShort = renderThinking(short, false, {
 		expanded: false,

@@ -1,18 +1,18 @@
 {
-  "_note": "SYNTHETIC fixture — constructed, not captured. Fresh window: 0 used, no reset scheduled. The real capture is usage-plus-midwindow.json.",
-  "plan_type": "plus",
-  "rate_limit": {
-    "allowed": true,
-    "limit_reached": false,
-    "primary_window": {
-      "used_percent": 0,
-      "limit_window_seconds": 604800
-    },
-    "secondary_window": null
-  },
-  "credits": {
-    "has_credits": false,
-    "unlimited": false,
-    "balance": "0"
-  }
+	"_note": "SYNTHETIC fixture — constructed, not captured. Fresh window: 0 used, no reset scheduled. The real capture is usage-plus-midwindow.json.",
+	"plan_type": "plus",
+	"rate_limit": {
+		"allowed": true,
+		"limit_reached": false,
+		"primary_window": {
+			"used_percent": 0,
+			"limit_window_seconds": 604800
+		},
+		"secondary_window": null
+	},
+	"credits": {
+		"has_credits": false,
+		"unlimited": false,
+		"balance": "0"
+	}
 }

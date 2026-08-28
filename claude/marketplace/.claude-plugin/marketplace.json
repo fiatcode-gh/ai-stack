@@ -1,61 +1,61 @@
 {
-  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "fiatcode",
-  "description": "Personal local marketplace for fiat-codex-related plugins",
-  "owner": {
-    "name": "fiatcode",
-    "email": "103254895+fiatcode-gh@users.noreply.github.com"
-  },
-  "plugins": [
-    {
-      "name": "weft",
-      "description": "Helpers for the user's weft graph (path controlled by the shell variable ${WEFT_GRAPH} — typically ~/Documents/fiat-codex): journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + gc + session-start injection).",
-      "author": {
-        "name": "fiatcode",
-        "email": "103254895+fiatcode-gh@users.noreply.github.com"
-      },
-      "category": "knowledge-base",
-      "source": "./plugins/weft"
-    },
-    {
-      "name": "frontend-design",
-      "description": "Distinctive, production-grade frontend UI design — bold aesthetic direction, refined typography, motion, and composition that avoid generic AI-slop output.",
-      "author": {
-        "name": "fiatcode",
-        "email": "103254895+fiatcode-gh@users.noreply.github.com"
-      },
-      "category": "design",
-      "source": "./plugins/frontend-design"
-    },
-    {
-      "name": "blog-post",
-      "description": "Draft Astro-format blog posts for fiatcode.dev — calibrates to the user's engineer-direct voice, story-led opening, em-dash rhythm, and punchy closer.",
-      "author": {
-        "name": "fiatcode",
-        "email": "103254895+fiatcode-gh@users.noreply.github.com"
-      },
-      "category": "writing",
-      "source": "./plugins/blog-post"
-    },
-    {
-      "name": "forgejo",
-      "description": "Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — a gh-equivalent forge workflow (PRs, reviews, issues, releases, CI status) wrapping the tea CLI.",
-      "author": {
-        "name": "fiatcode",
-        "email": "103254895+fiatcode-gh@users.noreply.github.com"
-      },
-      "category": "developer-tools",
-      "source": "./plugins/forgejo"
-    },
-    {
-      "name": "ledger-driven-development",
-      "description": "Run a multi-story engineering epic as an architect session that specs, hands off, and verifies, backed by a durable decision ledger that survives context compaction.",
-      "author": {
-        "name": "fiatcode",
-        "email": "103254895+fiatcode-gh@users.noreply.github.com"
-      },
-      "category": "developer-tools",
-      "source": "./plugins/ledger-driven-development"
-    }
-  ]
+	"$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+	"name": "fiatcode",
+	"description": "Personal local marketplace for fiat-codex-related plugins",
+	"owner": {
+		"name": "fiatcode",
+		"email": "103254895+fiatcode-gh@users.noreply.github.com"
+	},
+	"plugins": [
+		{
+			"name": "weft",
+			"description": "Helpers for the user's weft graph (path controlled by the shell variable ${WEFT_GRAPH} — typically ~/Documents/fiat-codex): journal updates, TODO surfacing, retrofit cleanup, and cross-tool AI memory (write + recall + gc + session-start injection).",
+			"author": {
+				"name": "fiatcode",
+				"email": "103254895+fiatcode-gh@users.noreply.github.com"
+			},
+			"category": "knowledge-base",
+			"source": "./plugins/weft"
+		},
+		{
+			"name": "frontend-design",
+			"description": "Distinctive, production-grade frontend UI design — bold aesthetic direction, refined typography, motion, and composition that avoid generic AI-slop output.",
+			"author": {
+				"name": "fiatcode",
+				"email": "103254895+fiatcode-gh@users.noreply.github.com"
+			},
+			"category": "design",
+			"source": "./plugins/frontend-design"
+		},
+		{
+			"name": "blog-post",
+			"description": "Draft Astro-format blog posts for fiatcode.dev — calibrates to the user's engineer-direct voice, story-led opening, em-dash rhythm, and punchy closer.",
+			"author": {
+				"name": "fiatcode",
+				"email": "103254895+fiatcode-gh@users.noreply.github.com"
+			},
+			"category": "writing",
+			"source": "./plugins/blog-post"
+		},
+		{
+			"name": "forgejo",
+			"description": "Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — a gh-equivalent forge workflow (PRs, reviews, issues, releases, CI status) wrapping the tea CLI.",
+			"author": {
+				"name": "fiatcode",
+				"email": "103254895+fiatcode-gh@users.noreply.github.com"
+			},
+			"category": "developer-tools",
+			"source": "./plugins/forgejo"
+		},
+		{
+			"name": "ledger-driven-development",
+			"description": "Run a multi-story engineering epic as an architect session that specs, hands off, and verifies, backed by a durable decision ledger that survives context compaction.",
+			"author": {
+				"name": "fiatcode",
+				"email": "103254895+fiatcode-gh@users.noreply.github.com"
+			},
+			"category": "developer-tools",
+			"source": "./plugins/ledger-driven-development"
+		}
+	]
 }

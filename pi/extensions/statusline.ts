@@ -35,7 +35,12 @@
  * harness-bound: paints pi's footer through its statusline extension point
  * and theme slots, so the bar shares one palette with the rest of the harness.
  */
-import type { ExtensionAPI, ExtensionContext, SessionMessageEntry, ThemeColor } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+	SessionMessageEntry,
+	ThemeColor,
+} from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 
 /** A footer segment's semantic role — what it means, not what colour it is. */
@@ -124,11 +129,18 @@ export function formatTokens(n: number, compact = false): string {
  * ever formats a remaining figure. Full "66.0%", compact "66%".
  */
 export function formatUsage(remainingPercent: number, compact = false): string {
-	return compact ? `${Math.round(remainingPercent)}%` : `${remainingPercent.toFixed(1)}%`;
+	return compact
+		? `${Math.round(remainingPercent)}%`
+		: `${remainingPercent.toFixed(1)}%`;
 }
 
 /** Currency symbol for the codes DeepSeek reports; anything else renders its raw code. */
-const CURRENCY_SYMBOLS: Record<string, string> = { USD: "$", CNY: "¥", EUR: "€", GBP: "£" };
+const CURRENCY_SYMBOLS: Record<string, string> = {
+	USD: "$",
+	CNY: "¥",
+	EUR: "€",
+	GBP: "£",
+};
 
 /** Dollar amount: $4.28, ¥30.00; unknown currencies render `JPY 500.00`. */
 export function formatCredit(b: CreditBalance): string {
@@ -137,14 +149,19 @@ export function formatCredit(b: CreditBalance): string {
 }
 
 /** Display model name: name, else id without provider prefix, else "no model". */
-export function prettyModel(model: { id?: string; name?: string } | undefined): string {
+export function prettyModel(
+	model: { id?: string; name?: string } | undefined,
+): string {
 	if (model?.name) return model.name;
 	if (model?.id) return model.id.split("/").pop() as string;
 	return "no model";
 }
 
 /** Sum git diff --numstat output. Binary rows ("-") count as 0. */
-export function parseNumstat(stdout: string): { added: number; removed: number } {
+export function parseNumstat(stdout: string): {
+	added: number;
+	removed: number;
+} {
 	let added = 0;
 	let removed = 0;
 	for (const line of stdout.split("\n")) {
@@ -205,7 +222,11 @@ function authDir(env: NodeJS.ProcessEnv): string | null {
  * any fault: unset HOME, unreadable file, bad JSON, missing entry,
  * non-string or empty key.
  */
-export function readAuthKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string, provider: string): string | null {
+export function readAuthKey(
+	env: NodeJS.ProcessEnv,
+	readFile: (path: string) => string,
+	provider: string,
+): string | null {
 	const dir = authDir(env);
 	if (!dir) return null;
 	try {
@@ -229,7 +250,12 @@ export function classifyProviderFetch(
 	parse: (json: string) => Quota | null,
 	authFailed: { full: string; compact: string },
 ): QuotaFetch {
-	if (status === 401 || status === 403) return { kind: "fatal", full: authFailed.full, compact: authFailed.compact };
+	if (status === 401 || status === 403)
+		return {
+			kind: "fatal",
+			full: authFailed.full,
+			compact: authFailed.compact,
+		};
 	if (status !== 200) return { kind: "transient" };
 	const quota = parse(body);
 	return quota ? { kind: "ok", quota } : { kind: "transient" };
@@ -251,8 +277,10 @@ export type QuotaState =
  */
 export function applyFetch(prev: QuotaState, next: QuotaFetch): QuotaState {
 	if (next.kind === "ok") return { kind: "ok", quota: next.quota };
-	if (next.kind === "fatal") return { kind: "unavailable", full: next.full, compact: next.compact };
-	if (prev.kind === "ok" || prev.kind === "stale") return { kind: "stale", quota: prev.quota };
+	if (next.kind === "fatal")
+		return { kind: "unavailable", full: next.full, compact: next.compact };
+	if (prev.kind === "ok" || prev.kind === "stale")
+		return { kind: "stale", quota: prev.quota };
 	return { kind: "unavailable", full: "quota unavailable", compact: "quota ?" };
 }
 
@@ -290,12 +318,18 @@ export function parseCodexUsage(json: string): Quota | null {
 			const used = finiteNumber((w as { used_percent?: unknown }).used_percent);
 			if (used === null) return null;
 			const resetSec = finiteNumber((w as { reset_at?: unknown }).reset_at);
-			return { remainingPct: 100 - used, endMs: resetSec === null ? null : resetSec * 1000 };
+			return {
+				remainingPct: 100 - used,
+				endMs: resetSec === null ? null : resetSec * 1000,
+			};
 		};
 		const primary = window(rl.primary_window);
 		if (!primary) return null;
 		const secondary = window(rl.secondary_window);
-		return { kind: "windows", windows: secondary ? [primary, secondary] : [primary] };
+		return {
+			kind: "windows",
+			windows: secondary ? [primary, secondary] : [primary],
+		};
 	} catch {
 		return null;
 	}
@@ -327,7 +361,12 @@ export function parseDeepseekBalance(json: string): Quota | null {
 					: typeof raw === "string" && raw.trim().length > 0
 						? Number(raw)
 						: NaN;
-			if (typeof currency !== "string" || currency.length === 0 || !Number.isFinite(amount)) return null;
+			if (
+				typeof currency !== "string" ||
+				currency.length === 0 ||
+				!Number.isFinite(amount)
+			)
+				return null;
 			balances.push({ currency, amount });
 		}
 		return { kind: "credit", balances };
@@ -337,20 +376,37 @@ export function parseDeepseekBalance(json: string): Quota | null {
 }
 
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
-export const DEEPSEEK_NO_KEY: QuotaFetch = { kind: "fatal", full: "deepseek key missing", compact: "no key" };
+export const DEEPSEEK_NO_KEY: QuotaFetch = {
+	kind: "fatal",
+	full: "deepseek key missing",
+	compact: "no key",
+};
 
 /** The deepseek API key from pi's auth store — see `readAuthKey`. */
-export function readDeepseekKey(env: NodeJS.ProcessEnv, readFile: (path: string) => string): string | null {
+export function readDeepseekKey(
+	env: NodeJS.ProcessEnv,
+	readFile: (path: string) => string,
+): string | null {
 	return readAuthKey(env, readFile, "deepseek");
 }
 
 /** Classify a deepseek balance HTTP attempt — see `classifyProviderFetch`. */
-export function readDeepseekFetch(status: number | null, body: string): QuotaFetch {
-	return classifyProviderFetch(status, body, parseDeepseekBalance, { full: "deepseek auth failed", compact: "deepseek auth" });
+export function readDeepseekFetch(
+	status: number | null,
+	body: string,
+): QuotaFetch {
+	return classifyProviderFetch(status, body, parseDeepseekBalance, {
+		full: "deepseek auth failed",
+		compact: "deepseek auth",
+	});
 }
 
 /** No usable openai-codex credential in pi's auth store — fix: `pi /login`. */
-export const CODEX_NO_LOGIN: QuotaFetch = { kind: "fatal", full: "codex login missing", compact: "no login" };
+export const CODEX_NO_LOGIN: QuotaFetch = {
+	kind: "fatal",
+	full: "codex login missing",
+	compact: "no login",
+};
 
 /**
  * The stored access token's `expires` stamp has passed. Distinct from
@@ -358,7 +414,11 @@ export const CODEX_NO_LOGIN: QuotaFetch = { kind: "fatal", full: "codex login mi
  * the next codex turn, and the 60s poll then picks it up — no /login needed.
  * (The token lives ~10 days, so this takes >10 idle days to reach.)
  */
-export const CODEX_TOKEN_EXPIRED: QuotaFetch = { kind: "fatal", full: "codex token expired", compact: "codex auth" };
+export const CODEX_TOKEN_EXPIRED: QuotaFetch = {
+	kind: "fatal",
+	full: "codex token expired",
+	compact: "codex auth",
+};
 
 export type CodexCredential =
 	| { kind: "ok"; access: string; accountId: string | null }
@@ -381,9 +441,14 @@ export function readCodexToken(
 	try {
 		const entry = JSON.parse(readFile(`${dir}/auth.json`))?.["openai-codex"];
 		const access = entry?.access;
-		if (typeof access !== "string" || access.length === 0) return CODEX_NO_LOGIN;
-		if (typeof entry.expires === "number" && entry.expires <= nowMs) return CODEX_TOKEN_EXPIRED;
-		const accountId = typeof entry.accountId === "string" && entry.accountId.length > 0 ? entry.accountId : null;
+		if (typeof access !== "string" || access.length === 0)
+			return CODEX_NO_LOGIN;
+		if (typeof entry.expires === "number" && entry.expires <= nowMs)
+			return CODEX_TOKEN_EXPIRED;
+		const accountId =
+			typeof entry.accountId === "string" && entry.accountId.length > 0
+				? entry.accountId
+				: null;
 		return { kind: "ok", access, accountId };
 	} catch {
 		return CODEX_NO_LOGIN;
@@ -401,10 +466,18 @@ export function readCodexToken(
 export const CODEX_UA = "pi-statusline/1.0";
 
 /** The usage endpoint rejected pi's token — fix: `pi /login`. */
-export const CODEX_AUTH_FAILED: QuotaFetch = { kind: "fatal", full: "codex auth failed", compact: "codex auth" };
+export const CODEX_AUTH_FAILED: QuotaFetch = {
+	kind: "fatal",
+	full: "codex auth failed",
+	compact: "codex auth",
+};
 
 /** curl is not on PATH — the codex quota fetcher cannot run without it. */
-export const CURL_MISSING: QuotaFetch = { kind: "fatal", full: "curl missing", compact: "no curl" };
+export const CURL_MISSING: QuotaFetch = {
+	kind: "fatal",
+	full: "curl missing",
+	compact: "no curl",
+};
 
 /**
  * curl config document (fed via `-K -` on stdin) carrying the auth headers,
@@ -414,12 +487,18 @@ export const CURL_MISSING: QuotaFetch = { kind: "fatal", full: "curl missing", c
  * `\`, or newlines, so such input is a malformed credential to refuse, not a
  * quoting problem to solve.
  */
-export function curlConfig(access: string, accountId: string | null): string | null {
+export function curlConfig(
+	access: string,
+	accountId: string | null,
+): string | null {
 	const bad = /["\\\r\n]/;
-	if (bad.test(access) || (accountId !== null && bad.test(accountId))) return null;
+	if (bad.test(access) || (accountId !== null && bad.test(accountId)))
+		return null;
 	const lines = [
 		`header = "Authorization: Bearer ${access}"`,
-		...(accountId !== null ? [`header = "chatgpt-account-id: ${accountId}"`] : []),
+		...(accountId !== null
+			? [`header = "chatgpt-account-id: ${accountId}"`]
+			: []),
 		`header = "User-Agent: ${CODEX_UA}"`,
 		`header = "Accept: application/json"`,
 	];
@@ -434,11 +513,17 @@ const CURL_STATUS_TRAILER = "\n__CODEX_STATUS__:";
  * caller classifies that as transient. `lastIndexOf` so a body that happens
  * to embed the marker text cannot spoof the status.
  */
-export function splitCurlOutput(stdout: string): { status: number | null; body: string } {
+export function splitCurlOutput(stdout: string): {
+	status: number | null;
+	body: string;
+} {
 	const idx = stdout.lastIndexOf(CURL_STATUS_TRAILER);
 	if (idx === -1) return { status: null, body: stdout };
 	const status = parseInt(stdout.slice(idx + CURL_STATUS_TRAILER.length), 10);
-	return { status: Number.isFinite(status) ? status : null, body: stdout.slice(0, idx) };
+	return {
+		status: Number.isFinite(status) ? status : null,
+		body: stdout.slice(0, idx),
+	};
 }
 
 /**
@@ -448,7 +533,10 @@ export function splitCurlOutput(stdout: string): { status: number | null; body: 
  * (`~`-stale cache) rather than a false "logged out". The JSON test is
  * JSON.parse, the same discriminator the parser applies anyway.
  */
-export function readCodexFetch(status: number | null, body: string): QuotaFetch {
+export function readCodexFetch(
+	status: number | null,
+	body: string,
+): QuotaFetch {
 	if (status === 401) return CODEX_AUTH_FAILED;
 	if (status === 403) {
 		try {
@@ -472,9 +560,20 @@ export interface TokenStats {
 }
 
 export function sumTokenStats(
-	usages: { input: number; output: number; cacheRead: number; cacheWrite: number }[],
+	usages: {
+		input: number;
+		output: number;
+		cacheRead: number;
+		cacheWrite: number;
+	}[],
 ): TokenStats {
-	const t: TokenStats = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, hitRate: null };
+	const t: TokenStats = {
+		input: 0,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+		hitRate: null,
+	};
 	for (const u of usages) {
 		t.input += u.input;
 		t.output += u.output;
@@ -488,7 +587,11 @@ export function sumTokenStats(
 	return t;
 }
 
-export function buildStatsLine(s: TokenStats, turn: TokenStats | null = null, compact = false): string {
+export function buildStatsLine(
+	s: TokenStats,
+	turn: TokenStats | null = null,
+	compact = false,
+): string {
 	const parts = [`↑${formatTokens(s.input, compact)}`];
 	if (s.output) parts.push(`↓${formatTokens(s.output, compact)}`);
 	if (s.cacheRead) parts.push(`R${formatTokens(s.cacheRead, compact)}`);
@@ -500,8 +603,16 @@ export function buildStatsLine(s: TokenStats, turn: TokenStats | null = null, co
 	// cache fields at all (e.g. ollama-cloud) yields hitRate 0.0 on real input —
 	// "no data", not "0% hit" — so the turn segment hides instead of reading
 	// as a genuine miss.
-	if (turn && (turn.cacheRead > 0 || turn.cacheWrite > 0) && turn.hitRate !== null) {
-		parts.push(compact ? `T${Math.round(turn.hitRate)}%` : `(turn ${turn.hitRate.toFixed(1)}%)`);
+	if (
+		turn &&
+		(turn.cacheRead > 0 || turn.cacheWrite > 0) &&
+		turn.hitRate !== null
+	) {
+		parts.push(
+			compact
+				? `T${Math.round(turn.hitRate)}%`
+				: `(turn ${turn.hitRate.toFixed(1)}%)`,
+		);
 	}
 	return parts.join(" ");
 }
@@ -535,10 +646,14 @@ export function buildGroups(s: Snapshot): {
 } {
 	const left = (compact: boolean): Token[] => {
 		const out: Token[] = [];
-		if (s.branch) out.push({ text: `${BRANCH_SYMBOL} ${s.branch}`, color: COLORS.branch });
+		if (s.branch)
+			out.push({ text: `${BRANCH_SYMBOL} ${s.branch}`, color: COLORS.branch });
 		if (s.changes) {
 			if (out.length) out.push(sep(" "));
-			out.push({ text: `(+${s.changes.added},-${s.changes.removed})`, color: COLORS.changes });
+			out.push({
+				text: `(+${s.changes.added},-${s.changes.removed})`,
+				color: COLORS.changes,
+			});
 		}
 		// group boundary
 		if (out.length) out.push(sep(compact ? "|" : " | "));
@@ -558,20 +673,29 @@ export function buildGroups(s: Snapshot): {
 	const right = (compact: boolean): Token[] => {
 		const st = s.quota;
 		if (st.kind === "none") return [];
-		if (st.kind === "unavailable") return [{ text: compact ? st.compact : st.full, color: COLORS.unavailable }];
+		if (st.kind === "unavailable")
+			return [
+				{ text: compact ? st.compact : st.full, color: COLORS.unavailable },
+			];
 		const q = st.quota;
 		// A credit balance has no reset time, so it can never trip the
 		// expiry downgrade — only windows can go stale by the clock.
 		const stale =
 			st.kind === "stale" ||
-			(q.kind === "windows" && q.windows.some((w) => w.endMs !== null && s.now > w.endMs));
+			(q.kind === "windows" &&
+				q.windows.some((w) => w.endMs !== null && s.now > w.endMs));
 		if (q.kind === "credit") {
 			const balances: Token[] = q.balances.flatMap((b, i) =>
 				i > 0
-					? [sep(compact ? "|" : " | "), { text: formatCredit(b), color: COLORS.usage }]
+					? [
+							sep(compact ? "|" : " | "),
+							{ text: formatCredit(b), color: COLORS.usage },
+						]
 					: [{ text: formatCredit(b), color: COLORS.usage }],
 			);
-			return stale ? [{ text: "~", color: COLORS.stale }, ...balances] : balances;
+			return stale
+				? [{ text: "~", color: COLORS.stale }, ...balances]
+				: balances;
 		}
 		// A window with no known reset renders its percentage and drops the
 		// countdown — the gauge is still true, only the timer is unknown.
@@ -581,29 +705,48 @@ export function buildGroups(s: Snapshot): {
 				: [
 						{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage },
 						sep(" "),
-						{ text: compactDuration(w.endMs - s.now), color: COLORS.resetTimer },
+						{
+							text: compactDuration(w.endMs - s.now),
+							color: COLORS.resetTimer,
+						},
 					];
-		const gauges: Token[] = q.windows.flatMap((w, i) => (i > 0 ? [sep(compact ? "|" : " | "), ...window(w)] : window(w)));
+		const gauges: Token[] = q.windows.flatMap((w, i) =>
+			i > 0 ? [sep(compact ? "|" : " | "), ...window(w)] : window(w),
+		);
 		return stale ? [{ text: "~", color: COLORS.stale }, ...gauges] : gauges;
 	};
-	return { leftFull: left(false), leftCompact: left(true), rightFull: right(false), rightCompact: right(true) };
+	return {
+		leftFull: left(false),
+		leftCompact: left(true),
+		rightFull: right(false),
+		rightCompact: right(true),
+	};
 }
 
-const plainWidth = (toks: Token[], measure: (s: string) => number): number => measure(toks.map((t) => t.text).join(""));
+const plainWidth = (toks: Token[], measure: (s: string) => number): number =>
+	measure(toks.map((t) => t.text).join(""));
 
 export function layout(
-	g: { leftFull: Token[]; leftCompact: Token[]; rightFull: Token[]; rightCompact: Token[] },
+	g: {
+		leftFull: Token[];
+		leftCompact: Token[];
+		rightFull: Token[];
+		rightCompact: Token[];
+	},
 	width: number,
 	measure: (s: string) => number,
 	truncate: (s: string, w: number) => string,
 	paint: Painter,
 ): string[] {
-	const paintTokens = (toks: Token[]): string => toks.map((t) => paint(t.color, t.text)).join("");
+	const paintTokens = (toks: Token[]): string =>
+		toks.map((t) => paint(t.color, t.text)).join("");
 	// One justified line if the groups + a >=1 space gap fit; null otherwise.
 	// An empty group renders the other group with no padding.
 	const oneLine = (l: Token[], r: Token[]): string | null => {
-		if (r.length === 0) return plainWidth(l, measure) <= width ? paintTokens(l) : null;
-		if (l.length === 0) return plainWidth(r, measure) <= width ? paintTokens(r) : null;
+		if (r.length === 0)
+			return plainWidth(l, measure) <= width ? paintTokens(l) : null;
+		if (l.length === 0)
+			return plainWidth(r, measure) <= width ? paintTokens(r) : null;
 		const gap = width - plainWidth(l, measure) - plainWidth(r, measure);
 		return gap < 1 ? null : paintTokens(l) + " ".repeat(gap) + paintTokens(r);
 	};
@@ -615,10 +758,14 @@ export function layout(
 	// else truncate (only at widths narrower than a single group).
 	const line = (fullToks: Token[], compactToks: Token[]): string => {
 		if (plainWidth(fullToks, measure) <= width) return paintTokens(fullToks);
-		if (plainWidth(compactToks, measure) <= width) return paintTokens(compactToks);
+		if (plainWidth(compactToks, measure) <= width)
+			return paintTokens(compactToks);
 		return truncate(paintTokens(compactToks), width);
 	};
-	return [line(g.leftFull, g.leftCompact), line(g.rightFull, g.rightCompact)].filter((s) => s !== "");
+	return [
+		line(g.leftFull, g.leftCompact),
+		line(g.rightFull, g.rightCompact),
+	].filter((s) => s !== "");
 }
 
 /**
@@ -656,7 +803,9 @@ export function hasWidgetAbove(children: unknown, self: unknown): boolean {
 		const kids = (node as { children?: unknown }).children;
 		return Array.isArray(kids) ? kids : null;
 	};
-	const index = children.findIndex((node) => node === self || (childrenOf(node)?.includes(self) ?? false));
+	const index = children.findIndex(
+		(node) => node === self || (childrenOf(node)?.includes(self) ?? false),
+	);
 	if (index <= 0) return false;
 	return (childrenOf(children[index - 1])?.length ?? 0) > 0;
 }
@@ -670,7 +819,10 @@ export function hasWidgetAbove(children: unknown, self: unknown): boolean {
  * one has superseded. Used so a slow quota fetch from a provider the session
  * has since switched away from cannot overwrite the current provider's state.
  */
-export function makeGenerationGuard(): { begin: () => number; isCurrent: (token: number) => boolean } {
+export function makeGenerationGuard(): {
+	begin: () => number;
+	isCurrent: (token: number) => boolean;
+} {
 	let generation = 0;
 	return {
 		begin: () => ++generation,
@@ -699,7 +851,10 @@ export interface QuotaHttpSource {
 }
 
 export const QUOTA_HTTP: Record<"deepseek", QuotaHttpSource> = {
-	deepseek: { url: DEEPSEEK_BALANCE_URL, buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }) },
+	deepseek: {
+		url: DEEPSEEK_BALANCE_URL,
+		buildHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+	},
 };
 
 /**
@@ -716,7 +871,8 @@ export interface StatuslineDeps {
 }
 
 export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
-	const { truncateToWidth, visibleWidth } = deps?.tui ?? (await import("@earendil-works/pi-tui"));
+	const { truncateToWidth, visibleWidth } =
+		deps?.tui ?? (await import("@earendil-works/pi-tui"));
 	const { readFileSync } = await import("node:fs");
 	const { spawn } = await import("node:child_process");
 	let thinkingLevel = "";
@@ -757,7 +913,10 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	// throw path classifies (null, "") exactly like the old per-provider copies.
 	const fetchProviderQuota = async (
 		source: QuotaHttpSource,
-		readKey: (env: NodeJS.ProcessEnv, readFile: (p: string) => string) => string | null,
+		readKey: (
+			env: NodeJS.ProcessEnv,
+			readFile: (p: string) => string,
+		) => string | null,
 		noKey: QuotaFetch,
 		classify: (status: number | null, body: string) => QuotaFetch,
 	): Promise<QuotaFetch> => {
@@ -774,7 +933,13 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		}
 	};
 
-	const fetchDeepseek = () => fetchProviderQuota(QUOTA_HTTP.deepseek, readDeepseekKey, DEEPSEEK_NO_KEY, readDeepseekFetch);
+	const fetchDeepseek = () =>
+		fetchProviderQuota(
+			QUOTA_HTTP.deepseek,
+			readDeepseekKey,
+			DEEPSEEK_NO_KEY,
+			readDeepseekFetch,
+		);
 
 	// Codex usage rides a curl child process because Cloudflare accepts curl's
 	// TLS fingerprint but hard-challenges Node fetch/undici (verified
@@ -784,7 +949,11 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	// is harmless, the promise keeps the first.
 	const fetchCodex = (): Promise<QuotaFetch> =>
 		new Promise((resolve) => {
-			const cred = readCodexToken(process.env, (p) => readFileSync(p, "utf8"), Date.now());
+			const cred = readCodexToken(
+				process.env,
+				(p) => readFileSync(p, "utf8"),
+				Date.now(),
+			);
 			if (cred.kind === "fatal") return resolve(cred);
 			const cfg = curlConfig(cred.access, cred.accountId);
 			if (cfg === null) return resolve(CODEX_NO_LOGIN);
@@ -792,7 +961,16 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			try {
 				child = spawn(
 					"curl",
-					["-sS", "-K", "-", "--max-time", String(CURL_MAX_TIME_S), "-w", `${CURL_STATUS_TRAILER}%{http_code}`, CODEX_USAGE_URL],
+					[
+						"-sS",
+						"-K",
+						"-",
+						"--max-time",
+						String(CURL_MAX_TIME_S),
+						"-w",
+						`${CURL_STATUS_TRAILER}%{http_code}`,
+						CODEX_USAGE_URL,
+					],
 					{ stdio: ["pipe", "pipe", "ignore"] },
 				);
 			} catch {
@@ -838,16 +1016,19 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			quotaState = { kind: "none" };
 			return;
 		}
-		const fetched = await (p === "deepseek" ? fetchDeepseek() : fetchCodex()).catch(
-			(): QuotaFetch => ({ kind: "transient" }),
-		);
+		const fetched = await (p === "deepseek"
+			? fetchDeepseek()
+			: fetchCodex()
+		).catch((): QuotaFetch => ({ kind: "transient" }));
 		if (!quotaGuard.isCurrent(token)) return; // superseded while in flight
 		quotaState = applyFetch(quotaState, fetched);
 	};
 
 	const refreshChanges = async () => {
 		try {
-			const res = await pi.exec("git", ["diff", "HEAD", "--numstat"], { timeout: 3_000 });
+			const res = await pi.exec("git", ["diff", "HEAD", "--numstat"], {
+				timeout: 3_000,
+			});
 			changes = res.code === 0 ? parseNumstat(res.stdout) : null;
 		} catch {
 			changes = null;
@@ -869,7 +1050,10 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 	const refreshTokenStats = (ctx: ExtensionContext) => {
 		const usages = ctx.sessionManager
 			.getBranch()
-			.filter((e): e is SessionMessageEntry & { message: AssistantMessage } => e.type === "message" && e.message.role === "assistant")
+			.filter(
+				(e): e is SessionMessageEntry & { message: AssistantMessage } =>
+					e.type === "message" && e.message.role === "assistant",
+			)
 			.map((e) => e.message.usage);
 		tokenStats = sumTokenStats(usages);
 	};
@@ -885,14 +1069,21 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 		ctx.ui.setFooter((tui, theme, footerData) => {
 			// The one place the live theme is available. Every colour below is a
 			// semantic slot resolved here, so a `/theme` switch repaints the bar.
-			const paint: Painter = (color, text) => (color === null ? text : theme.fg(color, text));
+			const paint: Painter = (color, text) =>
+				color === null ? text : theme.fg(color, text);
 			const mine = () => tui.requestRender();
 			requestRender = mine;
 			const unsubBranch = footerData.onBranchChange(() => {
 				void refreshChanges();
 				tui.requestRender();
 			});
-			const poll = setInterval(() => void refreshQuota().then(() => tui.requestRender()).catch(() => {}), POLL_MS);
+			const poll = setInterval(
+				() =>
+					void refreshQuota()
+						.then(() => tui.requestRender())
+						.catch(() => {}),
+				POLL_MS,
+			);
 			const tick = setInterval(() => {
 				try {
 					tui.requestRender();
@@ -930,13 +1121,26 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 						now: Date.now(),
 					};
 					const inner = Math.max(0, width - 2);
-					const mainLines = layout(buildGroups(snap), inner, visibleWidth, truncateToWidth, paint);
+					const mainLines = layout(
+						buildGroups(snap),
+						inner,
+						visibleWidth,
+						truncateToWidth,
+						paint,
+					);
 					const pad = (s: string) => ` ${s} `;
 					const rows = [...mainLines];
-					if (tokenStats.input > 0 || tokenStats.cacheRead > 0 || tokenStats.output > 0 || tokenStats.cacheWrite > 0) {
+					if (
+						tokenStats.input > 0 ||
+						tokenStats.cacheRead > 0 ||
+						tokenStats.output > 0 ||
+						tokenStats.cacheWrite > 0
+					) {
 						let statsText = buildStatsLine(tokenStats, turnStats);
-						if (visibleWidth(statsText) > inner) statsText = buildStatsLine(tokenStats, turnStats, true);
-						if (visibleWidth(statsText) > inner) statsText = truncateToWidth(statsText, inner);
+						if (visibleWidth(statsText) > inner)
+							statsText = buildStatsLine(tokenStats, turnStats, true);
+						if (visibleWidth(statsText) > inner)
+							statsText = truncateToWidth(statsText, inner);
 						rows.push(paint(COLORS.stats, statsText));
 					}
 					const lines = rows.map(pad);

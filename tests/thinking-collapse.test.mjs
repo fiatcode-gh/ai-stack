@@ -77,7 +77,10 @@ check(
 	"the hidden header names the hidden line count",
 	formatHiddenHeader(31).includes("31 lines hidden"),
 );
-check("the hidden header is singular for one line", formatHiddenHeader(1).includes("1 line hidden"));
+check(
+	"the hidden header is singular for one line",
+	formatHiddenHeader(1).includes("1 line hidden"),
+);
 
 // --- sanitizeWindowLine: one window line must cost exactly one rendered line,
 // or the window's height moves as content rolls through it.
@@ -90,19 +93,40 @@ check(
 	"the stand-in is one character, not an escape sequence left as text",
 	sanitizeWindowLine("").length === 1,
 );
-check("plain prose is untouched", sanitizeWindowLine("just prose") === "just prose");
-check("a bullet is escaped, not turned into a list", sanitizeWindowLine("- a bullet") === "\\- a bullet");
+check(
+	"plain prose is untouched",
+	sanitizeWindowLine("just prose") === "just prose",
+);
+check(
+	"a bullet is escaped, not turned into a list",
+	sanitizeWindowLine("- a bullet") === "\\- a bullet",
+);
 // A markdown escape only applies to punctuation, so a numbered item takes the
 // backslash on its delimiter — in front of the digit it would render as a
 // visible backslash instead of escaping anything.
-check("a numbered item escapes its delimiter", sanitizeWindowLine("1. numbered") === "1\\. numbered");
-check("a parenthesised item escapes its delimiter", sanitizeWindowLine("2) paren") === "2\\) paren");
-check("a heading is escaped", sanitizeWindowLine("## heading") === "\\## heading");
+check(
+	"a numbered item escapes its delimiter",
+	sanitizeWindowLine("1. numbered") === "1\\. numbered",
+);
+check(
+	"a parenthesised item escapes its delimiter",
+	sanitizeWindowLine("2) paren") === "2\\) paren",
+);
+check(
+	"a heading is escaped",
+	sanitizeWindowLine("## heading") === "\\## heading",
+);
 check("a quote is escaped", sanitizeWindowLine("> quoted") === "\\> quoted");
 check("a fence is escaped", sanitizeWindowLine("```js") === "\\```js");
-check("a table row is escaped", sanitizeWindowLine("| a | b |") === "\\| a | b |");
+check(
+	"a table row is escaped",
+	sanitizeWindowLine("| a | b |") === "\\| a | b |",
+);
 check("a rule is escaped", sanitizeWindowLine("---") === "\\---");
-check("an HTML-ish line is escaped", sanitizeWindowLine("<thinking>") === "\\<thinking>");
+check(
+	"an HTML-ish line is escaped",
+	sanitizeWindowLine("<thinking>") === "\\<thinking>",
+);
 check(
 	"indentation is clamped below the code-block threshold",
 	sanitizeWindowLine("        deep") === "   deep",
@@ -122,17 +146,27 @@ const wide = 80;
 const streaming = (markdown, state = collapsed) =>
 	transformThinking(
 		markdown,
-		{ messageType: "assistant-thinking", isStreaming: true, availableWidth: wide },
+		{
+			messageType: "assistant-thinking",
+			isStreaming: true,
+			availableWidth: wide,
+		},
 		state,
 	);
 const finished = (markdown, state = collapsed) =>
 	transformThinking(
 		markdown,
-		{ messageType: "assistant-thinking", isStreaming: false, availableWidth: wide },
+		{
+			messageType: "assistant-thinking",
+			isStreaming: false,
+			availableWidth: wide,
+		},
 		state,
 	);
 
-const longBlock = Array.from({ length: 14 }, (_, i) => `line ${i + 1}`).join("\n");
+const longBlock = Array.from({ length: 14 }, (_, i) => `line ${i + 1}`).join(
+	"\n",
+);
 const shortBlock = "line 1\nline 2";
 
 check(
@@ -157,7 +191,8 @@ check(
 const rolling = streaming(longBlock);
 check(
 	"streaming keeps only the tail lines",
-	rolling.split("\n").filter((l) => l.startsWith("line ")).length === TAIL_LINES,
+	rolling.split("\n").filter((l) => l.startsWith("line ")).length ===
+		TAIL_LINES,
 );
 check("streaming keeps the newest line last", rolling.endsWith("line 14"));
 check(
@@ -209,7 +244,10 @@ check(
 // Finished: a total, a cue naming the key that expands it, then the same tail —
 // the conclusion of the reasoning is the part worth keeping on screen.
 const folded = finished(longBlock).split("\n");
-check("a finished block leads with the total", folded[0] === formatCollapsedLabel(14));
+check(
+	"a finished block leads with the total",
+	folded[0] === formatCollapsedLabel(14),
+);
 check(
 	"the second line is the truncation cue",
 	folded[1] === formatTruncationCue(14 - TAIL_LINES),
@@ -223,9 +261,9 @@ check(
 );
 check(
 	"a block that exactly fills the window is left alone",
-	finished(Array.from({ length: TAIL_LINES }, (_, i) => `l${i}`).join("\n")).includes(
-		"l0",
-	),
+	finished(
+		Array.from({ length: TAIL_LINES }, (_, i) => `l${i}`).join("\n"),
+	).includes("l0"),
 );
 check(
 	"no duration line when the block was never timed",
@@ -254,8 +292,14 @@ check(
 );
 
 const expanded = { expanded: true };
-check("expanded passes finished blocks through", finished(longBlock, expanded) === longBlock);
-check("expanded passes streaming blocks through", streaming(longBlock, expanded) === longBlock);
+check(
+	"expanded passes finished blocks through",
+	finished(longBlock, expanded) === longBlock,
+);
+check(
+	"expanded passes streaming blocks through",
+	streaming(longBlock, expanded) === longBlock,
+);
 check(
 	"expanded keeps the duration",
 	finished(longBlock, { expanded: true, durations: timed.durations }) ===
@@ -263,16 +307,28 @@ check(
 );
 
 // --- formatDuration
-check("sub-minute durations read in seconds", formatDuration(1500) === "Took 1.5s");
+check(
+	"sub-minute durations read in seconds",
+	formatDuration(1500) === "Took 1.5s",
+);
 check("a zero span is honest, not hidden", formatDuration(0) === "Took 0.0s");
-check("just under a minute stays seconds", formatDuration(59_900) === "Took 59.9s");
-check("past a minute the minutes split out", formatDuration(64_200) === "Took 1m 4.2s");
+check(
+	"just under a minute stays seconds",
+	formatDuration(59_900) === "Took 59.9s",
+);
+check(
+	"past a minute the minutes split out",
+	formatDuration(64_200) === "Took 1m 4.2s",
+);
 check("a negative span cannot print", formatDuration(-5) === "Took 0.0s");
 
 // --- thinkingKey: the transformer is handed text and nothing else, so the text
 // has to be the lookup key.
 check("the digest is stable", thinkingKey("abc") === thinkingKey("abc"));
-check("different text gives a different digest", thinkingKey("abc") !== thinkingKey("abd"));
+check(
+	"different text gives a different digest",
+	thinkingKey("abc") !== thinkingKey("abd"),
+);
 check(
 	"the digest carries the length",
 	thinkingKey("abc").startsWith("3:") && thinkingKey("").startsWith("0:"),
@@ -315,7 +371,10 @@ check(
 		}),
 	) === JSON.stringify(["one\n\ntwo"]),
 );
-check("a message with no content yields no runs", thinkingRunTexts({}).length === 0);
+check(
+	"a message with no content yields no runs",
+	thinkingRunTexts({}).length === 0,
+);
 check("a null message does not throw", thinkingRunTexts(null).length === 0);
 
 // --- createThinkingTimer
@@ -434,7 +493,10 @@ thinkingCollapse({
 });
 check("registers a markdown transformer", typeof transformer === "function");
 check("binds alt+t", typeof shortcuts["alt+t"]?.handler === "function");
-check("the alt+t binding is described", typeof shortcuts["alt+t"]?.description === "string");
+check(
+	"the alt+t binding is described",
+	typeof shortcuts["alt+t"]?.description === "string",
+);
 check(
 	"subscribes to the message lifecycle for timing",
 	typeof handlers.message_start === "function" &&
@@ -462,12 +524,18 @@ const fakeCtx = {
 };
 
 await shortcuts["alt+t"].handler(fakeCtx);
-check("alt+t expands the transcript", transformer(longBlock, thinkingCtx) === longBlock);
+check(
+	"alt+t expands the transcript",
+	transformer(longBlock, thinkingCtx) === longBlock,
+);
 check(
 	"alt+t repaints, since Markdown caches by text and width",
 	repaints.length === 1,
 );
-check("alt+t reports the new state", notices.some((m) => m.includes("expanded")));
+check(
+	"alt+t reports the new state",
+	notices.some((m) => m.includes("expanded")),
+);
 
 await shortcuts["alt+t"].handler(fakeCtx);
 check(
@@ -475,14 +543,23 @@ check(
 	transformer(longBlock, thinkingCtx).startsWith(formatCollapsedLabel(14)),
 );
 check("the second toggle repaints too", repaints.length === 2);
-check("the second toggle reports collapsed", notices.some((m) => m.includes("collapsed")));
+check(
+	"the second toggle reports collapsed",
+	notices.some((m) => m.includes("collapsed")),
+);
 
 // End to end through the events: a streamed message's thinking picks up its
 // duration, and the finished block is repainted so the line actually appears.
 await handlers.message_start({ message: { role: "assistant" } });
-await handlers.message_update({ assistantMessageEvent: { type: "thinking_delta" } });
-await handlers.message_update({ assistantMessageEvent: { type: "thinking_delta" } });
-await handlers.message_update({ assistantMessageEvent: { type: "text_delta" } });
+await handlers.message_update({
+	assistantMessageEvent: { type: "thinking_delta" },
+});
+await handlers.message_update({
+	assistantMessageEvent: { type: "thinking_delta" },
+});
+await handlers.message_update({
+	assistantMessageEvent: { type: "text_delta" },
+});
 const streamedMessage = {
 	role: "assistant",
 	content: [
@@ -511,8 +588,16 @@ check(
 // A thrown transformer would cost the whole chain, so odd input must not throw.
 let threw = false;
 try {
-	transformer("", { messageType: "assistant-thinking", isStreaming: true, availableWidth: 0 });
-	transformer("x", { messageType: "assistant-thinking", isStreaming: false, availableWidth: -5 });
+	transformer("", {
+		messageType: "assistant-thinking",
+		isStreaming: true,
+		availableWidth: 0,
+	});
+	transformer("x", {
+		messageType: "assistant-thinking",
+		isStreaming: false,
+		availableWidth: -5,
+	});
 } catch {
 	threw = true;
 }

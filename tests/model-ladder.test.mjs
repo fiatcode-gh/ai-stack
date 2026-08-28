@@ -515,7 +515,10 @@ for (const provider of Object.keys(CATALOGS)) {
 	const ladder = buildLadder(provider);
 	for (const other of Object.keys(CATALOGS)) {
 		if (other === provider) continue;
-		check(`${provider}: names no ${other} model`, !ladder.includes(`${other}/`));
+		check(
+			`${provider}: names no ${other} model`,
+			!ladder.includes(`${other}/`),
+		);
 	}
 }
 
@@ -565,7 +568,9 @@ for (const provider of Object.keys(CATALOGS)) {
 	);
 	check(
 		`${provider}: doctrine names the ceiling and forbids dispatch above it`,
-		ladder.includes("is the ceiling: dispatch on it or below it, never above it"),
+		ladder.includes(
+			"is the ceiling: dispatch on it or below it, never above it",
+		),
 	);
 	check(
 		`${provider}: doctrine keeps escalation inside the visible list`,

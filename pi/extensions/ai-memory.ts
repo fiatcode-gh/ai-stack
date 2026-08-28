@@ -86,7 +86,10 @@ function mainRepoFromGitfile(dir: string, marker: string): string | null {
 		const gitdir = path.resolve(dir, m[1]);
 		const commondir = path.join(gitdir, "commondir");
 		if (!fs.existsSync(commondir)) return null; // submodule, not a worktree
-		const common = path.resolve(gitdir, fs.readFileSync(commondir, "utf8").trim());
+		const common = path.resolve(
+			gitdir,
+			fs.readFileSync(commondir, "utf8").trim(),
+		);
 		// ".../<repo>/.git" -> "<repo>"; a bare "<repo>.git" -> "<repo>".
 		return path.basename(common) === ".git"
 			? path.basename(path.dirname(common))
@@ -165,7 +168,11 @@ function hubPath(env: NodeJS.ProcessEnv): string | null {
  *
  * Mirrors the awk in shared/hooks/load-ai-memory.sh.
  */
-export function sliceHub(content: string, projectKey: string, harnessKey: string): string {
+export function sliceHub(
+	content: string,
+	projectKey: string,
+	harnessKey: string,
+): string {
 	const nkey = norm(projectKey);
 	const nharness = norm(harnessKey);
 	let emit = true; // page intro (before the first header) always emits
@@ -190,7 +197,11 @@ export function sliceHub(content: string, projectKey: string, harnessKey: string
  * unset, hub absent, unreadable, or empty after slicing. A missing graph must
  * forgo the baseline, never break the session.
  */
-export function memoryBlock(env: NodeJS.ProcessEnv, cwd: string, harness: string): string | null {
+export function memoryBlock(
+	env: NodeJS.ProcessEnv,
+	cwd: string,
+	harness: string,
+): string | null {
 	const hub = hubPath(env);
 	if (!hub) return null;
 	let content: string;

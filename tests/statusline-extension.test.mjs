@@ -146,7 +146,9 @@ async function makeHarness() {
 		// Mount/unmount a fake belowEditor widget (pi-subagents' FleetView is
 		// the live one) in the container directly above the footer.
 		setWidgetAbove: (shown) => {
-			widgetContainerBelow.children = shown ? [{ render: () => ["fleet"] }] : [];
+			widgetContainerBelow.children = shown
+				? [{ render: () => ["fleet"] }]
+				: [];
 		},
 		dispose: () => {
 			for (const f of footers) f.dispose();

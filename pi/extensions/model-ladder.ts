@@ -114,21 +114,21 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /** One ladder rung as rendered into the system prompt. */
 export interface Rung {
- /** Canonical provider/model ref, e.g. "openai-codex/gpt-5.6-sol". */
- ref: string;
- /** Rendered rung prose — ref and description, without the rung number. */
- text: string;
+	/** Canonical provider/model ref, e.g. "openai-codex/gpt-5.6-sol". */
+	ref: string;
+	/** Rendered rung prose — ref and description, without the rung number. */
+	text: string;
 }
 
 export interface Catalog {
- /** Rungs, strongest first, one entry each. The last entry is the cheapest. */
- rungs: Rung[];
- /**
-  * Canonical ref of the rung the dispatch doctrine's mid-tier floor maps to.
-  * Required: every catalog here is three-rung. See the header before adding a
-  * two-rung provider — its floor clause needs adapting, not a made-up mid.
-  */
- mid: string;
+	/** Rungs, strongest first, one entry each. The last entry is the cheapest. */
+	rungs: Rung[];
+	/**
+	 * Canonical ref of the rung the dispatch doctrine's mid-tier floor maps to.
+	 * Required: every catalog here is three-rung. See the header before adding a
+	 * two-rung provider — its floor clause needs adapting, not a made-up mid.
+	 */
+	mid: string;
 }
 
 /**
@@ -144,43 +144,40 @@ export interface Catalog {
  * provider.
  */
 export const CATALOGS: Record<string, Catalog> = {
- "openai-codex": {
-  rungs: [
-   {
-    ref: "openai-codex/gpt-5.6-sol",
-    text:
-     "`openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
-   },
-   {
-    ref: "openai-codex/gpt-5.6-terra",
-    text:
-     "`openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
-   },
-   {
-    ref: "openai-codex/gpt-5.6-luna",
-    text:
-     "`openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
-   },
-  ],
-  mid: "openai-codex/gpt-5.6-terra",
- },
+	"openai-codex": {
+		rungs: [
+			{
+				ref: "openai-codex/gpt-5.6-sol",
+				text: "`openai-codex/gpt-5.6-sol` — flagship, strongest capability for complex coding, computer use, research, and cybersecurity. Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			},
+			{
+				ref: "openai-codex/gpt-5.6-terra",
+				text: "`openai-codex/gpt-5.6-terra` — balanced model for everyday work, competitive with GPT-5.5 at lower cost. Use for ordinary review and prose-driven implementation.",
+			},
+			{
+				ref: "openai-codex/gpt-5.6-luna",
+				text: "`openai-codex/gpt-5.6-luna` — fastest and lowest-cost GPT-5.6 model for clear, repeatable work. Use for bulk implementation and mechanical work.",
+			},
+		],
+		mid: "openai-codex/gpt-5.6-terra",
+	},
 };
 
 const HEADING =
- "# Models on this harness (most capable / most expensive → cheapest)";
+	"# Models on this harness (most capable / most expensive → cheapest)";
 
 const SINGLE_MODEL_HEADING = "# Models on this harness (single-model session)";
 
 const singleModelDirective = (provider: string, modelId: string): string =>
- `${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
+	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
 
 const doctrine = (
- ceiling: string,
- mid: string,
- cheapest: string,
- rungCount: number,
+	ceiling: string,
+	mid: string,
+	cheapest: string,
+	rungCount: number,
 ): string =>
- `When you dispatch a subagent, default to the **cheapest rung on this list that fits the job**. The top rung of this list — \`${ceiling}\` — is the ceiling: dispatch on it or below it, never above it. When a cheaper rung gets stuck, escalate within this list, and stop at the ceiling. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
+	`When you dispatch a subagent, default to the **cheapest rung on this list that fits the job**. The top rung of this list — \`${ceiling}\` — is the ceiling: dispatch on it or below it, never above it. When a cheaper rung gets stuck, escalate within this list, and stop at the ceiling. Subagents here inherit no per-role model, so pass the chosen model explicitly on the dispatch (\`model:\`). Dispatch only models from this list — naming anything else bills a second provider account.
 
 This ladder lists ${rungCount} rungs, strongest first. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy the floor.
 
@@ -194,18 +191,18 @@ This includes the \`Explore\` search agent, which carries no model of its own: d
  * silently degrade every curated session to the single-model directive.
  */
 export function normalizeModelId(id: string): string {
- const slash = id.lastIndexOf("/");
- return slash === -1 ? id : id.slice(slash + 1);
+	const slash = id.lastIndexOf("/");
+	return slash === -1 ? id : id.slice(slash + 1);
 }
 
 /** Bare model ids of a catalog's rungs, in rung order. */
 export function rungIdsOf(catalog: Catalog): string[] {
- return catalog.rungs.map((rung) => normalizeModelId(rung.ref));
+	return catalog.rungs.map((rung) => normalizeModelId(rung.ref));
 }
 
 /** Canonical ref of the cheapest rung, named in the dispatch doctrine. */
 export function cheapestOf(catalog: Catalog): string {
- return catalog.rungs[catalog.rungs.length - 1].ref;
+	return catalog.rungs[catalog.rungs.length - 1].ref;
 }
 
 /**
@@ -213,7 +210,7 @@ export function cheapestOf(catalog: Catalog): string {
  * slice renumbers itself from 1.
  */
 export function renderRungs(rungs: Rung[]): string {
- return rungs.map((rung, i) => `${i + 1}. ${rung.text}`).join("\n");
+	return rungs.map((rung, i) => `${i + 1}. ${rung.text}`).join("\n");
 }
 
 /**
@@ -224,29 +221,29 @@ export function renderRungs(rungs: Rung[]): string {
  * injects nothing at all.
  */
 export function buildLadder(
- provider: string | undefined,
- modelId?: string,
+	provider: string | undefined,
+	modelId?: string,
 ): string | null {
- if (!provider) return null;
- const bareId = modelId === undefined ? undefined : normalizeModelId(modelId);
- const catalog = CATALOGS[provider];
- if (!catalog) {
-  return bareId ? singleModelDirective(provider, bareId) : null;
- }
- if (bareId === undefined) {
-  return `${HEADING}\n\n${renderRungs(catalog.rungs)}\n\n${doctrine(catalog.rungs[0].ref, catalog.mid, cheapestOf(catalog), catalog.rungs.length)}`;
- }
- const idx = rungIdsOf(catalog).indexOf(bareId);
- if (idx === -1) return singleModelDirective(provider, bareId);
- const visible = catalog.rungs.slice(idx);
- if (visible.length < 2) return singleModelDirective(provider, bareId);
- return `${HEADING}\n\n${renderRungs(visible)}\n\n${doctrine(visible[0].ref, catalog.mid, cheapestOf(catalog), visible.length)}`;
+	if (!provider) return null;
+	const bareId = modelId === undefined ? undefined : normalizeModelId(modelId);
+	const catalog = CATALOGS[provider];
+	if (!catalog) {
+		return bareId ? singleModelDirective(provider, bareId) : null;
+	}
+	if (bareId === undefined) {
+		return `${HEADING}\n\n${renderRungs(catalog.rungs)}\n\n${doctrine(catalog.rungs[0].ref, catalog.mid, cheapestOf(catalog), catalog.rungs.length)}`;
+	}
+	const idx = rungIdsOf(catalog).indexOf(bareId);
+	if (idx === -1) return singleModelDirective(provider, bareId);
+	const visible = catalog.rungs.slice(idx);
+	if (visible.length < 2) return singleModelDirective(provider, bareId);
+	return `${HEADING}\n\n${renderRungs(visible)}\n\n${doctrine(visible[0].ref, catalog.mid, cheapestOf(catalog), visible.length)}`;
 }
 
 export default function (pi: ExtensionAPI) {
- pi.on("before_agent_start", async (event, ctx) => {
-  const ladder = buildLadder(ctx.model?.provider, ctx.model?.id);
-  if (!ladder) return;
-  return { systemPrompt: event.systemPrompt + `\n\n${ladder}\n` };
- });
+	pi.on("before_agent_start", async (event, ctx) => {
+		const ladder = buildLadder(ctx.model?.provider, ctx.model?.id);
+		if (!ladder) return;
+		return { systemPrompt: event.systemPrompt + `\n\n${ladder}\n` };
+	});
 }

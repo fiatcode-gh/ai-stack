@@ -34,10 +34,7 @@ const authorPath = path.join(
 );
 const author = load(authorPath);
 
-const skillPath = path.join(
-	skillsDir,
-	"flow-receiving-pr-reviews/SKILL.md",
-);
+const skillPath = path.join(skillsDir, "flow-receiving-pr-reviews/SKILL.md");
 const usingPath = path.join(skillsDir, "flow-using-skills/SKILL.md");
 const skill = load(skillPath);
 const usingSkills = load(usingPath);

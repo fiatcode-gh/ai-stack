@@ -1,8 +1,8 @@
 {
-  "name": "forgejo",
-  "description": "Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — a gh-equivalent forge workflow (PRs, reviews, issues, releases, CI status) wrapping the tea CLI.",
-  "author": {
-    "name": "fiatcode",
-    "email": "103254895+fiatcode-gh@users.noreply.github.com"
-  }
+	"name": "forgejo",
+	"description": "Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — a gh-equivalent forge workflow (PRs, reviews, issues, releases, CI status) wrapping the tea CLI.",
+	"author": {
+		"name": "fiatcode",
+		"email": "103254895+fiatcode-gh@users.noreply.github.com"
+	}
 }
