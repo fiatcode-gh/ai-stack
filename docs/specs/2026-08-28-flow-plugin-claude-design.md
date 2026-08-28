@@ -107,11 +107,14 @@ same bytes — frontmatter stripped, `<skills-dir>` substituted, the same
 footer. The Claude hook then only adds the JSON envelope.
 
 `tests/flow-bootstrap-parity.test.mjs` (tier: cross) drives both sides
-against one fixture SKILL.md and compares the rendered text
-byte-for-byte, never trimmed — the exact discipline that found two real
-divergences between the memory-injector peers the week it landed. The
-test also pins the failure contract: the hook exits 0 with empty stdout
-when the skill file is missing.
+against the real `flow-using-skills/SKILL.md` and compares the rendered
+text byte-for-byte, never trimmed — the exact discipline that found two
+real divergences between the memory-injector peers the week it landed.
+A fixture file cannot serve here: the extension's test seam is the
+skill path, but it always substitutes the real skills directory, so a
+fixture rendered by the two peers would legitimately differ. The hook's
+failure contract (missing skill file, no jq) is exercised separately
+through `FLOW_SKILLS_DIR`, which stands in for the path seam.
 
 ### 4. Wiring tests
 
