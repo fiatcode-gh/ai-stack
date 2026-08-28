@@ -25,7 +25,7 @@
 - Create `shared/skills/ledger-driven-development/references/handoff-protocol.md`
 - Modify `tests/ledger-skill.test.mjs`
 
-- [ ] Write the failing test. In `tests/ledger-skill.test.mjs`, insert this block immediately before the final `console.log(...)` / `if (fails) process.exit(1);` lines:
+- [x] Write the failing test. In `tests/ledger-skill.test.mjs`, insert this block immediately before the final `console.log(...)` / `if (fails) process.exit(1);` lines:
 
 ```js
 // 6. The shared handoff-protocol reference (experiment: harness-agnostic
@@ -53,8 +53,8 @@ check(
 check("protocol has the bounded poll", proto.includes("-nt"));
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — confirm the five new checks fail (file missing).
-- [ ] Create `shared/skills/ledger-driven-development/references/handoff-protocol.md` with exactly this content:
+- [x] Run `node tests/ledger-skill.test.mjs` — confirm the five new checks fail (file missing).
+- [x] Create `shared/skills/ledger-driven-development/references/handoff-protocol.md` with exactly this content:
 
 ```markdown
 # The handoff channel — a file mailbox
@@ -168,8 +168,8 @@ or anything sent to a stakeholder. Those need the user's explicit approval,
 per round, and nothing in the mailbox can grant them.
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — all checks pass. Run `node tests/skills-content-guard.test.mjs` and `node tests/tier-boundary.test.mjs` — both pass (the new file is neutral and carries no marker string). Run `tests/run.sh` — all suites pass.
-- [ ] Commit:
+- [x] Run `node tests/ledger-skill.test.mjs` — all checks pass. Run `node tests/skills-content-guard.test.mjs` and `node tests/tier-boundary.test.mjs` — both pass (the new file is neutral and carries no marker string). Run `tests/run.sh` — all suites pass.
+- [x] Commit:
 
 ```sh
 git add shared/skills/ledger-driven-development tests/ledger-skill.test.mjs
@@ -185,7 +185,7 @@ git commit -m "feat(ledger): add harness-agnostic handoff protocol reference (fi
 - Modify `claude/skills/ledger-driven-development/HARNESS-BOUND`
 - Modify `tests/ledger-skill.test.mjs`
 
-- [ ] Write the failing test. In `tests/ledger-skill.test.mjs`, insert this block immediately after the Task 1 block (still before the summary lines). Note `canonical` already points at `claude/skills/ledger-driven-development` in the current test:
+- [x] Write the failing test. In `tests/ledger-skill.test.mjs`, insert this block immediately after the Task 1 block (still before the summary lines). Note `canonical` already points at `claude/skills/ledger-driven-development` in the current test:
 
 ```js
 // 7. The Claude-tier upgrades reference: a real file in the Claude-only tier,
@@ -201,8 +201,8 @@ check("upgrades carry the background watch", up.includes("run_in_background"));
 check("upgrades keep the mailbox as the record", up.includes("worker.md"));
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — confirm the four new checks fail.
-- [ ] Create `claude/skills/ledger-driven-development/references/harness-upgrades.md` with exactly this content (the handshake material is salvaged from the current `references/build-prompt.md` "Handing off" section, which Task 4 deletes):
+- [x] Run `node tests/ledger-skill.test.mjs` — confirm the four new checks fail.
+- [x] Create `claude/skills/ledger-driven-development/references/harness-upgrades.md` with exactly this content (the handshake material is salvaged from the current `references/build-prompt.md` "Handing off" section, which Task 4 deletes):
 
 ```markdown
 # Harness upgrades — Claude Code
@@ -263,7 +263,7 @@ stamp, answer, and restart the watch if the story is still open. Exit 124 is a
 quiet hour, which is normal for a long build — just restart it.
 ```
 
-- [ ] Overwrite `claude/skills/ledger-driven-development/HARNESS-BOUND` with exactly:
+- [x] Overwrite `claude/skills/ledger-driven-development/HARNESS-BOUND` with exactly:
 
 ```
 Carries only the Claude-session upgrades to the shared ledger skill's file
@@ -273,8 +273,8 @@ watch. These mechanisms exist only on this harness; everything else about the
 skill lives in shared/skills/ and is composed into this directory by symlink.
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` and `node tests/tier-boundary.test.mjs` — pass. Run `tests/run.sh` — all suites pass.
-- [ ] Commit:
+- [x] Run `node tests/ledger-skill.test.mjs` and `node tests/tier-boundary.test.mjs` — pass. Run `tests/run.sh` — all suites pass.
+- [x] Commit:
 
 ```sh
 git add claude/skills/ledger-driven-development tests/ledger-skill.test.mjs
@@ -295,7 +295,7 @@ The moved content is NOT reworded in this task — it currently contains no
 string the content guard bans (verified by grep on 2026-08-28), so the move is
 green on its own. Rewording is Task 4.
 
-- [ ] Write the failing test: replace the entire content of `tests/ledger-skill.test.mjs` with:
+- [x] Write the failing test: replace the entire content of `tests/ledger-skill.test.mjs` with:
 
 ```js
 // Structural guard for the ledger-driven-development skill across tiers.
@@ -486,8 +486,8 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — confirm the shared-tier and symlink checks fail (content not moved yet).
-- [ ] Move the content and build the composed directory:
+- [x] Run `node tests/ledger-skill.test.mjs` — confirm the shared-tier and symlink checks fail (content not moved yet).
+- [x] Move the content and build the composed directory:
 
 ```sh
 cd /var/home/user/Development/Projects/fiatcode/ai-stack
@@ -502,7 +502,7 @@ done
 git add claude/skills/ledger-driven-development
 ```
 
-- [ ] Verify the chain resolves through the plugin path (two symlink hops):
+- [x] Verify the chain resolves through the plugin path (two symlink hops):
 
 ```sh
 head -3 claude/marketplace/plugins/ledger-driven-development/skills/ledger-driven-development/SKILL.md
@@ -511,8 +511,8 @@ head -3 claude/marketplace/plugins/ledger-driven-development/skills/ledger-drive
 
 Both must print file content, not an error.
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — all pass. Run `tests/run.sh` — all suites pass (the content guard now scans the moved files; they contain no banned literal string).
-- [ ] Commit:
+- [x] Run `node tests/ledger-skill.test.mjs` — all pass. Run `tests/run.sh` — all suites pass (the content guard now scans the moved files; they contain no banned literal string).
+- [x] Commit:
 
 ```sh
 git add -A shared/skills/ledger-driven-development claude/skills/ledger-driven-development tests/ledger-skill.test.mjs
@@ -530,7 +530,7 @@ git commit -m "refactor(ledger): move skill content to shared tier, compose clau
 - Modify `shared/skills/ledger-driven-development/references/ledger-skeleton.md`
 - Modify `tests/ledger-skill.test.mjs`
 
-- [ ] Write the failing test. Insert this block in `tests/ledger-skill.test.mjs` immediately before the final summary lines (after block 8):
+- [x] Write the failing test. Insert this block in `tests/ledger-skill.test.mjs` immediately before the final summary lines (after block 8):
 
 ```js
 // 9. Neutrality pins the content guard cannot express: session-launch
@@ -560,8 +560,8 @@ check(
 );
 ```
 
-- [ ] Run `node tests/ledger-skill.test.mjs` — confirm the six new checks fail.
-- [ ] Edit `shared/skills/ledger-driven-development/SKILL.md`, five edits:
+- [x] Run `node tests/ledger-skill.test.mjs` — confirm the six new checks fail.
+- [x] Edit `shared/skills/ledger-driven-development/SKILL.md`, five edits:
 
 **Edit A — spawn-boundary paragraph.** Replace:
 
@@ -625,7 +625,7 @@ idle wake) — the protocol never depends on them.
 
 **Edit E — composition table skill names.** In the Composition section, update sibling-skill names to the flow set now in `shared/skills/`, everywhere they appear (table and following prose): `brainstorming` → `flow-brainstorming`, `using-git-worktrees` → `flow-workspace`, `writing-plans` → `flow-writing-plans`, `subagent-driven-development` → `flow-executing-plans`, `test-driven-development` → `flow-tdd`, `verification-before-completion` → `flow-verification`. Also update the frontmatter description's closing clause "use writing-plans instead" to "use flow-writing-plans instead". Leave `flow-handover` as is.
 
-- [ ] Edit `shared/skills/ledger-driven-development/references/build-prompt.md`, three edits:
+- [x] Edit `shared/skills/ledger-driven-development/references/build-prompt.md`, three edits:
 
 **Edit A — pre-declared deviations (prompt section 5, second paragraph).** Replace:
 
@@ -705,7 +705,7 @@ closes, the two mailbox files fold chronologically into the ledger's
 `Handoff history`.
 ```
 
-- [ ] Edit `shared/skills/ledger-driven-development/references/architect-handoff.md`, three edits:
+- [x] Edit `shared/skills/ledger-driven-development/references/architect-handoff.md`, three edits:
 
 **Edit A — replace the whole `## Re-establishing contact with running build sessions` section** (heading through the paragraph ending "a peer row that will never appear.") with:
 
@@ -773,15 +773,15 @@ with:
 then start an agent session and say: "resume <epic> — read <handoff path>".
 ```
 
-- [ ] Edit `shared/skills/ledger-driven-development/references/ledger-skeleton.md`, two edits:
+- [x] Edit `shared/skills/ledger-driven-development/references/ledger-skeleton.md`, two edits:
 
 **Edit A.** Replace `Closed handoff records fold in here.` with `Closed story mailboxes fold in here — a chronological merge of the story's architect.md and worker.md.`
 
 **Edit B.** Replace `5. Close any handoff record whose story is done, folding it into` with `5. Close any story mailbox whose story is done, folding it into` (the following `**Handoff history**.` line is unchanged).
 
-- [ ] Sweep check: `grep -rn "handoff record\|claude -n\|--bg\|peer session" shared/skills/ledger-driven-development/` must return no hits. If any remain, reword them in the same spirit as the edits above (mailbox vocabulary, no session-launch commands).
-- [ ] Run `node tests/ledger-skill.test.mjs` — all pass, including block 9. Run `tests/run.sh` — all suites pass.
-- [ ] Commit:
+- [x] Sweep check: `grep -rn "handoff record\|claude -n\|--bg\|peer session" shared/skills/ledger-driven-development/` must return no hits. If any remain, reword them in the same spirit as the edits above (mailbox vocabulary, no session-launch commands).
+- [x] Run `node tests/ledger-skill.test.mjs` — all pass, including block 9. Run `tests/run.sh` — all suites pass.
+- [x] Commit:
 
 ```sh
 git add shared/skills/ledger-driven-development tests/ledger-skill.test.mjs
@@ -796,7 +796,7 @@ git commit -m "refactor(ledger): rewrite handoff on the file mailbox protocol, n
 - Modify `README.md`
 - Modify `pi/README.md`
 
-- [ ] In `README.md`, replace the section starting at the heading `### Claude Code — \`ledger-driven-development\` plugin` (through the paragraph ending "checks the wiring rather than harness-neutrality.") with:
+- [x] In `README.md`, replace the section starting at the heading `### Claude Code — \`ledger-driven-development\` plugin` (through the paragraph ending "checks the wiring rather than harness-neutrality.") with:
 
 ```
 ### `ledger-driven-development` — shared skill, Claude plugin
@@ -824,7 +824,7 @@ messaging, the background mailbox watch), and composes the full skill directory
 from symlinks. Guarded by `tests/ledger-skill.test.mjs`.
 ```
 
-- [ ] Append to `pi/README.md`:
+- [x] Append to `pi/README.md`:
 
 ```
 ## Ledger-driven development on pi
@@ -840,8 +840,8 @@ background task finishes, which would let a pi architect watch the mailbox
 while idle. Verify that claim in the first field trial before relying on it.
 ```
 
-- [ ] Run `tests/run.sh` — all suites pass. Run `grep -rn "claude/skills/" README.md pi/README.md` and confirm the remaining mentions describe the overlay correctly (the tier-rule section later in `README.md` still describes the tier mechanism in general terms; leave it unless it asserts the ledger skill *cannot* live in `shared/` — if it does, soften that sentence to past tense: it could not live there *before the mailbox protocol*).
-- [ ] Commit:
+- [x] Run `tests/run.sh` — all suites pass. Run `grep -rn "claude/skills/" README.md pi/README.md` and confirm the remaining mentions describe the overlay correctly (the tier-rule section later in `README.md` still describes the tier mechanism in general terms; leave it unless it asserts the ledger skill *cannot* live in `shared/` — if it does, soften that sentence to past tense: it could not live there *before the mailbox protocol*).
+- [x] Commit:
 
 ```sh
 git add README.md pi/README.md
@@ -860,3 +860,15 @@ git commit -m "docs(ledger): document the shared-tier move and pi availability"
 - Guard suites pass (`skills-content-guard`, `tier-boundary`) → every task's test step.
 - pi upgrade as an install note, pi wake claim marked unverified → Task 5.
 - Field trial (behavioral validation, pi shell-timeout cap, pi wake) → explicitly out of scope; runs after this plan lands.
+
+## Execution record — Minor findings (never loop; triaged at final review)
+
+- Task 1 review: `tests/ledger-skill.test.mjs` header comment still says "Claude-only skill tier" and `// tier: claude` — comment drift only; superseded by Task 3's full rewrite of the file.
+- Task 1 review: the mtime poll (`-nt`) could miss a same-second reply on a 1-second-granularity filesystem for one cycle — observation, no action; modern Linux filesystems carry nanosecond mtimes.
+- Task 4 review Minors (recorded, not looped): architect-handoff.md still says "the branch and the build session name" (template, "Where things are"), keeps "launch command"/"launch flag" template slots (defensible as neutral per-epic slots), SKILL.md says "background session" where the protocol says "unattended build session" (wording drift), and SKILL.md line 126 is 88 chars after the rename. shared/agents/GLOBAL.md contains "Claude Code" — pre-existing, deliberate, outside this skill.
+- Task 4 review Important (fix round 1): ledger-skeleton.md layout block still declared `<unit>-handoff.md` and the paragraph beneath named build-session names and the peer listing.
+- Task 4 closed after 3 fix rounds (commits 1b7f510, 29ace33, 70ef4b0). Round 2 introduced then resolved a design fork the user ratified: the mailbox is keyed per UNIT, not per story (spec carries a dated amendment note). Round 3 caught wrap-split phrases the line-based sweeps missed. Disclosure: two Minor findings (skeleton carve-out sentence, SKILL.md line wrap) were folded into round 3 with reviewer-supplied wording instead of being parked — they rode a required dispatch, no extra loop.
+- Round 3 re-review Minors (recorded): SKILL.md 86-88 has a short orphan line after the re-wrap; architect-handoff.md 109 "per-story loop" could read "per-unit loop".
+- Round 3 re-review, pre-existing Important-class (outside plan scope, for final-review triage): ledger-skeleton.md line ~267 "Regenerate the continuation handoff at roughly half context" contradicts architect-handoff.md's "a session cannot read its own context occupancy" doctrine and SKILL.md phase 8 "never on a context threshold the session cannot measure".
+- Task 5 review Minors (recorded): README.md 175 says "one real file" while the tree line counts HARNESS-BOUND too; the tree line describes the current sole tenant rather than the tier's purpose (goes stale on a second tenant); pi/README.md's new section sits below "## History" (literal "append" compliance).
+- Task 5 sanctioned deviations, both accepted on review: per-story → per-unit in both READMEs; README tree-diagram line rewritten under step 4's "describe the overlay correctly".

@@ -36,6 +36,11 @@ live messaging to a per-harness convenience. Two layers:
 
 ## The mailbox
 
+> **Amendment (2026-08-28, approved during execution):** the mailbox is keyed
+> per **unit** (the branch — one build session's channel), not per story.
+> Stories bundled into one unit share its mailbox, because they share the
+> build session. Read `<story>` below as `<unit>`.
+
 A per-story directory beside the ledger, with one single-writer file per
 side. The current design's single shared handoff record has already produced
 a real two-writer collision (a duplicated decision number); nobody shares a
