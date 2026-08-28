@@ -301,3 +301,15 @@ One report is kept, deliberately:
 
 Design and plan records for everything still shipping live in
 `../docs/{specs,plans}/`, which is where new work is recorded.
+
+## Ledger-driven development on pi
+
+The `ledger-driven-development` skill is discovered from `shared/skills/` like
+every other shared skill — nothing to install here. Its architect/worker
+handoff runs on a per-unit file mailbox (the skill's
+`references/handoff-protocol.md`), which needs no background tasks: a blocked
+worker waits with a bounded foreground poll, and an idle architect is woken by
+the user. Candidate upgrade, **unverified**: the `pi-background-tasks`
+extension (npm) claims an automatic follow-up wake when an agent-launched
+background task finishes, which would let a pi architect watch the mailbox
+while idle. Verify that claim in the first field trial before relying on it.

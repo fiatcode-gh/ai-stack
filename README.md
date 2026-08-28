@@ -21,8 +21,9 @@ ai-stack/
 │   │   ├── blog-post/
 │   │   └── flow-*/          the shared workflow set (using-skills, brainstorming, ...)
 │   └── hooks/               the harness-neutral AI-memory loader
-├── claude/skills/           canonical Claude-only SKILL.md sources (harness-bound;
-│                            named worktrees, subagents and peer sessions rule out shared/)
+├── claude/skills/           Claude-only overlay: a HARNESS-BOUND file, one real
+│                            reference for session-launch conveniences, the rest
+│                            composed from shared/skills/ by relative symlink
 ├── claude/hooks/            Claude-only SessionStart adapter (wraps the shared loader)
 ├── pi/                      pi adapter: extensions, agent defs, settings.example.json, docs (see pi/README.md)
 ├── claude/marketplace/      Claude Code local marketplace
@@ -153,7 +154,7 @@ Install:
 This plugin replaces the official `superpowers` and `pr-review-toolkit`
 plugins as the workflow layer on Claude Code; both are uninstalled.
 
-### Claude Code — `ledger-driven-development` plugin
+### `ledger-driven-development` — shared skill, Claude plugin
 
 Single-skill plugin for running a multi-story epic as an architect session that
 specs, hands off, and verifies, backed by a durable decision ledger that survives
@@ -161,18 +162,21 @@ context compaction.
 
 - `ledger-driven-development:ledger-driven-development`
 
-Install:
+Install on Claude Code:
 
 ```sh
 /plugin install ledger-driven-development@fiatcode
 ```
 
-This is the first tenant of the **Claude-only tier** at `claude/skills/`. It
-cannot live in `shared/skills/`: the workflow has to name git worktrees,
-subagents, peer sessions and the plan-then-execute skill pair, which
-`tests/skills-content-guard.test.mjs` forbids there because Pi reads that whole
-directory in place. Guarded by `tests/ledger-skill.test.mjs`, which checks the
-wiring rather than harness-neutrality.
+The skill's canonical content lives in `shared/skills/` and is harness-neutral
+(experiment — `docs/specs/2026-08-28-ledger-harness-agnostic-handoff-design.md`):
+architect and build sessions converse through a per-unit file mailbox, so any
+pair of harnesses works, in either role. Pi picks the skill up in place through
+the `skills` array in its settings — nothing to install there. The Claude tier
+at `claude/skills/` keeps one real file, the `harness-upgrades.md` reference
+naming Claude-only conveniences (named background sessions, cross-session
+messaging, the background mailbox watch), and composes the full skill directory
+from symlinks. Guarded by `tests/ledger-skill.test.mjs`.
 
 ### The tier rule, and how it is enforced
 
