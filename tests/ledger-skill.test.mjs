@@ -95,5 +95,29 @@ for (const ref of [...new Set(named)])
 		existsSync(path.join(canonical, "references", ref)),
 	);
 
+// 6. The shared handoff-protocol reference (experiment: harness-agnostic
+// handoff — docs/specs/2026-08-28-ledger-harness-agnostic-handoff-design.md).
+// Phrases are matched against whitespace-collapsed text so a prose re-flow
+// cannot silently break them.
+const collapse = (s) => s.replace(/\s+/g, " ");
+const protoPath = path.join(
+	root,
+	"shared/skills/ledger-driven-development/references/handoff-protocol.md",
+);
+check("shared handoff-protocol.md exists", existsSync(protoPath));
+const proto = existsSync(protoPath)
+	? collapse(readFileSync(protoPath, "utf8"))
+	: "";
+check(
+	"protocol names both mailbox files",
+	proto.includes("architect.md") && proto.includes("worker.md"),
+);
+check("protocol keeps the build report", proto.includes("BUILD-REPORT.md"));
+check(
+	"protocol states the single-writer rule",
+	proto.includes("one single-writer file per side"),
+);
+check("protocol has the bounded poll", proto.includes("-nt"));
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

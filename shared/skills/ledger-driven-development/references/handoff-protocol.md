@@ -1,0 +1,109 @@
+# The handoff channel — a file mailbox
+
+How the architect session and a build session talk. Both sides follow this
+protocol, and it is the same on every pair of harnesses, because its only
+transport is the filesystem.
+
+## Two layers: the floor and the upgrades
+
+- **The floor** is this protocol: mailbox files, a bounded foreground poll for
+  a blocked worker, the user relaying between idle sessions. The floor alone
+  completes an epic on any pair of harnesses.
+- **An upgrade** is an optional convenience one harness offers — live dispatch
+  to a named session, a background watch that wakes an idle session when mail
+  arrives. Upgrades remove a manual step; they never change the files or the
+  rules. A `references/harness-upgrades.md` file, when present in your copy of
+  this skill, lists the upgrades your harness offers.
+
+The boundary test: remove an upgrade and the epic still finishes — the user
+pokes a session by hand where it would have woken itself. Remove a floor piece
+and the sessions can no longer exchange questions and answers at all.
+
+Rejected outright, not deferred: any broker daemon, message queue, socket, or
+other stateful intermediary. This method exists because sessions and channels
+die and files survive; a broker reintroduces the failure the ledger was
+designed against.
+
+## The mailbox
+
+One directory per story, beside the ledger, with one single-writer file per
+side. Nobody shares a write target — a shared record has already produced a
+real two-writer collision once.
+
+    <ledger home>/handoff/<story>/
+      architect.md    # architect writes: dispatch note, answers, corrections
+      worker.md       # worker writes: questions, pre-declared deviations,
+                      # done and blocked notices
+      BUILD-REPORT.md # worker writes once, at the end
+
+Entry format, appended to the bottom of the writer's own file:
+
+    ## <seq> — <architect|worker> — <ISO timestamp>
+    <body>
+
+- "New mail" means: the other side's file has an entry newer than the last one
+  I read.
+- A restarted or compacted session re-reads both files and the build prompt,
+  and is fully re-bound. The record is the channel, so every correction is
+  written down by construction.
+- When the story closes, the two files are merged chronologically into the
+  ledger's `Handoff history`.
+- A correction that changes a locked decision or the shape of the spec is
+  promoted to a ledger decision entry before the worker continues.
+
+## Dispatch (architect → worker)
+
+User-brokered on every pair — the user creates the build session, and that
+gesture is what authorizes it. The architect prepares everything, appends the
+dispatch note as entry 1 of `architect.md`, then stops and gives the user the
+pointer prompt to paste as the worker's first message:
+
+> You are the build session for `<STORY>`. First command:
+> `cd <worktree> && pwd` — confirm the output. Read in full and execute:
+> `<build prompt path>`. Converse with the architect only through
+> `<handoff directory>`: append entries to `worker.md`, read answers from
+> `architect.md`. Your ordinary printed output reaches nobody.
+
+Worth recording as a ledger decision when it applies: an unattended build
+session acts without prompting its user, so creating one pre-approves a whole
+session's worth of writes in a single gesture.
+
+## Mid-flight questions (worker ↔ architect)
+
+The worker appends the question to `worker.md`, then waits with a bounded
+foreground poll. A blocked worker has nothing else to do, so blocking in the
+foreground is correct behavior, and it needs no background-task capability.
+Run from the story's handoff directory; after every read of `architect.md`,
+stamp it, then wait:
+
+    touch .worker-last-read
+    timeout 570 sh -c 'until [ architect.md -nt .worker-last-read ]; do sleep 15; done'
+
+Exit 0 means new mail: read it, stamp again, continue. Exit 124 means the
+timeout fired: poll again if the wait is still worth it, or stop and tell your
+user:
+
+> I asked the architect a question in the mailbox and got no answer — please
+> poke the architect session.
+
+The loop always closes through the human, with latency. It never deadlocks.
+Keep the timeout under your harness's own shell-command cap.
+
+The architect answers by appending to `architect.md`. While a build is out,
+the architect checks the mailbox **between work units and at every turn
+start** — a check is an instant read, not a wait — so an actively working
+architect answers within one work unit with no waiting machinery.
+
+## Completion (worker → architect)
+
+The worker writes `BUILD-REPORT.md`, appends a done notice to `worker.md`,
+and stops. The architect learns of it from its interleaved checks, from an
+idle-wake upgrade where one exists, or from the user saying so. The report is
+on disk unconditionally, so a wave can finish while nobody is listening and
+lose nothing.
+
+## What the channel does not carry
+
+No authorization. Not for pushes, pull requests, reviewer requests, merges,
+or anything sent to a stakeholder. Those need the user's explicit approval,
+per round, and nothing in the mailbox can grant them.
