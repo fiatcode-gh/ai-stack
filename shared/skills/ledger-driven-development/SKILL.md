@@ -19,11 +19,11 @@ Eight phases. Read the named reference before acting in that phase.
 
 | Phase | Do this | Reference |
 |---|---|---|
-| 1. Re-orient | Always first. Read `ARCHITECT-HANDOFF.md` if it exists — it is the entry point — then the ledger: current RESUME snapshot, status table, decision-log tail, open questions, traps. Then check every open story's mailbox for unanswered questions and unread reports. The ledger outranks both the handoff and any summary. | `references/architect-handoff.md`, `references/ledger-skeleton.md` |
+| 1. Re-orient | Always first. Read `ARCHITECT-HANDOFF.md` if it exists — it is the entry point — then the ledger: current RESUME snapshot, status table, decision-log tail, open questions, traps. Then check every open unit's mailbox for unanswered questions and unread reports. The ledger outranks both the handoff and any summary. | `references/architect-handoff.md`, `references/ledger-skeleton.md` |
 | 2. Bootstrap | New epic only: create the gitignored ledger home, write the preamble, fill the traps block. | `references/ledger-skeleton.md` |
 | 3. Recon | Measure at source; never inherit a number. Read-only agent fan-out belongs here. Close by stating what the recon did not check. | `references/recon-and-spec.md` |
 | 4. Spec | Goal, precedent, contracts, the documentation arguments, the test plan with controls, hazards, definition of done. | `references/recon-and-spec.md` |
-| 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. Dispatch and all conversation run over the story mailbox. | `references/build-prompt.md`, `references/handoff-protocol.md` |
+| 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. Dispatch and all conversation run over the unit mailbox. | `references/build-prompt.md`, `references/handoff-protocol.md` |
 | 6. Verify the return | Evidence before report: run the tests, read the diff, then read the report. Check claims with an instrument the worker did not use. | `references/verification-doctrine.md` |
 | 7. Record and hand off | Append the decision, update status, regenerate the RESUME snapshot and mark the previous one superseded. | `references/ledger-skeleton.md` |
 | 8. Hand the architect session over | Flush the ledger, then regenerate `ARCHITECT-HANDOFF.md` from it. Runs on an event — a wave closing, or the user saying so — never on a context threshold the session cannot measure. | `references/architect-handoff.md` |
@@ -74,7 +74,7 @@ a commit and a verification run, so the permission gate applies to it too.
 **What the line does not forbid: driving a session the user created.** When the
 user creates the build session themselves, they granted the permission at
 creation. The architect never spawned it — it converses with an
-already-authorized session through the story's mailbox. That satisfies the rule
+already-authorized session through the unit's mailbox. That satisfies the rule
 rather than bending it, and it is the sanctioned way for the architect to run
 build work. See `references/handoff-protocol.md`.
 
@@ -83,7 +83,7 @@ rather than per-action, because a background session acts without prompting.
 
 ## The handoff channel
 
-Architect and build sessions converse through a per-story file mailbox:
+Architect and build sessions converse through a per-unit file mailbox — one per build session:
 single-writer files, a bounded foreground poll for a blocked worker, the user
 relaying between idle sessions as the floor. The full protocol is
 `references/handoff-protocol.md`; both roles follow it. A

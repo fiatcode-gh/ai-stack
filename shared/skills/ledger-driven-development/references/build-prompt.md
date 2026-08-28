@@ -42,7 +42,7 @@ Every build prompt carries these sections. The order works; keep it.
    that loses the single best check in the method.
 
    **And require deviations to be pre-declared.** The worker appends any
-   intended departure from the spec's shape to the story mailbox **before it
+   intended departure from the spec's shape to the unit mailbox **before it
    starts building**, rather than surfacing it in the verification block
    afterwards. Both orders catch the disagreement; only the first catches it
    while changing course is still free. Answer promptly in `architect.md` — the
@@ -123,7 +123,7 @@ range on both ends.
 
 Build handoff is **user-brokered at the point that matters**: the user creates
 the build session, so the user authorizes it. The architect then drives it
-through the story mailbox. Nothing is spawned by the architect — see the spawn
+through the unit mailbox. Nothing is spawned by the architect — see the spawn
 boundary in the skill.
 
 The channel mechanics — mailbox layout, entry format, the pointer prompt the
@@ -134,7 +134,7 @@ the *prompt* must say about the channel.
 🔴 **Printing is not replying.** A worker's ordinary output is invisible to
 the architect — answering in its own transcript reaches nobody. Every build
 prompt must say this outright, and name the mechanism: append entries to
-`worker.md` in the story's handoff directory, read answers from
+`worker.md` in the unit's handoff directory, read answers from
 `architect.md`.
 
 **And require the report file.** The worker mirrors its verification block to

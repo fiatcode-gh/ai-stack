@@ -26,11 +26,13 @@ designed against.
 
 ## The mailbox
 
-One directory per story, beside the ledger, with one single-writer file per
-side. Nobody shares a write target — a shared record has already produced a
-real two-writer collision once.
+One directory per unit — the branch, one build session's channel — beside the
+ledger, with one single-writer file per side. Nobody shares a write target — a
+shared record has already produced a real two-writer collision once. When a
+unit bundles several stories they share its mailbox, because they share the
+build session.
 
-    <ledger home>/handoff/<story>/
+    <ledger home>/handoff/<unit>/
       architect.md    # architect writes: dispatch note, answers, corrections
       worker.md       # worker writes: questions, pre-declared deviations,
                       # done and blocked notices
@@ -46,7 +48,7 @@ Entry format, appended to the bottom of the writer's own file:
 - A restarted or compacted session re-reads both files and the build prompt,
   and is fully re-bound. The record is the channel, so every correction is
   written down by construction.
-- When the story closes, the two files are merged chronologically into the
+- When the unit closes, the two files are merged chronologically into the
   ledger's `Handoff history`.
 - A correction that changes a locked decision or the shape of the spec is
   promoted to a ledger decision entry before the worker continues.
@@ -58,7 +60,7 @@ gesture is what authorizes it. The architect prepares everything, appends the
 dispatch note as entry 1 of `architect.md`, then stops and gives the user the
 pointer prompt to paste as the worker's first message:
 
-> You are the build session for `<STORY>`. First command:
+> You are the build session for `<unit>`. First command:
 > `cd <worktree> && pwd` — confirm the output. Read in full and execute:
 > `<build prompt path>`. Converse with the architect only through
 > `<handoff directory>`: append entries to `worker.md`, read answers from
@@ -73,7 +75,7 @@ session's worth of writes in a single gesture.
 The worker appends the question to `worker.md`, then waits with a bounded
 foreground poll. A blocked worker has nothing else to do, so blocking in the
 foreground is correct behavior, and it needs no background-task capability.
-Run from the story's handoff directory; after every read of `architect.md`,
+Run from the unit's handoff directory; after every read of `architect.md`,
 stamp it, then wait:
 
     touch .worker-last-read

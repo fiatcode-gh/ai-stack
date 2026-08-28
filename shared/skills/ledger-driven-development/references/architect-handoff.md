@@ -51,7 +51,7 @@ So the new architect, immediately, before any other work:
 
 1. **Read the ledger for open units** — the artifact index and any story
    mailbox still marked open name the branches that should have live sessions.
-2. **Read each open story's mailbox**: `worker.md` for unanswered questions
+2. **Read each open unit's mailbox**: `worker.md` for unanswered questions
    and pre-declared deviations, `BUILD-REPORT.md` for work that finished while
    nobody was listening. A wave can be finished, verified by its own gates,
    and entirely unknown to the ledger.
@@ -85,7 +85,7 @@ Regenerated: <date>, after <the decision that closed the last wave>.
    questions, environment traps.
 3. Skim the canonical sources when a decision touches them: <paths, and what each
    one is authoritative for>.
-4. **Check every open story's mailbox** — unanswered questions in `worker.md`,
+4. **Check every open unit's mailbox** — unanswered questions in `worker.md`,
    unread `BUILD-REPORT.md`. Open units right now: <units, or "none">.
 5. **Announce the change of architect** in each open `architect.md` (and on
    the live channel, where an upgrade is in use).

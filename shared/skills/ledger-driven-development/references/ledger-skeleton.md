@@ -68,7 +68,9 @@ source files.
 Every artifact the epic produces lives in that one directory. **No per-story
 subdirectories** — a handoff often bundles several stories onto one branch, so a
 story-shaped tree would have to split a build prompt that is deliberately single,
-or duplicate it.
+or duplicate it. The one exception is `handoff/<unit>/`, the unit mailbox: a
+directory because its files are single-writer per side, and unit-shaped rather
+than story-shaped, so it splits nothing.
 
 Grouping comes from the filename instead. **Prefix is the unit, suffix is the
 artifact type**, so a flat listing sorts every unit's files together:
@@ -79,7 +81,7 @@ docs/<domain>/
   RECON-<YYYY-MM-DD>.md           epic-level recon
   <unit>-spec-<STORY>.md          one per story in the unit
   <unit>-build-prompt.md          one per unit — never split
-  handoff/<unit>/                 story mailbox — architect.md, worker.md,
+  handoff/<unit>/                 unit mailbox — architect.md, worker.md,
                                   BUILD-REPORT.md; open until the branch lands
   adr/<NNNN>-<slug>.md            only when a fork earns a record of its own
   decisions/<YYYY-MM-DD>-<slug>.md   SHARED mode only — one file per decision;
@@ -118,7 +120,8 @@ One paragraph: which epic this is, and what it is trying to change.
   findings. Canonical does not mean infallible — corrections live here, in the
   decision log, never as edits to the source.
 - **Artifacts** → all in this directory, named `<unit>-<type>` per the layout
-  above. `<unit>` is the branch name.
+  above — except the mailbox, which lives at `handoff/<unit>/` with fixed file
+  names. `<unit>` is the branch name.
 - **This file** → what was decided, when, and why.
 
 > ⚠️ **ACTIVE UNFIXED DEFECT — <name>.** Anything currently broken and known
@@ -196,15 +199,17 @@ by number.
 ## Artifact index
 
 One row per unit, so a fresh session can find every file without listing the
-directory. Stories that share a unit share its row.
+directory. Stories that share a unit share its row. The Handoff column holds
+the unit's mailbox directory, `handoff/<unit>/`.
 
 | Unit (branch) | Stories | Spec | Build prompt | Handoff | State |
 |---|---|---|---|---|---|
 
 ## Handoff history
 
-One line per handoff: story, branch, what came back, which decision recorded it.
-Closed story mailboxes fold in here — a chronological merge of the story's architect.md and worker.md.
+One line per handoff: unit, what came back, which decision recorded it.
+Closed unit mailboxes fold in here — a chronological merge of the unit's
+architect.md and worker.md.
 ```
 
 ## Re-orienting — phase 1
@@ -262,5 +267,5 @@ After every returned handoff, in this order:
 4. **Regenerate the continuation handoff** at roughly half context, or at session
    end. It is the re-orientation entry point for the next session; the ledger
    stays the canonical memory.
-5. Close any story mailbox whose story is done, folding it into
+5. Close any unit mailbox whose unit is done, folding it into
    **Handoff history**.
