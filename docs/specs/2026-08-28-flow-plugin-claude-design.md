@@ -1,7 +1,7 @@
 # Flow Plugin for Claude Code Design
 
 **Date:** 2026-08-28
-**Status:** Draft
+**Status:** Approved
 
 ## Problem
 
