@@ -1,22 +1,39 @@
-// Structural guard for the Claude-only skill tier under claude/skills/.
+// Structural guard for the ledger-driven-development skill across tiers.
 //
-// The harness-neutrality guard (skills-content-guard.test.mjs) deliberately does
-// NOT cover this tier. That guard forbids "Claude Code", "Skill tool" and the
-// backticked editing-tool names because shared/skills/ serves Pi too; this tier
-// exists precisely to permit that vocabulary. So this suite asserts the tier
-// exists and is wired correctly — never that it is harness-neutral.
+// The skill's canonical content lives in shared/skills/ (harness-neutral,
+// consumed in place by Pi). The Claude tier at claude/skills/ keeps one real
+// file — the harness-upgrades reference — plus HARNESS-BOUND, and composes the
+// full skill directory out of relative symlinks, so the Claude plugin ships
+// the shared content plus the upgrades file. Never assert harness-neutrality
+// here: skills-content-guard.test.mjs owns that for the shared side.
 //
 // Dependency-free. Run: node tests/ledger-skill.test.mjs
-// tier: claude
-import { existsSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+// tier: cross
+import {
+	existsSync,
+	lstatSync,
+	readFileSync,
+	readlinkSync,
+	realpathSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const SKILL = "ledger-driven-development";
-const canonical = path.join(root, "claude/skills", SKILL);
+const shared = path.join(root, "shared/skills", SKILL);
+const claude = path.join(root, "claude/skills", SKILL);
 const pluginDir = path.join(root, "claude/marketplace/plugins", SKILL);
+
+const SHARED_REFS = [
+	"architect-handoff.md",
+	"build-prompt.md",
+	"handoff-protocol.md",
+	"ledger-skeleton.md",
+	"recon-and-spec.md",
+	"verification-doctrine.md",
+];
 
 let n = 0;
 let fails = 0;
@@ -28,10 +45,22 @@ function check(name, cond) {
 		console.log(`FAIL - ${name}`);
 	}
 }
+const collapse = (s) => s.replace(/\s+/g, " ");
+const relSymlinkTo = (link, target) => {
+	try {
+		return (
+			lstatSync(link).isSymbolicLink() &&
+			!path.isAbsolute(readlinkSync(link)) &&
+			realpathSync(link) === realpathSync(target)
+		);
+	} catch {
+		return false;
+	}
+};
 
-// 1. Canonical source, with frontmatter the harness can parse.
-const skillMd = path.join(canonical, "SKILL.md");
-check("canonical SKILL.md exists", existsSync(skillMd));
+// 1. Canonical source in shared/, with frontmatter the harness can parse.
+const skillMd = path.join(shared, "SKILL.md");
+check("shared SKILL.md exists", existsSync(skillMd));
 const text = existsSync(skillMd) ? readFileSync(skillMd, "utf8") : "";
 const fm = /^---\n([\s\S]*?)\n---/.exec(text);
 check("frontmatter block present", fm !== null);
@@ -44,20 +73,52 @@ check(
 	fm !== null && /^description:\s*\S/m.test(fm[1]),
 );
 
-// 2. The marketplace consumes the canonical source in place. A copy would drift;
-// an absolute link would break on any other checkout path.
+// 2. Shared references: all real files. The upgrades file must never leak into
+// the tree Pi reads in place.
+for (const ref of SHARED_REFS) {
+	const p = path.join(shared, "references", ref);
+	check(
+		`shared reference is a real file: ${ref}`,
+		existsSync(p) && !lstatSync(p).isSymbolicLink(),
+	);
+}
+check(
+	"harness-upgrades.md is NOT under shared/",
+	!existsSync(path.join(shared, "references/harness-upgrades.md")),
+);
+
+// 3. The Claude tier composes shared content plus the upgrades reference.
+check(
+	"claude SKILL.md is a relative symlink to shared",
+	relSymlinkTo(path.join(claude, "SKILL.md"), skillMd),
+);
+for (const ref of SHARED_REFS)
+	check(
+		`claude references/${ref} is a relative symlink to shared`,
+		relSymlinkTo(
+			path.join(claude, "references", ref),
+			path.join(shared, "references", ref),
+		),
+	);
+const upPath = path.join(claude, "references/harness-upgrades.md");
+check(
+	"claude harness-upgrades.md is a real file",
+	existsSync(upPath) && !lstatSync(upPath).isSymbolicLink(),
+);
+
+// 4. The marketplace consumes the composed Claude directory in place.
 const link = path.join(pluginDir, "skills", SKILL);
 check("marketplace skill symlink exists", existsSync(link));
 check(
 	"symlink resolves to claude/skills/<skill>",
-	existsSync(link) && realpathSync(link) === realpathSync(canonical),
+	existsSync(link) && realpathSync(link) === realpathSync(claude),
 );
 check(
 	"symlink is relative, not absolute",
 	existsSync(link) && !path.isAbsolute(readlinkSync(link)),
 );
 
-// 3. Plugin manifest.
+// 5. Plugin manifest and marketplace registration.
 const manifestPath = path.join(pluginDir, ".claude-plugin/plugin.json");
 check("plugin.json exists", existsSync(manifestPath));
 const plugin = existsSync(manifestPath)
@@ -68,8 +129,6 @@ check(
 	"plugin.json carries a description",
 	typeof plugin.description === "string" && plugin.description.length > 0,
 );
-
-// 4. Marketplace registration — an unregistered plugin is not installable.
 const mkt = JSON.parse(
 	readFileSync(
 		path.join(root, "claude/marketplace/.claude-plugin/marketplace.json"),
@@ -83,31 +142,26 @@ check(
 	entry?.source === `./plugins/${SKILL}`,
 );
 
-// 5. Every reference the skill names must exist. A pointer to a missing file is
-// worse than silence: the reader follows it and finds nothing.
+// 6. Every reference the shared SKILL.md names resolves in the COMPOSED Claude
+// directory — the superset a Claude session actually reads. (Pi reads the
+// shared tree, where harness-upgrades.md is deliberately absent; SKILL.md may
+// only mention it conditionally, which Task 4 introduces.)
 const named = [...text.matchAll(/references\/([a-z0-9-]+\.md)/g)].map(
 	(m) => m[1],
 );
 check("SKILL.md names at least one reference file", named.length > 0);
 for (const ref of [...new Set(named)])
 	check(
-		`named reference exists: references/${ref}`,
-		existsSync(path.join(canonical, "references", ref)),
+		`named reference resolves in composed dir: references/${ref}`,
+		existsSync(path.join(claude, "references", ref)),
 	);
 
-// 6. The shared handoff-protocol reference (experiment: harness-agnostic
-// handoff — docs/specs/2026-08-28-ledger-harness-agnostic-handoff-design.md).
-// Phrases are matched against whitespace-collapsed text so a prose re-flow
-// cannot silently break them.
-const collapse = (s) => s.replace(/\s+/g, " ");
-const protoPath = path.join(
-	root,
-	"shared/skills/ledger-driven-development/references/handoff-protocol.md",
+// 7. Handoff-protocol content pins (experiment:
+// docs/specs/2026-08-28-ledger-harness-agnostic-handoff-design.md). Matched
+// whitespace-collapsed so a prose re-flow cannot silently break them.
+const proto = collapse(
+	readFileSync(path.join(shared, "references/handoff-protocol.md"), "utf8"),
 );
-check("shared handoff-protocol.md exists", existsSync(protoPath));
-const proto = existsSync(protoPath)
-	? collapse(readFileSync(protoPath, "utf8"))
-	: "";
 check(
 	"protocol names both mailbox files",
 	proto.includes("architect.md") && proto.includes("worker.md"),
@@ -119,11 +173,8 @@ check(
 );
 check("protocol has the bounded poll", proto.includes("-nt"));
 
-// 7. The Claude-tier upgrades reference: a real file in the Claude-only tier,
-// where session-launch vocabulary is permitted.
-const upPath = path.join(canonical, "references/harness-upgrades.md");
-check("claude harness-upgrades.md exists", existsSync(upPath));
-const up = existsSync(upPath) ? collapse(readFileSync(upPath, "utf8")) : "";
+// 8. Upgrades-reference content pins.
+const up = collapse(readFileSync(upPath, "utf8"));
 check(
 	"upgrades carry the named-session handshake",
 	up.includes("claude -n <branch> --bg"),
