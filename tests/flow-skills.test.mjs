@@ -1,7 +1,13 @@
 // Structural tests for the slim flow-* skill set under shared/skills/.
 // Dependency-free. Run: node tests/flow-skills.test.mjs
 // tier: shared
-import { existsSync, readFileSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	readFileSync,
+	readdirSync,
+	realpathSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -163,6 +169,52 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 		check(`${name}: no "${bad}"`, !text.includes(bad));
 	for (const phrase of mustContain)
 		check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
+}
+
+// Claude Code delivery: the fiatcode marketplace exposes every flow-*
+// skill through the flow plugin. Completeness both ways — a flow-*
+// directory without a link never reaches Claude Code, and the plugin
+// carries nothing else. (Hook wiring is pinned in
+// tests/flow-bootstrap-parity.test.mjs.)
+const marketDir = path.resolve(here, "../claude/marketplace");
+const mkt = JSON.parse(
+	readFileSync(path.join(marketDir, ".claude-plugin/marketplace.json"), "utf8"),
+);
+const listed = (mkt.plugins ?? []).find((p) => p.name === "flow");
+check("marketplace.json lists the flow plugin", Boolean(listed));
+check(
+	"flow plugin source is ./plugins/flow",
+	listed?.source === "./plugins/flow",
+);
+
+const pluginDir = path.join(marketDir, "plugins/flow");
+const pluginSkills = path.join(pluginDir, "skills");
+check(
+	"flow plugin.json exists",
+	existsSync(path.join(pluginDir, ".claude-plugin/plugin.json")),
+);
+check("flow plugin skills directory exists", existsSync(pluginSkills));
+
+const flowDirs = readdirSync(skillsDir, { withFileTypes: true })
+	.filter((d) => d.isDirectory() && d.name.startsWith("flow-"))
+	.map((d) => d.name)
+	.sort();
+const linked = existsSync(pluginSkills) ? readdirSync(pluginSkills).sort() : [];
+check(
+	"flow plugin exposes exactly the flow-* skill dirs",
+	JSON.stringify(linked) === JSON.stringify(flowDirs),
+);
+for (const name of flowDirs) {
+	const link = path.join(pluginSkills, name);
+	check(
+		`flow plugin: ${name} is a symlink`,
+		existsSync(link) && lstatSync(link).isSymbolicLink(),
+	);
+	check(
+		`flow plugin: ${name} resolves into shared/skills`,
+		existsSync(link) &&
+			realpathSync(link) === realpathSync(path.join(skillsDir, name)),
+	);
 }
 
 console.log(`\n${n - fails}/${n} passed`);

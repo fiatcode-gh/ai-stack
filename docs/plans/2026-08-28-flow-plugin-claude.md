@@ -32,7 +32,7 @@ user can uninstall the official superpowers and pr-review-toolkit plugins.
 - `claude/marketplace/plugins/flow/skills/{13 symlinks}` (create)
 - `scripts/ai-stack` (modify, `install_claude`)
 
-- [ ] Add to `tests/flow-skills.test.mjs`: extend the `node:fs` import line
+- [x] Add to `tests/flow-skills.test.mjs`: extend the `node:fs` import line
   to `import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";`,
   then insert before the final summary block:
 
@@ -81,7 +81,7 @@ for (const name of flowDirs) {
 }
 ```
 
-- [ ] Add to `tests/install.test.sh`, directly after the existing
+- [x] Add to `tests/install.test.sh`, directly after the existing
   `assert "install --claude prints the /plugin instructions"` block:
 
 ```sh
@@ -89,9 +89,9 @@ assert "install --claude prints the flow plugin install step" \
   grep -q '/plugin install flow@fiatcode' "$TMP/claude-dry.out"
 ```
 
-- [ ] Run `bash tests/run.sh all` — the new flow-plugin checks must FAIL
+- [x] Run `bash tests/run.sh all` — the new flow-plugin checks must FAIL
   (plugin absent), everything else green. Confirm red.
-- [ ] Create the plugin manifest
+- [x] Create the plugin manifest
   `claude/marketplace/plugins/flow/.claude-plugin/plugin.json`:
 
 ```json
@@ -105,7 +105,7 @@ assert "install --claude prints the flow plugin install step" \
 }
 ```
 
-- [ ] Create the 13 skill symlinks (same relative depth as the weft
+- [x] Create the 13 skill symlinks (same relative depth as the weft
   plugin's links):
 
 ```sh
@@ -122,7 +122,7 @@ for s in flow-auditing-codebases flow-brainstorming flow-debugging \
 done
 ```
 
-- [ ] Append to the `plugins` array in
+- [x] Append to the `plugins` array in
   `claude/marketplace/.claude-plugin/marketplace.json`, after the
   `ledger-driven-development` entry:
 
@@ -139,7 +139,7 @@ done
 		}
 ```
 
-- [ ] In `scripts/ai-stack`, `install_claude()`, replace:
+- [x] In `scripts/ai-stack`, `install_claude()`, replace:
 
 ```sh
   info ""
@@ -160,11 +160,11 @@ with:
   info "then /reload-plugins after any SKILL.md edit."
 ```
 
-- [ ] Run `npx biome check --write tests/flow-skills.test.mjs`, then
+- [x] Run `npx biome check --write tests/flow-skills.test.mjs`, then
   `bash tests/run.sh all` — green — and `scripts/ai-stack verify --claude`
   — green (the new plugin's symlinks and manifest are picked up by the
   existing globs).
-- [ ] Commit:
+- [x] Commit:
 
 ```sh
 git add -A && git commit -m "feat(claude): flow plugin exposes the shared flow-* skills"
@@ -178,7 +178,7 @@ git add -A && git commit -m "feat(claude): flow plugin exposes the shared flow-*
 - `claude/marketplace/plugins/flow/hooks/hooks.json` (create)
 - `claude/marketplace/plugins/flow/hooks/flow-session-start.sh` (symlink)
 
-- [ ] Create `tests/flow-bootstrap-parity.test.mjs`:
+- [x] Create `tests/flow-bootstrap-parity.test.mjs`:
 
 ```js
 // Parity test: pi/extensions/flow-skills.ts (pi) and
@@ -349,10 +349,10 @@ console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
 ```
 
-- [ ] Run `node tests/flow-bootstrap-parity.test.mjs` — must FAIL (hook
+- [x] Run `node tests/flow-bootstrap-parity.test.mjs` — must FAIL (hook
   absent: spawn error, envelope parse fails). Confirm red.
 
-- [ ] Create `claude/hooks/flow-session-start.sh` (mode 755):
+- [x] Create `claude/hooks/flow-session-start.sh` (mode 755):
 
 ```sh
 #!/usr/bin/env sh
@@ -386,7 +386,7 @@ RENDERED=$(printf '<EXTREMELY_IMPORTANT>\nflow-using-skills bootstrap\n\nThe flo
 printf '%s' "$RENDERED" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}'
 ```
 
-- [ ] Create `claude/marketplace/plugins/flow/hooks/hooks.json`:
+- [x] Create `claude/marketplace/plugins/flow/hooks/hooks.json`:
 
 ```json
 {
@@ -405,7 +405,7 @@ printf '%s' "$RENDERED" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionSta
 }
 ```
 
-- [ ] Create the plugin-side symlink (five levels up from
+- [x] Create the plugin-side symlink (five levels up from
   `plugins/flow/hooks/` to the repo root, same depth as the weft plugin's
   hook link):
 
@@ -417,11 +417,11 @@ ln -s "../../../../../claude/hooks/flow-session-start.sh" \
       "claude/marketplace/plugins/flow/hooks/flow-session-start.sh"
 ```
 
-- [ ] Run `node tests/flow-bootstrap-parity.test.mjs` — green (byte parity
+- [x] Run `node tests/flow-bootstrap-parity.test.mjs` — green (byte parity
   included) — then `bash tests/run.sh all` — green — and
   `scripts/ai-stack verify --claude` — green (the hook symlink joins the
   existing `plugins/*/hooks/*` glob check).
-- [ ] Commit:
+- [x] Commit:
 
 ```sh
 git add -A && git commit -m "feat(claude): SessionStart hook injects the flow bootstrap"
@@ -434,7 +434,7 @@ git add -A && git commit -m "feat(claude): SessionStart hook injects the flow bo
 - `pi/extensions/flow-skills.ts` (modify — comments only)
 - `pi/README.md` (modify)
 
-- [ ] In the `README.md` layout diagram, replace:
+- [x] In the `README.md` layout diagram, replace:
 
 ```
 │   ├── plugins/frontend-design/
@@ -459,7 +459,7 @@ with:
 │       └── hooks/           SessionStart hook (flow bootstrap injection)
 ```
 
-- [ ] In `README.md`, replace the paragraph:
+- [x] In `README.md`, replace the paragraph:
 
 ```
 `shared/skills/` is the single source of truth — including the `flow-*`
@@ -486,7 +486,7 @@ plugin's SessionStart hook — kept byte-identical by
 every harness picks up the change.
 ```
 
-- [ ] In `README.md`, insert a new tenant section between the
+- [x] In `README.md`, insert a new tenant section between the
   `### Claude Code — forgejo plugin` section and the
   `### Claude Code — ledger-driven-development plugin` section:
 
@@ -511,7 +511,7 @@ This plugin replaces the official `superpowers` and `pr-review-toolkit`
 plugins as the workflow layer on Claude Code; both are uninstalled.
 ```
 
-- [ ] In `README.md`, replace in the `### Claude Code — weft plugin`
+- [x] In `README.md`, replace in the `### Claude Code — weft plugin`
   section, nothing changes; in the `### Shared skills` section replace:
 
 ```
@@ -537,7 +537,7 @@ plugin. Each harness injects the flow bootstrap itself: the
 flow plugin's SessionStart hook on Claude Code.
 ```
 
-- [ ] In `pi/extensions/flow-skills.ts`, replace the final comment block:
+- [x] In `pi/extensions/flow-skills.ts`, replace the final comment block:
 
 ```
 // Modeled on obra/superpowers' .pi extension, simplified.
@@ -558,7 +558,7 @@ with:
 // tests/flow-bootstrap-parity.test.mjs.
 ```
 
-- [ ] In `pi/README.md`, replace the intro sentence fragment:
+- [x] In `pi/README.md`, replace the intro sentence fragment:
 
 ```
 provider the session is on; the daily driver is superpowers on Claude Code.
@@ -571,7 +571,7 @@ provider the session is on; Claude Code runs the same flow set through the
 flow plugin (`/plugin install flow@fiatcode`).
 ```
 
-- [ ] In `pi/README.md`, replace in the Install section:
+- [x] In `pi/README.md`, replace in the Install section:
 
 ```
   in place through pi's native discovery, so a new skill directory —
@@ -593,15 +593,15 @@ with:
   (The bullet's opening lines and the retired-farm sentence stay as they
   are; only the "Claude Code reads" sentence gains the plugin name.)
 
-- [ ] Historical records stay untouched: `pi/docs/FIELD-TEST-REPORT-I.md`,
+- [x] Historical records stay untouched: `pi/docs/FIELD-TEST-REPORT-I.md`,
   everything under `docs/specs/` and `docs/plans/`, and the
   `.superpowers/` scratch directory.
 
-- [ ] Run `npx biome check --write pi/extensions/flow-skills.ts
+- [x] Run `npx biome check --write pi/extensions/flow-skills.ts
   tests/`, then `bash tests/run.sh all` — green — and
   `scripts/ai-stack verify --all` — green.
 
-- [ ] Grep for stale claims; all three must return nothing:
+- [x] Grep for stale claims; all three must return nothing:
 
 ```sh
 grep -rn "full superpowers plugin" README.md pi/ claude/ shared/ scripts/ tests/
@@ -609,7 +609,7 @@ grep -rn "daily driver is superpowers" README.md pi/
 grep -rn "keeps its full superpowers" .
 ```
 
-- [ ] Commit:
+- [x] Commit:
 
 ```sh
 git add -A && git commit -m "docs: flow-* is the workflow layer on both harnesses"
@@ -617,9 +617,9 @@ git add -A && git commit -m "docs: flow-* is the workflow layer on both harnesse
 
 ## Task 4: handover to the user (no repo changes, no commit)
 
-- [ ] Run `bash tests/run.sh all` and `scripts/ai-stack verify --all` one
+- [x] Run `bash tests/run.sh all` and `scripts/ai-stack verify --all` one
   final time; both green.
-- [ ] Run `scripts/ai-stack install --claude` and read its printed steps.
+- [x] Run `scripts/ai-stack install --claude` and read its printed steps.
 - [ ] Report to the user that the repo side is done and give them the
   inside-Claude-Code steps from the spec:
 
@@ -634,3 +634,78 @@ plus the optional local cleanup `rm -rf .superpowers/`, and the field-trial
 expectation: a fresh Claude Code session should announce
 `flow-using-skills` from the injected bootstrap; stability is judged over
 two or three clean sessions.
+
+## Execution log
+
+### Minor findings recorded (never loop)
+
+- Pre-existing, found during Task 1 review: `blog-post`'s description in
+  `claude/marketplace/.claude-plugin/marketplace.json` is not byte-identical
+  to `claude/marketplace/plugins/blog-post/.claude-plugin/plugin.json`
+  (marketplace says "for fiatcode.dev"; plugin says "for the user's site at
+  fiatcode.dev" plus a trailing sentence). Existed before this branch;
+  deserves the same alignment treatment the flow entries got. Not in scope.
+- Task 1 review Important finding adjudication: the plan itself carried two
+  different `flow` descriptions (plugin.json with the SessionStart sentence,
+  marketplace.json without). Resolved in favor of byte-identical descriptions
+  with the sentence kept — it becomes true when Task 2 lands on this branch,
+  and matches the weft precedent of describing the hook in the description.
+  Fixed in `a32ddbb`.
+- Implementer incident, local-only: pi-lens's global formatter (immediate
+  mode) shfmt-reformats any touched shell file, which re-mangled
+  `tests/install.test.sh` mid-task. The repo retired the `.pi-lens.json`
+  opt-out on 2026-08-28 in favor of biome.json — but biome does not cover
+  shell, so the formatter still reaches shell files. An untracked
+  `.pi-lens.json` (`{"format":{"enabled":false}}`, listed in
+  `.git/info/exclude`) was created locally to stop it. NOT part of the
+  branch; the user decides at handover whether to keep it, track it, or
+  solve it globally.
+
+### Task 2 review minors (recorded, never loop)
+
+- `claude/hooks/flow-session-start.sh` awk `gsub` is not literal for
+  replacement metacharacters (`&` expands, `-v` interprets backslashes) —
+  latent only: the real repo path has neither, and any environment where it
+  bites fails the byte-parity suite loudly. Fix only if a
+  path-metacharacter environment becomes plausible (index/substr split
+  instead of gsub).
+- The three new text files (hook script, parity test, hooks.json) lack
+  trailing newlines; all three checked siblings have them. Cosmetic.
+- `tests/flow-bootstrap-parity.test.mjs` — `hookReal` recomputes the path
+  already held in `HOOK`. Dead-code-adjacent duplication only.
+- Shebang deviation ACCEPTED: `#!/bin/sh` instead of the plan's
+  `#!/usr/bin/env sh` — the no-jq failure probe runs with `PATH=/nonexistent`,
+  where `env` cannot resolve `sh` (exit 127) and the "any failure exits 0"
+  contract would be untestable. `/bin/sh` is absolute and PATH-independent.
+
+### Task 3 review minors (recorded, never loop)
+
+- `README.md` flow tenant section names 12 of the 13 set members —
+  `flow-finishing` is missing from the colon-list (plan text omitted it).
+  One-word docs fix for the final fix round.
+- Pre-existing: `pi/README.md` "What runs the workflow" still says
+  "(nine slim skills)" — the set has 13 directories. Out of Task 3's
+  two-edit scope by design; candidate for the final fix round.
+- Environmental note (outside the repo): `verify --all` initially failed
+  because live `~/.pi/agent/settings.json` had dropped
+  `npm:pi-cache-optimizer` while `pi/settings.example.json` lists it.
+  Fixed via `pi install npm:pi-cache-optimizer` — sanctioned mechanism,
+  no repo file changed. Disclosed by the implementer.
+
+### Final whole-branch review (decd263..HEAD)
+
+APPROVED. One spec-letter deviation noted, no action: the hook-wiring checks
+the spec placed in flow-skills.test.mjs live in
+tests/flow-bootstrap-parity.test.mjs section 5 instead — same gate, better
+cohesion. Final fix round `428b6a1` applied the three FIX triage items
+(flow-finishing added to the README list; "(nine slim skills)" ->
+"(thirteen slim skills)"; trailing newlines on the hook script, hooks.json
+and the parity test). Defers: awk gsub metacharacters (latent, parity-guarded),
+hookReal duplication (test-only), blog-post description mismatch
+(pre-existing). Gates after the fix: 21/21 suites PASS, verify --all 33/0.
+
+Deviation from the skill's fix-round ceremony, deliberate: the three FIX
+items were mechanical byte-level changes with reviewer-supplied exact
+instructions, applied directly by the orchestrator under the trivial-edit
+doctrine; the re-review was the full gate suite rather than a reviewer
+re-dispatch.

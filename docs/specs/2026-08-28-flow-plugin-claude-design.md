@@ -130,7 +130,10 @@ through `FLOW_SKILLS_DIR`, which stands in for the path seam.
 - The plugin exposes nothing else.
 - `hooks.json` references the hook script; `claude/hooks/
   flow-session-start.sh` exists, is executable, and the plugin symlink
-  resolves.
+  resolves. As built, these hook-wiring checks live in
+  `tests/flow-bootstrap-parity.test.mjs` (section 5) rather than here —
+  same gate, kept next to the hook they pin; this file's additions stay
+  the skills-and-manifest contract.
 
 `scripts/ai-stack verify --claude` keeps its existing checks and gains
 the new plugin's symlinks automatically (the loop globs

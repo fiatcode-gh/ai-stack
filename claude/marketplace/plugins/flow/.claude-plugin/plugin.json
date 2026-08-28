@@ -1,0 +1,8 @@
+{
+	"name": "flow",
+	"description": "The flow-* workflow set — the check-for-a-skill-first bootstrap plus brainstorming, planning, execution, TDD, debugging, verification, workspace, handover, codebase audit, and pull-request review/receive skills, shared with pi from shared/skills/. A SessionStart hook injects the flow-using-skills bootstrap.",
+	"author": {
+		"name": "fiatcode",
+		"email": "103254895+fiatcode-gh@users.noreply.github.com"
+	}
+}

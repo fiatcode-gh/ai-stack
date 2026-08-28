@@ -2,12 +2,13 @@
 
 Thin adapter for [ai-stack](../README.md) on the [pi](https://pi.dev) terminal
 harness. pi is ai-stack's **cheap/local fallback** — Codex, or whichever
-provider the session is on; the daily driver is superpowers on Claude Code.
+provider the session is on; Claude Code runs the same flow set through the
+flow plugin (`/plugin install flow@fiatcode`).
 
 ## What runs the workflow
 
 The pi workflow layer is the **slim `flow-*` skill set**, the shared
-canonical set in [`shared/skills/`](../shared/skills/) (nine slim skills)
+canonical set in [`shared/skills/`](../shared/skills/) (thirteen slim skills)
 distilled from
 [obra/superpowers](https://github.com/obra/superpowers) and rewritten for the
 small models pi runs on — short imperative rules, no Claude Code tool
@@ -196,7 +197,8 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   in place through pi's native discovery, so a new skill directory —
   including the `flow-*` workflow set — is live next session with no
   re-linking. Claude Code reads the same `../shared/skills/` sources through
-  its local marketplace. The former `~/.agents/skills/` symlink farm is
+  its local marketplace (the `flow` plugin for the workflow set). The former
+  `~/.agents/skills/` symlink farm is
   retired (see the top-level [README](../README.md#shared-skills)
   for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +

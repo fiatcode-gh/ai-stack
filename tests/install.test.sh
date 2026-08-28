@@ -705,6 +705,8 @@ assert "install --claude --dry-run writes nothing" \
 # change exists to remove.
 assert "install --claude prints the /plugin instructions" \
   grep -q '/plugin marketplace add' "$TMP/claude-dry.out"
+assert "install --claude prints the flow plugin install step" \
+  grep -q '/plugin install flow@fiatcode' "$TMP/claude-dry.out"
 
 # A real install creates exactly one thing, and it is a symlink to GLOBAL.md.
 expect_rc 0 "install --claude exits 0" run install --claude

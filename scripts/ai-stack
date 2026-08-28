@@ -110,9 +110,10 @@ install_claude() {
     info "linked $CLAUDE_DIR/CLAUDE.md -> shared/agents/GLOBAL.md"
   fi
   info ""
-  info "run these two inside Claude Code (a shell cannot):"
+  info "run these inside Claude Code (a shell cannot):"
   info "  /plugin marketplace add $MARKETPLACE"
   info "  /plugin install weft@fiatcode"
+  info "  /plugin install flow@fiatcode"
   info "then /reload-plugins after any SKILL.md edit."
 }
 

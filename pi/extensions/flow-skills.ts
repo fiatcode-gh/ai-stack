@@ -7,8 +7,9 @@
 // Modeled on obra/superpowers' .pi extension, simplified.
 //
 // harness-bound: registers on pi's session-start and post-compaction
-// extension events. Claude Code loads the equivalent always-on rule from the
-// superpowers plugin instead of the flow-* set.
+// extension events. Claude Code's peer is the flow plugin's SessionStart
+// hook (claude/hooks/flow-session-start.sh), held byte-identical by
+// tests/flow-bootstrap-parity.test.mjs.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

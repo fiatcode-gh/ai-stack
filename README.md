@@ -32,20 +32,26 @@ ai-stack/
 │   │   └── skills/          symlinks back into ../../../../../shared/skills/
 │   ├── plugins/blog-post/
 │   │   └── skills/          symlinks back into ../../../../../shared/skills/
-│   └── plugins/forgejo/
-│       └── skills/          symlinks back into ../../../../../shared/skills/
+│   ├── plugins/forgejo/
+│   │   └── skills/          symlinks back into ../../../../../shared/skills/
+│   └── plugins/flow/
+│       ├── skills/          symlinks back into ../../../../../shared/skills/
+│       └── hooks/           SessionStart hook (flow bootstrap injection)
 ├── scripts/                 the ai-stack install/verify CLI (pi symlinks + settings merge)
 ├── tests/                   test suite — `bash tests/run.sh [shared|claude|pi|cross|all]`
 └── docs/                    specs, plans and handover reports (docs/{specs,plans,reports}/)
 ```
 
 `shared/skills/` is the single source of truth — including the `flow-*`
-workflow set (slim superpowers-derived skills for cheap models, used by Pi;
-Claude Code keeps its full superpowers plugin instead). Claude
-Code's marketplace paths inside this repo
-(`claude/marketplace/plugins/<plugin>/skills/<name>`) symlink back to them,
-while Pi reads the whole directory in place through the settings.json `skills`
-array. Edits happen in `shared/skills/`; every harness picks up the change.
+workflow set, which is the workflow layer on BOTH harnesses: pi reads the
+whole directory in place through the settings.json `skills` array, and
+Claude Code consumes it through the `flow` plugin
+(`claude/marketplace/plugins/flow/skills/<name>` symlinks back into it).
+Each harness injects the `flow-using-skills` bootstrap its own way — pi
+through the `flow-skills.ts` extension, Claude Code through the flow
+plugin's SessionStart hook — kept byte-identical by
+`tests/flow-bootstrap-parity.test.mjs`. Edits happen in `shared/skills/`;
+every harness picks up the change.
 
 Each `SKILL.md` is written harness-neutral — its top-of-file invocation hint
 refers to the harness's native skill mechanism, and sibling-skill references
@@ -127,6 +133,26 @@ Install:
 /plugin install forgejo@fiatcode
 ```
 
+### Claude Code — `flow` plugin
+
+The `flow-*` workflow set — the same files pi runs, symlinked from
+`shared/skills/`: the check-for-a-skill-first rule, brainstorming,
+planning, workspace, plan execution, TDD, debugging, verification,
+handover, finishing, codebase audit, and pull-request review both ways
+(receiving and reviewing). A `SessionStart` hook injects the
+`flow-using-skills` bootstrap at session start and after compaction —
+Claude Code's peer of pi's `flow-skills.ts` extension, held
+byte-identical by `tests/flow-bootstrap-parity.test.mjs`.
+
+Install:
+
+```sh
+/plugin install flow@fiatcode
+```
+
+This plugin replaces the official `superpowers` and `pr-review-toolkit`
+plugins as the workflow layer on Claude Code; both are uninstalled.
+
 ### Claude Code — `ledger-driven-development` plugin
 
 Single-skill plugin for running a multi-story epic as an architect session that
@@ -175,12 +201,15 @@ is named in the summary.
 
 ### Shared skills
 
-No install step. The `skills` array in `pi/settings.example.json` registers
-`shared/skills/` in place through native discovery, so a new directory under
-`shared/skills/` — including the `flow-*` workflow set — is live on the next
-session with nothing to re-link. The `flow-skills.ts` extension only injects
-its bootstrap (the always-on "check for a skill first" rule) at pi session
-start and after compaction.
+No install step on either harness. The `skills` array in
+`pi/settings.example.json` registers `shared/skills/` in place through pi's
+native discovery, and Claude Code reads the same directories through the
+`flow` plugin's symlinks, so a new directory under `shared/skills/` is live
+on the next session with nothing to re-link — provided it is a `flow-*`
+directory, which `tests/flow-skills.test.mjs` requires to be linked into the
+plugin. Each harness injects the flow bootstrap itself: the
+`flow-skills.ts` extension at pi session start and after compaction, the
+flow plugin's SessionStart hook on Claude Code.
 
 The whole deployment (symlinks, settings merge) is installed by
 `scripts/ai-stack install` and checked by `scripts/ai-stack verify`. Verify
