@@ -31,6 +31,7 @@ const EXPECTED = {
 		"BEFORE any response or action",
 		"trivial, it is not - use the full flow",
 		"prove the edit with fresh evidence",
+		"the fallback, not the default",
 		"flow-brainstorming",
 		"flow-writing-plans",
 		"flow-workspace",

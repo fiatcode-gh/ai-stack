@@ -10,8 +10,10 @@ clarifying questions. If a skill might apply, read it and follow it.
 
 ## How to use a skill
 
-1. Open the skill: read `<skills-dir>/<skill-name>/SKILL.md`, or by
-   name where your harness indexes skills. Use that exact directory -
+1. Open the skill the way your harness loads skills natively - invoke
+   it by name when the harness runs skills for you; otherwise read
+   `<skills-dir>/<skill-name>/SKILL.md`. Reading the file directly is
+   the fallback, not the default. Use that exact directory -
    unrelated skills live elsewhere.
 2. Announce: "Using <skill-name> to <purpose>".
 3. Follow every step in order. Do not skip steps.
