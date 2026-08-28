@@ -13,8 +13,10 @@ clarifying questions. If a skill might apply, read it and follow it.
 1. Open the skill the way your harness loads skills natively - invoke
    it by name when the harness runs skills for you; otherwise read
    `<skills-dir>/<skill-name>/SKILL.md`. Reading the file directly is
-   the fallback, not the default. Use that exact directory -
-   unrelated skills live elsewhere.
+   the fallback, not the default. Loading a skill is a harness action,
+   not a file operation - Bash never substitutes for native
+   invocation. Use that exact directory - unrelated skills live
+   elsewhere.
 2. Announce: "Using <skill-name> to <purpose>".
 3. Follow every step in order. Do not skip steps.
 
@@ -46,4 +48,7 @@ clarifying questions. If a skill might apply, read it and follow it.
   trivial, it is not - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
+- A skill step skipped or degraded by a higher-priority instruction is
+  restated in every round's report, with what covered it instead.
+  Disclosing once is not disclosure.
 - Skills bind subagents too: name the skill file path in every dispatch prompt.
