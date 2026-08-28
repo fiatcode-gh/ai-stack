@@ -203,7 +203,7 @@ directory. Stories that share a unit share its row.
 ## Handoff history
 
 One line per handoff: story, branch, what came back, which decision recorded it.
-Closed handoff records fold in here.
+Closed story mailboxes fold in here — a chronological merge of the story's architect.md and worker.md.
 ```
 
 ## Re-orienting — phase 1
@@ -261,5 +261,5 @@ After every returned handoff, in this order:
 4. **Regenerate the continuation handoff** at roughly half context, or at session
    end. It is the re-orientation entry point for the next session; the ledger
    stays the canonical memory.
-5. Close any handoff record whose story is done, folding it into
+5. Close any story mailbox whose story is done, folding it into
    **Handoff history**.

@@ -41,12 +41,12 @@ Every build prompt carries these sections. The order works; keep it.
    routinely find real errors in architect premises; a prompt that discourages
    that loses the single best check in the method.
 
-   **And require deviations to be pre-declared.** The worker messages the
-   architect with any intended departure from the spec's shape **before it starts
-   building**, rather than surfacing it in the verification block afterwards.
-   Both orders catch the disagreement; only the first catches it while changing
-   course is still free. Answer promptly and record the exchange in the unit's
-   handoff record.
+   **And require deviations to be pre-declared.** The worker appends any
+   intended departure from the spec's shape to the story mailbox **before it
+   starts building**, rather than surfacing it in the verification block
+   afterwards. Both orders catch the disagreement; only the first catches it
+   while changing course is still free. Answer promptly in `architect.md` — the
+   mailbox is the record.
 
 6. **Method: characterization tests first.** They must pass against the
    **unmodified** code before anything changes — if they do not, the worker's
@@ -85,7 +85,7 @@ Every build prompt carries these sections. The order works; keep it.
     wave actually needs, and do not demand a written plan for work that does not
     warrant one:
     - **Roughly thirty changed lines or more, or any real logic** — a written
-      plan first (`writing-plans`), then execute test-first.
+      plan first (`flow-writing-plans`), then execute test-first.
     - **Smaller than that** — execute test-first, no plan document. Deleting a
       file or filtering one expression does not need a plan, and demanding one
       teaches the worker that the section is decorative.
@@ -121,95 +121,31 @@ range on both ends.
 
 ## Handing off
 
-Build handoff is **user-brokered at the point that matters**: the user creates the
-build session, so the user authorizes it. The architect then drives it. Nothing is
-spawned by the architect — see the spawn boundary in the skill.
+Build handoff is **user-brokered at the point that matters**: the user creates
+the build session, so the user authorizes it. The architect then drives it
+through the story mailbox. Nothing is spawned by the architect — see the spawn
+boundary in the skill.
 
-### The named-session handshake
+The channel mechanics — mailbox layout, entry format, the pointer prompt the
+user pastes, the worker's bounded poll, the timeout branch — are in
+`references/handoff-protocol.md`. Follow them exactly. What follows is what
+the *prompt* must say about the channel.
 
-**The session's name is the branch name.** That is the whole binding mechanism;
-there is no token.
+🔴 **Printing is not replying.** A worker's ordinary output is invisible to
+the architect — answering in its own transcript reaches nobody. Every build
+prompt must say this outright, and name the mechanism: append entries to
+`worker.md` in the story's handoff directory, read answers from
+`architect.md`.
 
-1. The architect prepares the worktree, the spec and the build prompt, then stops
-   and tells the user the exact command to run:
+**And require the report file.** The worker mirrors its verification block to
+`BUILD-REPORT.md` in the handoff directory. The architect may be cleared,
+compacted, or simply not listening when the work finishes — the report on
+disk turns that into an inconvenience rather than a lost wave.
 
-   ```
-   cd <worktree> && claude -n <branch> --bg
-   ```
+### When to write to the mailbox
 
-2. The user runs it and says go. **Only the user does this.**
-
-3. The architect lists peer sessions, finds the row whose name is the branch, and
-   sends the work to it.
-
-**Address it as `name [ref]`, not the bare name.** A first cross-session send to a
-bare name is refused with a confirmation prompt naming the ref — read the ref off
-the listing and re-send. This is a guard against hitting the wrong session, not a
-bug to work around.
-
-**Send the path, never the prompt.** The message is short and points at the
-artifact:
-
-> You are the build session for `<STORY>`. Read in full and execute:
-> `<path to the build prompt — absolute in local mode, repo-relative in shared>`.
-> Reply to me in this session using the
-> message tool when you are done, blocked, or if a spec claim looks wrong.
-
-The prompt file stays canonical, the channel stays small, and a worker that
-compacts can re-read its instructions from disk rather than losing them.
-
-🔴 **Printing is not replying.** A worker's ordinary output is invisible to other
-sessions — answering in its own transcript reaches nobody. Every build prompt must
-say this outright, because a worker told only "message back when…" will otherwise
-compose a perfect answer into the void. State the mechanism, not just the trigger.
-
-**And require a file fallback.** Have the worker mirror its verification block to
-`BUILD-REPORT.md` in its own worktree. The channel can fail in ways neither side
-notices — and it certainly fails when the architect session is cleared mid-wave —
-so the architect can read the report off disk even when no message ever arrived.
-That turns a lost channel into an inconvenience rather than a lost wave.
-
-### Authorization moves from per-action to per-session
-
-Worth deciding deliberately and recording, because it is easy to acquire by
-accident: a background session runs without prompting the user, so creating one
-pre-approves a whole session's worth of writes in a single gesture. That is a
-reasonable trade — it is why the user only has to watch the architect — but it
-belongs in the ledger as a decision.
-
-🔴 **`--bg` is mandatory, not a preference.** An interactive session holds an
-incoming cross-session message behind an approval gate, **and that gate expires**
-— so the architect's dispatch is silently dropped and both sides wait on each
-other. Measured in the field, not reasoned about: it burned a real handoff. Do
-not offer interactive as an alternative for build sessions.
-
-To watch one, use `claude logs <id>` — read-only, and it does not convert the
-session to interactive. Attaching does.
-
-### The handoff record
-
-One file per open story, beside the ledger. It holds:
-
-- story identifier, branch, worktree path, base commit
-- the build session's name and its `[ref]`, once contact is made
-- **mid-flight questions and the architect's answers**, appended as they happen
-
-Either side re-reads it after a restart and re-binds. A binding held only in
-conversation dies at the next compaction.
-
-**Why a separate file rather than a section of the ledger:** two parties appending
-to one large file collide, and a duplicated decision number has already happened
-once. The record folds into the ledger's `Handoff history` when the story closes.
-
-### What the channel does not carry
-
-No authorization. Not for pushes, pull requests, reviewer requests, merges, or
-anything sent to a stakeholder. Those need the user's explicit approval, per
-round, and the architect cannot grant them on the channel's behalf.
-
-### When to message back
-
-Message the architect when:
+Append to `worker.md` and wait (bounded poll, then tell your user — the exact
+loop is in the protocol reference) when:
 
 - a spec claim looks wrong
 - an inherited gate turns out not to be real
@@ -218,17 +154,17 @@ Message the architect when:
 Otherwise decide, proceed, and report at the end. Without this line a worker
 either interrupts constantly or stays silent through a real problem.
 
-**And say how.** Name the message tool and name the recipient — the architect's
-session, which is the sender of the message the worker received. "Reply to the
-sender" is unambiguous and survives the architect being renamed or restarted.
+### What the channel does not carry
+
+No authorization. Not for pushes, pull requests, reviewer requests, merges,
+or anything sent to a stakeholder. Those need the user's explicit approval,
+per round, and the architect cannot grant them on the channel's behalf.
 
 ### Corrections get written down
 
-A correction settled only in conversation is an undocumented decision, and the
-ledger is durable memory precisely because it survives compaction and session
-death.
-
-- Every question and answer goes in the **handoff record**. That makes the
-  channel documented by construction.
-- A correction that changes a **locked decision** or the **shape of the spec** is
-  promoted to a ledger decision entry **before the worker continues**.
+The mailbox is the record — every question and answer is already on disk,
+which is what makes the channel documented by construction. A correction that
+changes a **locked decision** or the **shape of the spec** is still promoted
+to a ledger decision entry **before the worker continues**. When the story
+closes, the two mailbox files fold chronologically into the ledger's
+`Handoff history`.

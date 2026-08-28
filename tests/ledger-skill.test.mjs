@@ -182,5 +182,31 @@ check(
 check("upgrades carry the background watch", up.includes("run_in_background"));
 check("upgrades keep the mailbox as the record", up.includes("worker.md"));
 
+// 9. Neutrality pins the content guard cannot express: session-launch
+// vocabulary lives only in the upgrades reference, and the shared skill
+// points at the protocol.
+const buildPrompt = readFileSync(
+	path.join(shared, "references/build-prompt.md"),
+	"utf8",
+);
+for (const [name, body] of [
+	["SKILL.md", text],
+	["build-prompt.md", buildPrompt],
+]) {
+	check(
+		`shared ${name} does not name the claude launch command`,
+		!body.includes("claude -n"),
+	);
+	check(`shared ${name} does not name the --bg flag`, !body.includes("--bg"));
+}
+check(
+	"SKILL.md points at handoff-protocol.md",
+	text.includes("references/handoff-protocol.md"),
+);
+check(
+	"SKILL.md mentions harness-upgrades.md (conditional pointer)",
+	text.includes("harness-upgrades.md"),
+);
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

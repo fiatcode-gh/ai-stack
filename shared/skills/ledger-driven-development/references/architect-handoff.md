@@ -42,32 +42,28 @@ whatever the session had already drifted on.
 
 ## Re-establishing contact with running build sessions
 
-A build session dispatched by the previous architect still holds **that** session
-as its reply target. The target is gone, so anything it sends now — a question, a
-deviation to pre-declare, a finished report — goes nowhere, and it waits on a
-session that will never answer.
+The mailbox makes an architect death survivable by construction: the channel
+is a directory, not a session address. A build session dispatched by the
+previous architect is still writing to the same `worker.md`, and its questions
+are still on disk even though nobody read them.
 
-So the new architect announces itself. Immediately, before any other work:
+So the new architect, immediately, before any other work:
 
-1. **Name yourself first.** You cannot hand out an address you do not have.
-2. **Read the ledger for open units** — the artifact index and any handoff record
-   still marked open name the branches that should have live sessions.
-3. **List peers and match by name.** Build session names are branch names, which
-   is what makes this recoverable at all: an open unit in the ledger and a peer
-   row with the same name are the same wave.
-4. **Message each one** with your name and `[ref]`, and tell it to reply to you
-   from now on rather than to the sender of its original dispatch.
-5. **Update each handoff record** with your identity, so the next architect does
-   not have to redo this from conversation memory.
-
-⚠️ **Also collect what finished while nobody was listening.** A session that
-completed during the gap sent its report to a dead address. Read `BUILD-REPORT.md`
-in each open worktree — that fallback exists for exactly this window. A wave can
-be finished, verified by its own gates, and entirely unknown to the ledger.
+1. **Read the ledger for open units** — the artifact index and any story
+   mailbox still marked open name the branches that should have live sessions.
+2. **Read each open story's mailbox**: `worker.md` for unanswered questions
+   and pre-declared deviations, `BUILD-REPORT.md` for work that finished while
+   nobody was listening. A wave can be finished, verified by its own gates,
+   and entirely unknown to the ledger.
+3. **Append an entry to each open `architect.md`** announcing the change of
+   architect, and answer anything pending.
+4. If a live-messaging upgrade was in use (`references/harness-upgrades.md`,
+   when present), also re-announce yourself on it, so the worker's next live
+   reply reaches you rather than a dead address.
 
 Worth stating in the handoff file itself: if a unit's session has since exited,
-say so, so the next architect does not spend its first minutes hunting a peer row
-that will never appear.
+say so, so the next architect does not spend its first minutes waiting on a
+mailbox that will never gain another entry.
 
 ## The template
 
@@ -89,13 +85,10 @@ Regenerated: <date>, after <the decision that closed the last wave>.
    questions, environment traps.
 3. Skim the canonical sources when a decision touches them: <paths, and what each
    one is authoritative for>.
-4. **Name yourself recognizably.** Build sessions address the architect by name
-   and cannot address a session they cannot identify. Previous architects were
-   named <name>.
-5. **Announce yourself to any running build session** and tell it to reply to you
-   instead of to whoever dispatched it. Open units right now: <units, or "none">.
-   Then read `BUILD-REPORT.md` in each open worktree, in case a wave finished
-   while no architect was listening.
+4. **Check every open story's mailbox** — unanswered questions in `worker.md`,
+   unread `BUILD-REPORT.md`. Open units right now: <units, or "none">.
+5. **Announce the change of architect** in each open `architect.md` (and on
+   the live channel, where an upgrade is in use).
 
 ## Where things are
 
@@ -128,9 +121,9 @@ harmless-today behaviour that becomes a defect the day some other feature lands.
 The restart procedure, with the exact commands, so the user does not reconstruct
 it each time:
 
-    cd <repo> && claude
+    cd <repo>
 
-then: "resume <epic> — read <handoff path>".
+then start an agent session and say: "resume <epic> — read <handoff path>".
 ```
 
 ## What earns a place in it
