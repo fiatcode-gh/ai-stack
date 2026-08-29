@@ -20,7 +20,7 @@ The journal answers, at a glance, what happened and why it mattered. The archive
 - DONE <what was done> in [[Project]] <optional PR/issue link>
 ```
 
-Examples, verbatim from the graph:
+Examples from the graph:
 
 ```
 - DONE deploy [[OpenClaw]] in [[Server Stack]] at `ai.fiatcode.dev` — personal AI assistant with persistent memory + skills
@@ -29,14 +29,14 @@ Examples, verbatim from the graph:
 
 - The headline is one breath, about 30 words: what shipped, where, one link. Everything else goes below. No verification evidence in the headline either — the PR and the commit carry it.
 - The headline names the thing that shipped, not its pieces. A feature roster goes in one sub-bullet or the PR.
-- Verb rule: when the link text is itself an action, add no verb; when it is a noun, add one (`shipped`, `fix`, `deploy`). Keep the verb when unsure.
-- Work that did not win leads with `attempt` / `investigate` / `try` — the verb carries the truth. Don't dress an attempt up as a win.
+- Verb rule: link text that is an action needs no verb; a noun needs one (`shipped`, `fix`, `deploy`). Keep the verb when unsure.
+- Work that did not win leads with `attempt` / `investigate` / `try` — don't dress an attempt up as a win.
 
 ## Sub-bullets — the hard cap
 
 - At most **3 sub-bullets per DONE**. No exceptions — not for multi-round reviews, not for epic closes. Pick by priority: the most important finding or fix, then why it mattered, then a lesson or TODO that clears the bar. A link carries whatever didn't make the cut.
 - Each sub-bullet is 1–2 plain sentences, at most 2 rendered lines.
-- Lead with a role when natural — `fix —`, `why:`, `symptom:`, `lesson:` — so the reader can decide in three words whether to read on. Don't force a tag.
+- Lead with a role when natural — `fix —`, `why:`, `symptom:`, `lesson:`. Don't force a tag.
 - Follow-up `TODO`s are separate top-level bullets and do not count against the cap. `TODO` for new work, `DONE` for completed, `LATER` only when the user flags it.
 
 ## Human point of view — work facts only
@@ -50,11 +50,13 @@ The journal narrates what the user did, found, and decided. AI agents, lenses, v
 
 ## Banned shapes — check the draft before showing it
 
-Scan every drafted bullet for these shapes. A hit is deleted, not reworded — verification or process content; the PR carries it:
+Scan every drafted bullet. A hit is deleted, not reworded — verification or process content; the PR carries it:
 
 - test counts and pass tallies (`1790 tests`, `762/530/498`, `N/N passed`, `suites green`)
 - hashes beyond one commit/PR link (`SHA256`, checksums), `byte-identical`, `re-verified`, `re-run fresh`
 - workspace housekeeping (`worktree`, branch cleanup) and `close-out` narration
+
+Also at this gate: a feature roster in a drafted headline moves to one sub-bullet, and a `next:` / `left:` follow-up becomes a top-level TODO.
 
 ## The lesson bar
 
