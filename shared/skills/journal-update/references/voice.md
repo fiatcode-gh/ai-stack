@@ -28,7 +28,7 @@ Examples, verbatim from the graph:
 ```
 
 - The headline is one breath, about 30 words: what shipped, where, one link. Everything else goes below. No verification evidence in the headline either — the PR and the commit carry it.
-- The headline names the thing that shipped, not its pieces. A feature roster goes in one sub-bullet, or stays in the PR.
+- The headline names the thing that shipped, not its pieces. A feature roster goes in one sub-bullet or the PR.
 - Verb rule: when the link text is itself an action, add no verb; when it is a noun, add one (`shipped`, `fix`, `deploy`). Keep the verb when unsure.
 - Work that did not win leads with `attempt` / `investigate` / `try` — the verb carries the truth. Don't dress an attempt up as a win.
 
@@ -50,10 +50,10 @@ The journal narrates what the user did, found, and decided. AI agents, lenses, v
 
 ## Banned shapes — check the draft before showing it
 
-Scan every drafted bullet for these shapes. A hit is deleted, not reworded — it is verification or process content and the PR carries it:
+Scan every drafted bullet for these shapes. A hit is deleted, not reworded — verification or process content; the PR carries it:
 
 - test counts and pass tallies (`1790 tests`, `762/530/498`, `N/N passed`, `suites green`)
-- hashes beyond the one commit/PR link (`SHA256`, checksums), `byte-identical`, `re-verified`, `re-run fresh`
+- hashes beyond one commit/PR link (`SHA256`, checksums), `byte-identical`, `re-verified`, `re-run fresh`
 - workspace housekeeping (`worktree`, branch cleanup) and `close-out` narration
 
 ## The lesson bar
