@@ -69,6 +69,16 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-29, second, after field trial 2):** trial 2 proved the
+> first amendment unreachable: the architect session read `build-prompt.md`
+> but never followed its pointer into `handoff-protocol.md`, used the previous
+> unit's prompt on disk as the channel template, and shipped the retired
+> launch ritual again. Per the skill's own "a pointer is not enough" doctrine,
+> the load-bearing dispatch rules are restated in the files trials prove are
+> always read: the harness question moves into the SKILL.md phase-5 row, and
+> `build-prompt.md` gains a rule that an old unit's prompt is never the
+> template for the channel, plus a restated three-step dispatch checklist.
+
 > **Amendment (2026-08-29, approved after field trial 1):** a pi architect
 > resuming a pre-protocol epic reproduced the recorded launch ritual and
 > offered only a Claude build session — the floor never said the worker's
