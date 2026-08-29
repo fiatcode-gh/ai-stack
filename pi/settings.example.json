@@ -1,6 +1,6 @@
 {
-	"defaultProvider": "openai-codex",
-	"defaultModel": "gpt-5.6-sol",
+	"defaultProvider": "ollama-cloud",
+	"defaultModel": "glm-5.3-flash",
 	"defaultThinkingLevel": "xhigh",
 	"extensions": [
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
@@ -12,13 +12,15 @@
 	],
 	"skills": ["~/Development/Projects/fiatcode/ai-stack/shared/skills"],
 	"packages": [
-		"npm:@tintinweb/pi-subagents",
-		"npm:@juicesharp/rpiv-todo",
-		"npm:@juicesharp/rpiv-ask-user-question",
+		"npm:pi-ollama-cloud",
 		"npm:pi-web-access",
+		"npm:@juicesharp/rpiv-ask-user-question",
 		"npm:pi-lens",
 		"npm:@hypabolic/pi-hypa",
+		"npm:@juicesharp/rpiv-todo",
 		"npm:@ayulab/pi-rewind",
-		"npm:pi-mcp-adapter"
+		"npm:@tintinweb/pi-subagents",
+		"npm:pi-mcp-adapter",
+		"npm:pi-background-tasks"
 	]
 }
