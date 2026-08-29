@@ -23,6 +23,8 @@ import {
 	readOllamaKey,
 	OLLAMA_NO_KEY,
 	parseOllamaUsage,
+	nextSessionResetMs,
+	nextWeeklyResetMs,
 	readOllamaFetch,
 	readCodexToken,
 	readDeepseekFetch,
@@ -260,71 +262,55 @@ check(
 	plain(g3.leftFull).startsWith("Opus 4.8"),
 );
 
-// Labeled windows (ollama): a muted label token beside the accent gauge,
-// per spec 2026-08-28. Unlabeled windows (codex) must render exactly as
-// before — the label is opt-in metadata, not a layout change.
+// Ollama windows render gauge -> countdown, exactly like codex: the 5h/7d
+// labels are gone because the countdowns disambiguate the two windows.
+// snap.now is 0, so endMs doubles as the remaining duration.
 {
-	const gl = buildGroups({
+	const go = buildGroups({
 		...snap,
 		quota: {
 			kind: "ok",
 			quota: {
 				kind: "windows",
 				windows: [
-					{ remainingPct: 90, endMs: null, label: "5h" },
-					{ remainingPct: 96, endMs: null, label: "7d" },
+					{ remainingPct: 41.3, endMs: 600_000 },
+					{ remainingPct: 63.8, endMs: 141_000_000 },
 				],
 			},
 		},
 	});
 	check(
-		"labeled right full reads 5h then 7d",
-		plain(gl.rightFull).includes("5h 90.0% | 7d 96.0%"),
+		"ollama right full reads gauge then countdown",
+		plain(go.rightFull).includes("41.3% 10m | 63.8% 1d15h10m"),
 	);
 	check(
-		"labeled right compact keeps labels",
-		plain(gl.rightCompact).includes("5h 90%|7d 96%"),
+		"ollama right compact rounds the gauge, keeps the countdown",
+		plain(go.rightCompact).includes("41% 10m|64% 1d15h10m"),
 	);
-	const labelTok = gl.rightFull[0];
 	check(
-		"label rides the resetTimer slot, gauge the usage slot",
-		labelTok.text === "5h" &&
-			labelTok.color === COLORS.resetTimer &&
-			gl.rightFull[2].color === COLORS.usage,
+		"gauge rides the usage slot, countdown the resetTimer slot",
+		go.rightFull[0].text === "41.3%" &&
+			go.rightFull[0].color === COLORS.usage &&
+			go.rightFull[2].color === COLORS.resetTimer,
 	);
-	const gStale = buildGroups({
+	// Crossing a boundary before the next poll lands: the percentages really ARE
+	// from the expired window, so the leading "~" is correct, not a bug. It
+	// self-heals within POLL_MS. Do not "fix" this into silence.
+	const gCrossed = buildGroups({
 		...snap,
-		quota: {
-			kind: "stale",
-			quota: {
-				kind: "windows",
-				windows: [
-					{ remainingPct: 90, endMs: null, label: "5h" },
-					{ remainingPct: 96, endMs: null, label: "7d" },
-				],
-			},
-		},
-	});
-	check(
-		"stale marks labeled gauges with ~",
-		plain(gStale.rightFull).startsWith("~"),
-	);
-	// Future-proofing: a provider that ships reset stamps keeps label order
-	// label -> percentage -> countdown.
-	const gStamp = buildGroups({
-		...snap,
+		now: 700_000,
 		quota: {
 			kind: "ok",
 			quota: {
 				kind: "windows",
-				windows: [{ remainingPct: 66, endMs: 1_000_000, label: "5h" }],
+				windows: [{ remainingPct: 41.3, endMs: 600_000 }],
 			},
 		},
 	});
 	check(
-		"label with reset stamp orders label, gauge, countdown",
-		plain(gStamp.rightFull).includes("5h 66.0%") &&
-			plain(gStamp.rightFull).includes("16m"),
+		"a window past its reset marks the reading stale and clamps to 0m",
+		plain(gCrossed.rightFull).startsWith("~") &&
+			plain(gCrossed.rightFull).includes("0m"),
 	);
 }
 
@@ -917,39 +903,136 @@ check(
 	parseDeepseekBalance("{not json") === null,
 );
 
+// nextSessionResetMs / nextWeeklyResetMs — Ollama's quota windows are FIXED
+// GLOBAL wall-clock boundaries, not rolling per-account windows, so the reset
+// time is a pure function of `now` and nothing has to be persisted. Session is
+// a 5h grid counted from the Unix epoch; weekly is anchored to Monday 00:00
+// UTC. Confirmed live 2026-08-29 by sampling /api/usage across 09:00 UTC
+// (session 0.587 -> 0); the sample is in the spec.
+{
+	const FROZEN = Date.parse("2026-08-29T08:48:54Z");
+	check(
+		"session reset from the probe moment is 09:00 UTC",
+		nextSessionResetMs(FROZEN) === Date.parse("2026-08-29T09:00:00Z"),
+	);
+	check(
+		"weekly reset from the probe moment is Monday 00:00 UTC",
+		nextWeeklyResetMs(FROZEN) === Date.parse("2026-08-31T00:00:00Z"),
+	);
+	// Exactly on a boundary means the window JUST reset: a full window ahead,
+	// never zero.
+	check(
+		"session on a boundary yields a full window ahead",
+		nextSessionResetMs(Date.parse("2026-08-29T09:00:00Z")) ===
+			Date.parse("2026-08-29T14:00:00Z"),
+	);
+	check(
+		"weekly on a Monday boundary yields a full week ahead",
+		nextWeeklyResetMs(Date.parse("2026-08-31T00:00:00Z")) ===
+			Date.parse("2026-09-07T00:00:00Z"),
+	);
+	// REGRESSION GUARD against the misreading in the source note: the session
+	// grid is NOT "00:00/05:00/10:00/15:00/20:00 UTC daily". 24h is not
+	// divisible by 5h, so the grid drifts 4h per UTC day. Sunday reads 05:00
+	// rather than 00:00 because midnight is itself a boundary (see the
+	// on-boundary rule above) — correct, not an off-by-one.
+	const DRIFT = [
+		["2026-08-29", "2026-08-29T04:00:00Z"],
+		["2026-08-30", "2026-08-30T05:00:00Z"],
+		["2026-08-31", "2026-08-31T01:00:00Z"],
+		["2026-09-01", "2026-09-01T02:00:00Z"],
+		["2026-09-02", "2026-09-02T03:00:00Z"],
+		["2026-09-03", "2026-09-03T04:00:00Z"],
+		["2026-09-04", "2026-09-04T05:00:00Z"],
+	];
+	check(
+		"session grid drifts 4h per UTC day, not fixed daily clock marks",
+		DRIFT.every(
+			([day, want]) =>
+				nextSessionResetMs(Date.parse(`${day}T00:00:00Z`)) === Date.parse(want),
+		),
+	);
+	check(
+		"weekly always lands on a Monday at 00:00 UTC",
+		[
+			"2026-08-29T08:48:54Z",
+			"2026-08-31T00:00:01Z",
+			"2026-09-02T13:37:00Z",
+			"2026-09-06T23:59:59Z",
+		].every((probe) => {
+			const r = new Date(nextWeeklyResetMs(Date.parse(probe)));
+			return (
+				r.getUTCDay() === 1 &&
+				r.getUTCHours() === 0 &&
+				r.getUTCMinutes() === 0 &&
+				r.getUTCSeconds() === 0
+			);
+		}),
+	);
+	// A gap always sits inside its own window length. Weekly is probed only
+	// with real timestamps: before the 1970-01-05 anchor the modulo goes
+	// negative, which no real clock reaches (documented in the spec).
+	check(
+		"reset gaps stay within (0, window]",
+		[0, 1, 12_345_678, FROZEN].every((n) => {
+			const gap = nextSessionResetMs(n) - n;
+			return gap > 0 && gap <= 18_000_000;
+		}) &&
+			[FROZEN, FROZEN + 1, Date.parse("2026-09-06T23:59:59Z")].every((n) => {
+				const gap = nextWeeklyResetMs(n) - n;
+				return gap > 0 && gap <= 604_800_000;
+			}),
+	);
+}
+
 // parseOllamaUsage — GET ollama.com/api/usage returns two windows as 0–1
-// fractions CONSUMED and NO reset timestamps (verified live 2026-08-28;
-// feature request ollama/ollama#15132). Labels state the window length.
+// fractions CONSUMED. The endpoint ships NO reset stamps (feature request
+// ollama/ollama#15132), so `endMs` is COMPUTED from the fixed global
+// boundaries; see nextSessionResetMs. The payload below is the live
+// 2026-08-29 response.
+const OLLAMA_NOW = Date.parse("2026-08-29T08:48:54Z");
+const OLLAMA_SESSION_RESET = Date.parse("2026-08-29T09:00:00Z");
+const OLLAMA_WEEKLY_RESET = Date.parse("2026-08-31T00:00:00Z");
+// Percent-remaining is a float: 100 - 0.587 * 100 is 41.300000000000004, so
+// exact equality would fail. formatUsage does the rounding for display.
+const near = (a, b) => Math.abs(a - b) < 1e-9;
 const OLLAMA_USAGE = JSON.stringify({
 	activity: {
 		cost: "0.00000",
 		period: {
 			type: "last_4_weeks",
 			starting_at: "2026-08-03T00:00:00Z",
-			ending_at: "2026-08-28T02:43:18.604731Z",
+			ending_at: "2026-08-29T08:48:50.278665Z",
 		},
 	},
 	limits: {
 		session: {
-			usage: 0.104,
+			usage: 0.587,
 			models: [{ name: "glm-5.3-flash", request_count: 120 }],
 		},
-		weekly: { usage: 0.04, models: [{ name: "glm-5.2", request_count: 82 }] },
+		weekly: { usage: 0.362, models: [{ name: "glm-5.2", request_count: 82 }] },
 	},
 });
 {
-	const q = parseOllamaUsage(OLLAMA_USAGE);
+	const q = parseOllamaUsage(OLLAMA_USAGE, OLLAMA_NOW);
 	check(
-		"ollama live payload -> two labeled windows, remaining flipped",
+		"ollama live payload -> two windows with computed resets",
 		q != null &&
 			q.kind === "windows" &&
 			q.windows.length === 2 &&
-			q.windows[0].remainingPct === 90 &&
-			q.windows[0].endMs === null &&
-			q.windows[0].label === "5h" &&
-			q.windows[1].remainingPct === 96 &&
-			q.windows[1].endMs === null &&
-			q.windows[1].label === "7d",
+			near(q.windows[0].remainingPct, 41.3) &&
+			q.windows[0].endMs === OLLAMA_SESSION_RESET &&
+			near(q.windows[1].remainingPct, 63.8) &&
+			q.windows[1].endMs === OLLAMA_WEEKLY_RESET,
+	);
+	// Precision regression guard: the API sends 3-decimal floats and the parser
+	// used to Math.round them away, so every full-mode reading ended in ".0".
+	// 41.3 must NOT collapse to 41.
+	check(
+		"ollama keeps the API's 0.1% resolution",
+		Math.round(q.windows[0].remainingPct) !== q.windows[0].remainingPct &&
+			formatUsage(q.windows[0].remainingPct) === "41.3%" &&
+			formatUsage(q.windows[1].remainingPct) === "63.8%",
 	);
 	check(
 		"ollama usage 0 -> 100 remaining",
@@ -957,6 +1040,7 @@ const OLLAMA_USAGE = JSON.stringify({
 			JSON.stringify({
 				limits: { session: { usage: 0 }, weekly: { usage: 0 } },
 			}),
+			OLLAMA_NOW,
 		).windows[0].remainingPct === 100,
 	);
 	check(
@@ -965,6 +1049,7 @@ const OLLAMA_USAGE = JSON.stringify({
 			JSON.stringify({
 				limits: { session: { usage: 1 }, weekly: { usage: 1 } },
 			}),
+			OLLAMA_NOW,
 		).windows[1].remainingPct === 0,
 	);
 	check(
@@ -973,22 +1058,26 @@ const OLLAMA_USAGE = JSON.stringify({
 			JSON.stringify({
 				limits: { session: { usage: 1.5 }, weekly: { usage: 0.2 } },
 			}),
+			OLLAMA_NOW,
 		).windows[0].remainingPct === 0,
 	);
 	check(
 		"ollama missing session window -> null",
-		parseOllamaUsage(JSON.stringify({ limits: { weekly: { usage: 0.2 } } })) ===
-			null,
+		parseOllamaUsage(
+			JSON.stringify({ limits: { weekly: { usage: 0.2 } } }),
+			OLLAMA_NOW,
+		) === null,
 	);
 	check(
 		"ollama missing weekly window -> null",
 		parseOllamaUsage(
 			JSON.stringify({ limits: { session: { usage: 0.2 } } }),
+			OLLAMA_NOW,
 		) === null,
 	);
 	check(
 		"ollama missing limits -> null",
-		parseOllamaUsage(JSON.stringify({ activity: {} })) === null,
+		parseOllamaUsage(JSON.stringify({ activity: {} }), OLLAMA_NOW) === null,
 	);
 	check(
 		"ollama string fraction -> null",
@@ -996,19 +1085,24 @@ const OLLAMA_USAGE = JSON.stringify({
 			JSON.stringify({
 				limits: { session: { usage: "0.1" }, weekly: { usage: 0.2 } },
 			}),
+			OLLAMA_NOW,
 		) === null,
 	);
 	check(
 		"ollama malformed json -> null",
-		parseOllamaUsage("{not json") === null,
+		parseOllamaUsage("{not json", OLLAMA_NOW) === null,
 	);
 	check(
 		"ollama tolerates absent models/activity",
-		parseOllamaUsage(
-			JSON.stringify({
-				limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } },
-			}),
-		)?.windows[0].remainingPct === 90,
+		near(
+			parseOllamaUsage(
+				JSON.stringify({
+					limits: { session: { usage: 0.587 }, weekly: { usage: 0.362 } },
+				}),
+				OLLAMA_NOW,
+			)?.windows[0].remainingPct,
+			41.3,
+		),
 	);
 }
 
@@ -1054,11 +1148,13 @@ for (const { label, read, valid, okCheck } of [
 		okCheck: (q) => q.kind === "credit" && q.balances[0].amount === 4.28,
 	},
 	// Display labels drop "-cloud": the bar renders "ollama auth failed".
+	// The clock is frozen here so the sweep stays deterministic.
 	{
 		label: "ollama",
-		read: readOllamaFetch,
+		read: (status, body) => readOllamaFetch(status, body, OLLAMA_NOW),
 		valid: OLLAMA_USAGE,
-		okCheck: (q) => q.kind === "windows" && q.windows[0].remainingPct === 90,
+		okCheck: (q) =>
+			q.kind === "windows" && near(q.windows[0].remainingPct, 41.3),
 	},
 ]) {
 	check(

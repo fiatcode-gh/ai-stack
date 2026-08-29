@@ -92,9 +92,14 @@ Alongside the skills, pi/ carries the harness glue:
   argv, env, or disk. On a `deepseek` model, the account's remaining credit
   from `api.deepseek.com/user/balance` — a dollar balance (`$4.28`), keyed
   from the same `auth.json` store. On an `ollama-cloud` model, the account's
-  session and weekly usage from `ollama.com/api/usage` — two labeled windows
-  (`5h 90% | 7d 96%`; the labels state the window length because the
-  endpoint exposes no reset timestamps), keyed from the same store.
+  session and weekly usage from `ollama.com/api/usage` — two windows with
+  reset countdowns (`41.3% 10m | 63.8% 1d15h10m`), keyed from the same
+  store. That endpoint ships no reset timestamps, so the countdowns are
+  computed locally from Ollama's fixed global boundaries: the session
+  window is a 5-hour grid counted from the Unix epoch (it drifts 4h per UTC
+  day — it is not a fixed daily clock time), and the weekly window resets
+  Monday 00:00 UTC. Confirmed live 2026-08-29; undocumented, so it can
+  change without notice.
   Credentials come from `auth.json` under
   `$PI_AUTH_DIR`,
   else `~/.pi/agent/` — i.e. whatever `pi /login` stored; never from an
@@ -102,20 +107,21 @@ Alongside the skills, pi/ carries the harness glue:
   no usage segments at all;
   this repo's `settings.example.json` sets `defaultProvider` to
   `openai-codex`, while the live `~/.pi/agent/settings.json` uses `deepseek`.
-  Percentages are always **remaining** — Codex reports _consumed_, so its
-  numbers are inverted at the reader boundary (and Codex's reset epoch
-  converts seconds → ms). DeepSeek reports no percentage at all, only a
-  balance. Faults
+  Percentages are always **remaining** — Codex and Ollama both report
+  _consumed_, so their numbers are inverted at the reader boundary (and
+  Codex's reset epoch converts seconds → ms). DeepSeek reports no percentage
+  at all, only a balance. Faults
   name their own fix instead of rendering an empty gap (`codex login missing`,
   `codex token expired`, `codex auth failed`, `curl missing`,
-  `deepseek key missing`, `deepseek auth failed`),
+  `deepseek key missing`, `deepseek auth failed`, `ollama key missing`,
+  `ollama auth failed`),
   and a transient failure — including a Cloudflare
   challenge — keeps the last known values behind a `~`. Degrades full →
   compact → two lines as the terminal narrows, never dropping a segment. The
   stats row shows session token totals with the cache-hit rate as a session
   average plus the current turn — `CH72.0% (turn 90.0%)`, compact `CH72% T90%`;
   the turn rate accumulates per user request and resets on the next one.
-  pi-specific because both quota sources are, so it lives here — not in
+  pi-specific because all three quota sources are, so it lives here — not in
   the shared doctrine.
 
 - **`extensions/thinking-collapse.ts`** — keeps thinking readable while it

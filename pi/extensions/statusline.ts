@@ -8,9 +8,11 @@
  * usage quotas that follow the active model: Codex Plus plan usage via a
  * `curl` poll of the usage endpoint on an `openai-codex` model, DeepSeek
  * credit balance via HTTP on a `deepseek` model, Ollama Cloud session/weekly
- * usage via HTTP on an `ollama-cloud` model (period labels `5h`/`7d` — the
- * endpoint exposes no reset timestamps), and no right-hand group on
- * any other provider. All quota sources share one 120s poll (POLL_MS).
+ * usage via HTTP on an `ollama-cloud` model (that endpoint ships no reset
+ * stamps, so the countdowns are computed from Ollama's fixed global
+ * boundaries — a 5h grid counted from the epoch, and Monday 00:00 UTC),
+ * and no right-hand group on any other provider. All quota sources share
+ * one 120s poll (POLL_MS).
  * Single line, left/right justified; degrades full -> compact -> two lines as
  * the terminal narrows, never dropping a segment. The stats row shows session
  * token totals plus the cache-hit rate as a session average and per current
@@ -186,10 +188,6 @@ export function parseNumstat(stdout: string): {
 export interface QuotaWindow {
 	remainingPct: number;
 	endMs: number | null;
-	/** Window length label ("5h" | "7d") for providers that expose no reset
-	 * timestamp — rendered beside the percentage so two unlabeled gauges
-	 * cannot be confused. Absent on codex, which renders as before. */
-	label?: string;
 }
 
 /** One currency's remaining balance, as reported by the provider. */
@@ -381,37 +379,92 @@ export function parseDeepseekBalance(json: string): Quota | null {
 	}
 }
 
+/** Ollama's session window: a fixed 5-hour grid counted from the Unix epoch. */
+const SESSION_WINDOW_MS = 18_000_000;
+/** Ollama's weekly window: 7 days anchored to Monday 00:00 UTC. */
+const WEEKLY_WINDOW_MS = 604_800_000;
 /**
- * Parse `GET ollama.com/api/usage`; null on any fault.
- *
- * Ollama reports two windows as 0–1 fractions CONSUMED (`usage`), flipped
- * to percent REMAINING with `100 -`, like every windows provider. Both
- * windows are required: the endpoint has always sent the pair, and a
- * payload missing one is shape drift better caught as transient than
- * half-rendered. Verified live 2026-08-28 — and the endpoint exposes NO
- * reset timestamps (open feature request ollama/ollama#15132), so `endMs`
- * is null and the renderer drops the countdown; the labels ("5h"/"7d")
- * state the window length instead. `models[]` request counts and the
- * 4-week `activity` block are tolerated and ignored: the gauge is the two
- * percentages, nothing else. `remainingPct` clamps to 0–100 so an API
- * drift past 1.0 cannot render a negative gauge.
+ * The Unix epoch (1970-01-01) fell on a THURSDAY, so a bare
+ * `now % WEEKLY_WINDOW_MS` anchors the week to Thursday. Shifting by four days
+ * moves the anchor to Monday, which is where Ollama resets.
  */
-export function parseOllamaUsage(json: string): Quota | null {
+const WEEKLY_ANCHOR_MS = 345_600_000;
+
+/**
+ * Next Ollama session reset, epoch ms.
+ *
+ * Ollama's session quota is a FIXED GLOBAL 5-hour bucket, identical for every
+ * account — not a rolling window anchored at the account's first request. That
+ * is what makes an honest countdown possible with no persisted state and no API
+ * support: the boundary is a pure function of the clock, so a restart cannot
+ * desynchronise it. Confirmed live 2026-08-29 by sampling `/api/usage` across a
+ * predicted boundary (session usage 0.587 held for eleven minutes, then read 0
+ * in the first sample after 09:00 UTC).
+ *
+ * The grid is counted from the EPOCH, not from UTC midnight. 24h is not
+ * divisible by 5h, so the boundaries drift four hours per UTC day and land on
+ * 00:00/05:00/10:00/15:00/20:00 only once every five days — so reading the rule
+ * as fixed daily clock times is wrong on four days out of every five. The
+ * `DRIFT` table in the tests pins this.
+ *
+ * A `nowMs` sitting exactly on a boundary yields a FULL window ahead rather
+ * than zero — the window has just reset.
+ */
+export function nextSessionResetMs(nowMs: number): number {
+	return nowMs + (SESSION_WINDOW_MS - (nowMs % SESSION_WINDOW_MS));
+}
+
+/**
+ * Next Ollama weekly reset, epoch ms — every 7 days at Monday 00:00 UTC.
+ *
+ * 604800s is exactly seven days, so once the anchor is on a Monday it never
+ * drifts. Assumes `nowMs` is at or after the 1970-01-05 anchor: below it the
+ * shifted modulo goes negative and the answer lands a week late (still a Monday,
+ * just the wrong one — `nextWeeklyResetMs(0)` gives 1970-01-12). Every real
+ * clock is past the anchor, so this is a precondition, not a guard.
+ */
+export function nextWeeklyResetMs(nowMs: number): number {
+	return (
+		nowMs + (WEEKLY_WINDOW_MS - ((nowMs - WEEKLY_ANCHOR_MS) % WEEKLY_WINDOW_MS))
+	);
+}
+
+/**
+ * Parse `GET ollama.com/api/usage` as of `nowMs`; null on any fault.
+ *
+ * Ollama reports two windows as 0–1 fractions CONSUMED (`usage`), flipped to
+ * percent REMAINING with `100 -`, like every windows provider. The fraction
+ * carries three decimals (0.1 percentage-point resolution) and is stored
+ * UNROUNDED — `formatUsage` decides the displayed precision, exactly as it does
+ * for codex. Rounding here made every full-mode reading end in ".0". The clamp
+ * stays: an API drift past 1.0 must not render a negative gauge.
+ *
+ * The endpoint exposes no reset timestamps (open feature request
+ * ollama/ollama#15132), so `endMs` is COMPUTED from the fixed global boundaries
+ * — see `nextSessionResetMs`. `nowMs` is a parameter rather than a `Date.now()`
+ * call so this stays pure and testable under a frozen clock.
+ *
+ * Both windows are required: the endpoint has always sent the pair, and a
+ * payload missing one is shape drift better caught as transient than
+ * half-rendered. `models[]` request counts and the 4-week `activity` block are
+ * tolerated and ignored — `activity.period` describes the billing period, not
+ * either usage window.
+ */
+export function parseOllamaUsage(json: string, nowMs: number): Quota | null {
 	try {
 		const limits = JSON.parse(json)?.limits;
 		if (!limits || typeof limits !== "object") return null;
-		const window = (usage: unknown, label: string): QuotaWindow | null => {
+		const window = (usage: unknown, endMs: number): QuotaWindow | null => {
 			const used = finiteNumber(usage);
 			if (used === null) return null;
 			return {
-				remainingPct: 100 - Math.min(Math.max(Math.round(used * 100), 0), 100),
-				endMs: null,
-				label,
+				remainingPct: 100 - Math.min(Math.max(used * 100, 0), 100),
+				endMs,
 			};
 		};
-		const session = window(limits.session?.usage, "5h");
+		const session = window(limits.session?.usage, nextSessionResetMs(nowMs));
 		if (!session) return null;
-		const weekly = window(limits.weekly?.usage, "7d");
+		const weekly = window(limits.weekly?.usage, nextWeeklyResetMs(nowMs));
 		if (!weekly) return null;
 		return { kind: "windows", windows: [session, weekly] };
 	} catch {
@@ -434,15 +487,25 @@ export function readOllamaKey(
 	return readAuthKey(env, readFile, "ollama-cloud");
 }
 
-/** Classify an ollama usage HTTP attempt — see `classifyProviderFetch`. */
+/**
+ * Classify an ollama usage HTTP attempt as of `nowMs` — see
+ * `classifyProviderFetch`. The clock is closed over rather than added to that
+ * shared signature, which every other provider uses unchanged.
+ */
 export function readOllamaFetch(
 	status: number | null,
 	body: string,
+	nowMs: number,
 ): QuotaFetch {
-	return classifyProviderFetch(status, body, parseOllamaUsage, {
-		full: "ollama auth failed",
-		compact: "ollama auth",
-	});
+	return classifyProviderFetch(
+		status,
+		body,
+		(j) => parseOllamaUsage(j, nowMs),
+		{
+			full: "ollama auth failed",
+			compact: "ollama auth",
+		},
+	);
 }
 
 /** No deepseek credential in auth.json — raised by the dispatcher before any HTTP call. */
@@ -767,18 +830,12 @@ export function buildGroups(s: Snapshot): {
 				? [{ text: "~", color: COLORS.stale }, ...balances]
 				: balances;
 		}
-		// A window renders as label (when present, quiet metadata) -> gauge ->
-		// countdown. A label without a reset stamp is the ollama shape: the
-		// label states the window LENGTH because no timestamp exists (the
-		// renderer drops the countdown exactly as for any endMs-less window).
+		// A window renders gauge -> countdown. `endMs` is null only when a
+		// provider omits the stamp (codex may); ollama always computes one.
 		const window = (w: QuotaWindow): Token[] => {
-			const out: Token[] = w.label
-				? [{ text: w.label, color: COLORS.resetTimer }, sep(" ")]
-				: [];
-			out.push({
-				text: formatUsage(w.remainingPct, compact),
-				color: COLORS.usage,
-			});
+			const out: Token[] = [
+				{ text: formatUsage(w.remainingPct, compact), color: COLORS.usage },
+			];
 			if (w.endMs !== null)
 				out.push(sep(" "), {
 					text: compactDuration(w.endMs - s.now),
@@ -1023,12 +1080,14 @@ export default async function (pi: ExtensionAPI, deps?: StatuslineDeps) {
 			readDeepseekFetch,
 		);
 
+	// Date.now() is read at classify time, i.e. when the reading was actually
+	// taken, which is what the countdown must be anchored to.
 	const fetchOllama = () =>
 		fetchProviderQuota(
 			QUOTA_HTTP["ollama-cloud"],
 			readOllamaKey,
 			OLLAMA_NO_KEY,
-			readOllamaFetch,
+			(status, body) => readOllamaFetch(status, body, Date.now()),
 		);
 
 	// Codex usage rides a curl child process because Cloudflare accepts curl's

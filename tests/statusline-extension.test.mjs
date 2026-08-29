@@ -620,9 +620,10 @@ check("default export is a function", typeof statusline === "function");
 }
 
 // ---- ollama-cloud dispatch: the shared poll fetches /api/usage and the
-// bar renders labeled windows. Fetch is stubbed and the credential store
-// points at a fixture dir, so the test never touches the real auth.json
-// or the network.
+// bar renders gauge + computed countdown. Fetch is stubbed and the
+// credential store points at a fixture dir, so the test never touches the
+// real auth.json or the network. The countdown is computed from the LIVE
+// clock, so assert its SHAPE, not a fixed string.
 {
 	const h = await makeHarness();
 	const footer = await h.startSession();
@@ -641,7 +642,7 @@ check("default export is a function", typeof statusline === "function");
 		status: 200,
 		text: async () =>
 			JSON.stringify({
-				limits: { session: { usage: 0.104 }, weekly: { usage: 0.04 } },
+				limits: { session: { usage: 0.587 }, weekly: { usage: 0.362 } },
 			}),
 	});
 	try {
@@ -654,8 +655,8 @@ check("default export is a function", typeof statusline === "function");
 		});
 		const lines = footer.render(160);
 		check(
-			"model_select to ollama-cloud renders labeled usage windows",
-			lines.some((l) => l.includes("5h 90.0% | 7d 96.0%")),
+			"model_select to ollama-cloud renders both gauges with countdowns",
+			lines.some((l) => /41\.3% \d+[dhm]/.test(l) && /63\.8% \d+[dhm]/.test(l)),
 		);
 		// A provider with no quota source clears the group instead of riding
 		// ollama's numbers (existing behavior, now over the ollama branch).
@@ -664,7 +665,7 @@ check("default export is a function", typeof statusline === "function");
 		});
 		check(
 			"model_select away from ollama clears the gauges",
-			!footer.render(160).some((l) => l.includes("5h")),
+			!footer.render(160).some((l) => l.includes("41.3%")),
 		);
 	} finally {
 		globalThis.fetch = realFetch;
