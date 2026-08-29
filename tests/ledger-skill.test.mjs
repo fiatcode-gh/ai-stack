@@ -232,6 +232,14 @@ check(
 	"build prompt reference restates the dispatch checklist",
 	buildPromptCollapsed.includes("ask the user which harness runs this worker"),
 );
+check(
+	"SKILL.md phase-5 row orders both references read before writing",
+	collapse(text).includes("Read both references before writing the prompt"),
+);
+check(
+	"build prompt reference orders the protocol read in full",
+	buildPromptCollapsed.includes("read it in full before writing the prompt"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
