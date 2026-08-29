@@ -70,6 +70,14 @@ Worth recording as a ledger decision when it applies: an unattended build
 session acts without prompting its user, so creating one pre-approves a whole
 session's worth of writes in a single gesture.
 
+**The worker's harness is the user's choice, made at each dispatch.** Any
+harness can run the build session — the artifacts the architect prepares are
+identical either way. So the architect asks which harness runs this worker,
+or offers the known options, and only then hands over the matching launch
+gesture. A launch command found in the epic's records is a history of past
+choices, never policy: restating it as the only gesture silently pins the
+epic to one harness.
+
 ## Mid-flight questions (worker ↔ architect)
 
 The worker appends the question to `worker.md`, then waits with a bounded
@@ -103,6 +111,15 @@ and stops. The architect learns of it from its interleaved checks, from an
 idle-wake upgrade where one exists, or from the user saying so. The report is
 on disk unconditionally, so a wave can finish while nobody is listening and
 lose nothing.
+
+## Epics that predate this protocol
+
+An epic whose ledger was bootstrapped before this protocol keeps its closed
+units as recorded — history is not rewritten. Every newly dispatched unit
+uses the mailbox. In particular, never copy a reply contract forward from an
+old build prompt: "reply to the sender of your kickoff" and session-name
+addressing belong to one harness's upgrades reference, and a worker told to
+use them on the floor answers into a dead address.
 
 ## What the channel does not carry
 

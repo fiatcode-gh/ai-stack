@@ -106,9 +106,10 @@ session knows what it is walking into before it reads anything else.
 
 ## The operating model — hard-won, do not re-derive
 
-The per-story loop, the build-session launch command, verification duties, merge
-and push policy, subagent policy. Everything a new session would otherwise
-rediscover by getting it wrong once.
+The per-story loop, the launch gesture per harness used so far — recorded as
+options, because the user picks the worker's harness at each dispatch —
+verification duties, merge and push policy, subagent policy. Everything a new
+session would otherwise rediscover by getting it wrong once.
 
 ## Standing cautions
 

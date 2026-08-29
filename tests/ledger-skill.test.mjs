@@ -172,6 +172,18 @@ check(
 	proto.includes("one single-writer file per side"),
 );
 check("protocol has the bounded poll", proto.includes("-nt"));
+check(
+	"protocol makes the worker's harness a per-dispatch choice",
+	proto.includes("the user's choice, made at each dispatch"),
+);
+check(
+	"protocol demotes recorded launch commands to history",
+	proto.includes("a history of past choices, never policy"),
+);
+check(
+	"protocol carries the pre-protocol epic migration clause",
+	proto.includes("Epics that predate this protocol"),
+);
 
 // 8. Upgrades-reference content pins.
 const up = collapse(readFileSync(upPath, "utf8"));
