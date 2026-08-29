@@ -7,7 +7,8 @@
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/statusline.ts",
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/flow-skills.ts",
-		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/thinking-collapse.ts"
+		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/thinking-collapse.ts",
+		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/normalize-tool-args.ts"
 	],
 	"skills": ["~/Development/Projects/fiatcode/ai-stack/shared/skills"],
 	"packages": [
