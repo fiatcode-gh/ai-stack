@@ -1,6 +1,6 @@
 # The user's writing voice — weft graph register
 
-Shared across the weft skill set — the real file lives under journal-update's `references/` and is symlinked into the siblings. It applies to journal entries and pages alike. Recent graph entries are ground truth — recalibrate against them every time.
+Shared across the weft skill set — the real file lives under journal-update's `references/` and is symlinked into the siblings. It applies to journal entries and pages alike. Recent graph entries are ground truth — recalibrate against them every time. Where old entries and these rules disagree, these rules win.
 
 ## Purpose
 
@@ -27,7 +27,7 @@ Examples, verbatim from the graph:
 - DONE [show status + leadership role symbols](https://app.clickup.com/t/868jdf270) in [[Fruit Tracker]] tree view
 ```
 
-- The headline is one breath, about 30 words: what shipped, where, one link. Everything else goes below.
+- The headline is one breath, about 30 words: what shipped, where, one link. Everything else goes below. No verification evidence in the headline either — the PR and the commit carry it.
 - Verb rule: when the link text is itself an action, add no verb; when it is a noun, add one (`shipped`, `fix`, `deploy`). Keep the verb when unsure.
 - Work that did not win leads with `attempt` / `investigate` / `try` — the verb carries the truth. Don't dress an attempt up as a win.
 
