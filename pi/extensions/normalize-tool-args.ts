@@ -25,15 +25,19 @@
  * before the tool runs. This environment is POSIX-only, so that trade-off
  * costs nothing in practice; a `printf '\r'` escape in a bash command is two
  * ordinary characters (backslash, r) and is unaffected — only an actual CR
- * byte inside a string argument is touched.
+ * byte inside a string argument is touched. The same applies to the `edit`
+ * tool one symptom over: tool results are untouched, so a model editing a
+ * genuinely CRLF file echoes real CR bytes into `oldText`, this strips them,
+ * and the edit fails to match — a loud failure rather than a silent
+ * conversion.
  *
  * Cut: no per-model or per-provider gating (CR in tool arguments has no
  * legitimate use here); no UI surface; tool *results* and assistant text are
  * not touched, arguments only.
  *
- * harness-bound: registers on pi's tool_call extension event, whose
- * event.input is pi-specific and mutable before the tool executes — no
- * other harness in this repo exposes an equivalent hook.
+ * harness-bound: guards a glm-5.3-flash / ollama-cloud artifact that only
+ * pi routes to in this setup, through pi's tool_call extension event; the
+ * claude tier's hooks are shell scripts and cannot load a TypeScript module.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -44,30 +48,30 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  * this function only rewrites strings reachable as a property or element of
  * something else. Non-string, non-container leaves (numbers, booleans, null,
  * undefined) are left untouched. Returns the number of strings changed.
+ *
+ * Recursion is unbounded and a throw here blocks the tool (pi treats
+ * tool_call errors as fail-safe blocks); both are acceptable because tool
+ * arguments are JSON-decoded values — acyclic and of bounded depth.
  */
 export function stripCarriageReturns(value: unknown): number {
 	let count = 0;
 
-	function walk(container: Record<PropertyKey, unknown> | unknown[]): void {
-		const keys = Array.isArray(container)
-			? container.keys()
-			: Object.keys(container);
-		for (const key of keys) {
-			const v = (container as Record<PropertyKey, unknown>)[key as never];
+	function walk(container: Record<PropertyKey, unknown>): void {
+		for (const key of Object.keys(container)) {
+			const v = container[key];
 			if (typeof v === "string") {
 				if (v.includes("\r")) {
-					(container as Record<PropertyKey, unknown>)[key as never] =
-						v.replace(/\r/g, "");
+					container[key] = v.replace(/\r/g, "");
 					count++;
 				}
 			} else if (v !== null && typeof v === "object") {
-				walk(v as Record<PropertyKey, unknown> | unknown[]);
+				walk(v as Record<PropertyKey, unknown>);
 			}
 		}
 	}
 
 	if (value !== null && typeof value === "object") {
-		walk(value as Record<PropertyKey, unknown> | unknown[]);
+		walk(value as Record<PropertyKey, unknown>);
 	}
 
 	return count;

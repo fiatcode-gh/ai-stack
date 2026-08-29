@@ -46,6 +46,24 @@ function check(name, cond) {
 	check("nested: null untouched", input.q[0].nil === null);
 }
 
+// Top-level array: Object.keys covers arrays too (string indices assign
+// correctly), so a bare array container is walked the same as an object.
+{
+	const a = ["a\rb", "c"];
+	const count = stripCarriageReturns(a);
+	check(
+		"top-level array: count 1, a[0] cleaned, a[1] untouched",
+		count === 1 && a[0] === "ab" && a[1] === "c",
+	);
+}
+
+// Bare string: documented no-op. A string primitive cannot be mutated in
+// place, so a top-level string argument passes through unchanged.
+{
+	const count = stripCarriageReturns("x\ry");
+	check("bare string: no-op, count is 0", count === 0);
+}
+
 // Clean input reports zero changes; idempotence on a second pass.
 {
 	const input = { a: "clean", b: ["also clean"], c: 1, d: null };

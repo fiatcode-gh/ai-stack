@@ -171,6 +171,22 @@ Alongside the skills, pi/ carries the harness glue:
   > blank-line patterns and every frame of a streaming pathological block — and
   > skips when pi is not installed.
 
+- **`extensions/normalize-tool-args.ts`** — strips every carriage-return byte
+  (`\r`) from every string in a tool call's arguments before the tool
+  executes, on pi's `tool_call` extension event. glm-5.3-flash on
+  ollama-cloud intermittently emits `\r` inside tool-call arguments; two
+  failures on 2026-08-29 traced to it — `\r` interleaved into ledger prose
+  written through edit/bash arguments corrupted a ledger file, and an
+  ask_user_question call whose option strings were saturated with `\r`
+  rendered but could not be answered. Trade-off, accepted: a deliberately
+  CRLF-encoded file written through the `write` tool loses its CRs, because
+  the string argument is normalized before the tool runs — this environment
+  is POSIX-only, so it costs nothing in practice. The same applies to the
+  `edit` tool one symptom over: tool results are untouched, so a model
+  editing a genuinely CRLF file echoes real CR bytes into `oldText`, this
+  strips them, and the edit fails to match rather than silently losing its
+  CRs.
+
 - **`agents/Explore.md`** — overrides tintinweb's built-in `Explore` search
   agent in order to **remove** its `model:`, not to set one. The built-in pins
   `anthropic/claude-haiku-4-5`, which resolves on no provider authenticated here
@@ -202,9 +218,9 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   retired (see the top-level [README](../README.md#shared-skills)
   for why).
 - **`extensions`** — `ai-memory.ts` + `model-ladder.ts` + `statusline.ts` +
-  `flow-skills.ts` + `thinking-collapse.ts` (the
+  `flow-skills.ts` + `thinking-collapse.ts` + `normalize-tool-args.ts` (the
   workflow layer: the `flow-using-skills` bootstrap injection, plus the
-  thinking fold).
+  thinking fold, plus the tool-args CR stripper).
 - **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
   `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
   `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
