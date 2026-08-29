@@ -219,6 +219,19 @@ check(
 	"SKILL.md mentions harness-upgrades.md (conditional pointer)",
 	text.includes("harness-upgrades.md"),
 );
+const buildPromptCollapsed = collapse(buildPrompt);
+check(
+	"SKILL.md phase-5 row carries the per-dispatch harness question",
+	collapse(text).includes("asked per dispatch"),
+);
+check(
+	"build prompt reference forbids templating the channel from an old prompt",
+	buildPromptCollapsed.includes("not the template for the channel"),
+);
+check(
+	"build prompt reference restates the dispatch checklist",
+	buildPromptCollapsed.includes("ask the user which harness runs this worker"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

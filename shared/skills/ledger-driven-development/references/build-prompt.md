@@ -7,6 +7,14 @@ thing the build session reads before it starts writing code.
 
 Every build prompt carries these sections. The order works; keep it.
 
+🔴 **A previous unit's prompt is not the template for the channel.** Use an
+old prompt as a format example only for its project-shaped sections — traps,
+mutation table, verification block. Its dispatch and reply sections may
+predate the mailbox protocol and carry a dead reply contract, and copying
+them forward is exactly how a retired ritual propagates into new units. The
+channel text comes from `references/handoff-protocol.md` — read it in full
+before writing the prompt.
+
 1. **The worktree path, and whether it already exists.** Say explicitly
    "**already created — do NOT create it**" or "**create it**". Ambiguity here
    costs real time.
@@ -128,8 +136,19 @@ boundary in the skill.
 
 The channel mechanics — mailbox layout, entry format, the pointer prompt the
 user pastes, the worker's bounded poll, the timeout branch — are in
-`references/handoff-protocol.md`. Follow them exactly. What follows is what
-the *prompt* must say about the channel.
+`references/handoff-protocol.md`. Follow them exactly.
+
+The dispatch itself, restated because a pointer is not enough:
+
+1. **Every dispatch, before any launch gesture changes hands, ask the user
+   which harness runs this worker.** A gesture from the epic's records is
+   one option to offer, never the answer.
+2. **Create `handoff/<unit>/`** beside the ledger and append the dispatch
+   note as entry 1 of `architect.md` — even in an epic whose older units
+   used another channel shape.
+3. **Hand over the pointer prompt and the launch gesture the user chose.**
+
+What follows is what the *prompt* must say about the channel.
 
 🔴 **Printing is not replying.** A worker's ordinary output is invisible to
 the architect — answering in its own transcript reaches nobody. Every build
