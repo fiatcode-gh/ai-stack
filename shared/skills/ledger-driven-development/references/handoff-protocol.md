@@ -66,10 +66,6 @@ pointer prompt to paste as the worker's first message:
 > `<handoff directory>`: append entries to `worker.md`, read answers from
 > `architect.md`. Your ordinary printed output reaches nobody.
 
-Worth recording as a ledger decision when it applies: an unattended build
-session acts without prompting its user, so creating one pre-approves a whole
-session's worth of writes in a single gesture.
-
 **The worker's harness is the user's choice, made at each dispatch.** Any
 harness can run the build session — the artifacts the architect prepares are
 identical either way. So the architect asks which harness runs this worker,
@@ -77,6 +73,10 @@ or offers the known options, and only then hands over the matching launch
 gesture. A launch command found in the epic's records is a history of past
 choices, never policy: restating it as the only gesture silently pins the
 epic to one harness.
+
+Worth recording as a ledger decision when it applies: an unattended build
+session acts without prompting its user, so creating one pre-approves a whole
+session's worth of writes in a single gesture.
 
 ## Mid-flight questions (worker ↔ architect)
 

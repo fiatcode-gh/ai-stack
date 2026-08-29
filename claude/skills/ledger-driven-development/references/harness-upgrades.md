@@ -11,8 +11,10 @@ the message. The mailbox is the record; the live message is the doorbell.
 **The session's name is the branch name.** That is the whole binding
 mechanism; there is no token.
 
-1. The architect prepares the worktree, spec, build prompt and mailbox, then
-   stops and tells the user the exact command to run:
+1. Once the user has chosen Claude Code for this worker (the harness choice
+   is per dispatch — see the protocol), the architect prepares the worktree,
+   spec, build prompt and mailbox, then stops and tells the user the exact
+   command to run:
 
        cd <worktree> && claude -n <branch> --bg
 

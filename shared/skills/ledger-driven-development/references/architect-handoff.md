@@ -106,10 +106,11 @@ session knows what it is walking into before it reads anything else.
 
 ## The operating model — hard-won, do not re-derive
 
-The per-story loop, the launch gesture per harness used so far — recorded as
-options, because the user picks the worker's harness at each dispatch —
+The per-story loop, the launch gesture for each harness used so far,
 verification duties, merge and push policy, subagent policy. Everything a new
-session would otherwise rediscover by getting it wrong once.
+session would otherwise rediscover by getting it wrong once. Record the launch
+gestures as options, never as the ritual — the user picks the worker's harness
+at each dispatch.
 
 ## Standing cautions
 
