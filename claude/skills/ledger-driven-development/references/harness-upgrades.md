@@ -22,6 +22,8 @@ mechanism; there is no token.
    authorization, exactly as in the floor protocol.
 3. The architect lists peer sessions, finds the row whose name is the branch,
    and sends it the same pointer prompt the user would otherwise paste.
+4. The architect starts the standing mailbox watch (below). Starting it is
+   part of the dispatch, not an option to remember later.
 
 **Address it as `name [ref]`, not the bare name.** A first cross-session send
 to a bare name is refused with a confirmation prompt naming the ref — read the
@@ -46,16 +48,21 @@ through the handoff directory, so when dispatching live, append one clause to
 it: "You may also message me directly in reply — the mailbox stays the
 record." Without that clause an obedient worker never replies live.
 
-## Idle wake: the background mailbox watch
+## Idle wake: the standing mailbox watch
 
-While a build is out, the architect can start a background shell watch so an
-idle session wakes when mail arrives, instead of relying only on interleaved
-checks or the user:
+While any unit is open, a background shell watch is standing, so an idle
+architect wakes when mail arrives instead of relying only on interleaved
+checks or the user. One watch covers every open unit — watch the `handoff/`
+tree, not one file per worker:
 
-    # Bash tool with run_in_background: true, from the unit's handoff dir
+    # Bash tool with run_in_background: true, from the ledger home
     touch .architect-last-read
-    timeout 3600 sh -c 'until [ worker.md -nt .architect-last-read ]; do sleep 30; done'
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
 
-When the command exits, the harness re-invokes the session: read the mailbox,
-stamp, answer, and restart the watch if the unit is still open. Exit 124 is a
-quiet hour, which is normal for a long build — just restart it.
+When the command exits, the harness re-invokes the session: read whichever
+mailbox moved, answer, stamp, and restart the watch. Exit 124 is a quiet hour,
+which is normal for a long build — restart it too. **The restart rule is the
+whole practice**: a watch that silently expired is worse than none, because
+the architect believes it is covered. Stop restarting only when no unit is
+open. While the architect is actively working the watch is redundant, and
+that is fine — its value is entirely the idle window.
