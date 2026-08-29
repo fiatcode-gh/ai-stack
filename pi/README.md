@@ -329,3 +329,11 @@ extension is a third-party dependency, so the floor (turn-start checks, the
 worker's poll timeout, the user's poke) remains the behavior to fall back to
 when it is absent. Tell the architect once per epic to use the watch; it
 records the practice in the epic's operating model.
+
+**Launching a pi worker session** needs no machinery at all: open a terminal,
+`cd` into the unit's worktree, run `pi`, and paste the pointer prompt as the
+first message. No tmux, no detachment — the mailbox carries the conversation,
+so an ordinary interactive session is the whole gesture. (Pi's README lines
+"No background bash. Use tmux" and "spawn pi instances via tmux" describe the
+agent's shell tool and sub-agent patterns, not how a user starts a worker —
+an architect quoting them at dispatch is misreading them.)

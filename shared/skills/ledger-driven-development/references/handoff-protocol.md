@@ -74,6 +74,18 @@ gesture. A launch command found in the epic's records is a history of past
 choices, never policy: restating it as the only gesture silently pins the
 epic to one harness.
 
+Two rules for that ask, both learned in the field:
+
+- **Options carry plain harness names only.** The launch gesture goes in
+  prose after the choice, never inside a structured question's option
+  labels — command strings embedded in options have broken more than one
+  asking interface.
+- **No background mode is required.** Any ordinary interactive session the
+  user opens is a valid worker, because the mailbox — not a live channel —
+  carries the conversation. Detached or background session modes are
+  upgrade territory; do not derive one from another harness's habits or
+  from documentation about a harness's internal tools.
+
 Worth recording as a ledger decision when it applies: an unattended build
 session acts without prompting its user, so creating one pre-approves a whole
 session's worth of writes in a single gesture.

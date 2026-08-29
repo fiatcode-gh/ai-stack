@@ -240,6 +240,14 @@ check(
 	"build prompt reference orders the protocol read in full",
 	buildPromptCollapsed.includes("read it in full before writing the prompt"),
 );
+check(
+	"protocol keeps launch commands out of structured ask options",
+	proto.includes("Options carry plain harness names only"),
+);
+check(
+	"protocol states no background mode is required on the floor",
+	proto.includes("No background mode is required"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);

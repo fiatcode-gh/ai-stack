@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-29, third, after field trial 4):** two dispatch-time
+> findings. (1) The architect embedded launch-command strings in the
+> structured harness question's options; the worker-harness ask rendered
+> broken (a model-level carriage-return emission triggered by command-flag
+> token soup), while plain-text questions worked. The floor now requires
+> plain harness names as options, gesture in prose after the choice. (2) With
+> no floor statement about session modes, the architect derived a detached
+> tmux launch for a pi worker from unrelated harness documentation. The floor
+> now states no background mode is required — any ordinary interactive
+> session the user opens is a valid worker.
+
 > **Amendment (2026-08-29, second, after field trial 2):** trial 2 proved the
 > first amendment unreachable: the architect session read `build-prompt.md`
 > but never followed its pointer into `handoff-protocol.md`, used the previous
