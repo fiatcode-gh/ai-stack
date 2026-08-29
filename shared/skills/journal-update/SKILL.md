@@ -33,7 +33,7 @@ TZ='Asia/Jakarta' date '+%Y_%m_%d'      # journal filename
 TZ='Asia/Jakarta' date '+%a, %d.%m.%Y'  # display title, e.g. Sun, 17.05.2026
 ```
 
-Create today's file if it does not exist. When unsure about an external fact (a tool's behavior, a version, an API), check upstream docs instead of guessing.
+Create today's file if it does not exist. When unsure about an external fact, check upstream docs instead of guessing.
 
 ## Step 2 — distill
 
@@ -61,7 +61,7 @@ Pick the archetype and mimic its exemplar page (`references/page-archetypes.md`)
 
 Meta entries for a page (`[[weft]]`, `[[AI Stack]]`) are project entries, trailing other sections. No `## Misc`.
 
-**5c.** Apply the edit; show: new bullets with their line range and section, each touched page with a one-line summary. Ask "anything to tweak?" and wait for the green light.
+**5c.** Run voice.md's banned-shapes check on the draft. Then apply the edit; show: new bullets with their line range and section, each touched page with a one-line summary. Ask "anything to tweak?" and wait for the green light.
 
 Replace empty-day stubs (`- nothing notable`) instead of leaving them above real entries. Flag promotion candidates — nouns recurring without a page — and, after creating a page, grep for plain-text mentions of its title as retrofit candidates.
 
