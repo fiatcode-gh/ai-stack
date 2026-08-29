@@ -309,7 +309,23 @@ every other shared skill — nothing to install here. Its architect/worker
 handoff runs on a per-unit file mailbox (the skill's
 `references/handoff-protocol.md`), which needs no background tasks: a blocked
 worker waits with a bounded foreground poll, and an idle architect is woken by
-the user. Candidate upgrade, **unverified**: the `pi-background-tasks`
-extension (npm) claims an automatic follow-up wake when an agent-launched
-background task finishes, which would let a pi architect watch the mailbox
-while idle. Verify that claim in the first field trial before relying on it.
+the user.
+
+Upgrade, **verified 2026-08-29**: with the `pi-background-tasks` extension
+installed (`pi install npm:pi-background-tasks@latest`, Node >= 22.19), an
+**agent-launched** `bg_run` re-invokes an idle pi session when the task
+exits — measured with a sleep-and-wake probe, wake in ~20 s with zero user
+input. So a pi architect can run the standing mailbox watch from the ledger
+skill's Claude upgrades reference verbatim, launched through `bg_run`:
+
+    # bg_run, from the ledger home
+    touch .architect-last-read
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
+
+Restart it on every wake and every quiet-hour exit (124); stop only when no
+unit is open. Two caveats: the `/bg` command path is notify-only by design —
+the watch must be launched by the agent's own `bg_run` tool call; and the
+extension is a third-party dependency, so the floor (turn-start checks, the
+worker's poll timeout, the user's poke) remains the behavior to fall back to
+when it is absent. Tell the architect once per epic to use the watch; it
+records the practice in the epic's operating model.
