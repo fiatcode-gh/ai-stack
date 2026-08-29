@@ -69,7 +69,7 @@ Rules:
 
 ## The three legs of the conversation
 
-#> **Amendment (2026-08-29, approved after field trial 1):** a pi architect
+> **Amendment (2026-08-29, approved after field trial 1):** a pi architect
 > resuming a pre-protocol epic reproduced the recorded launch ritual and
 > offered only a Claude build session — the floor never said the worker's
 > harness is a choice. Two additions: (1) the worker's harness is the user's
@@ -79,7 +79,7 @@ Rules:
 > but every newly dispatched unit uses the mailbox, and legacy live-channel
 > reply contracts must not be copied forward from old build prompts.
 
-## Dispatch (architect → worker)
+### Dispatch (architect → worker)
 
 User-brokered in every pair, which is already the authorization story: the
 user creates the worker session, and that gesture grants its permissions.
