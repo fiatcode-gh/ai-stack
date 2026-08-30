@@ -69,6 +69,16 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, fourth, after field trial 5):** the third
+> amendment's negative rule ("no background mode is required") did not hold —
+> at gesture-construction time the architect re-derived a detached tmux
+> launch from the harness's own docs, because a negative rule loses to the
+> drive to hand the user something concrete. Third launch-gesture failure, so
+> wording stopped being the lever: the floor now carries a literal
+> fill-in-one-word gesture template (terminal, cd worktree, plain session
+> command, paste pointer prompt) that the architect copies rather than
+> constructs.
+
 > **Amendment (2026-08-29, third, after field trial 4):** two dispatch-time
 > findings. (1) The architect embedded launch-command strings in the
 > structured harness question's options; the worker-harness ask rendered

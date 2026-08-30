@@ -86,6 +86,20 @@ Two rules for that ask, both learned in the field:
   upgrade territory; do not derive one from another harness's habits or
   from documentation about a harness's internal tools.
 
+**The floor's launch gesture is this template — copy it, never construct
+one.** Hand it over with exactly one substitution: the harness's plain
+session command, a single word.
+
+    # open a terminal, then:
+    cd <worktree>
+    <session command>
+    # paste the pointer prompt as the first message
+
+No multiplexer, no detach flag, no session-name flag, no prompt baked into
+the command line. If the user wants any of that furniture, they will add it
+themselves — every past attempt by an architect to add it produced a wrong
+gesture.
+
 Worth recording as a ledger decision when it applies: an unattended build
 session acts without prompting its user, so creating one pre-approves a whole
 session's worth of writes in a single gesture.

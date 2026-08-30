@@ -248,6 +248,15 @@ check(
 	"protocol states no background mode is required on the floor",
 	proto.includes("No background mode is required"),
 );
+check(
+	"protocol carries the literal launch-gesture template",
+	proto.includes("copy it, never construct one") &&
+		proto.includes("<session command>"),
+);
+check(
+	"protocol forbids gesture furniture",
+	proto.includes("No multiplexer, no detach flag, no session-name flag"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
