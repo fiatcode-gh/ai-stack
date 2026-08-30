@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, eighth, approved):** the channel was worker-
+> initiated only — an architect-initiated mid-build correction had no
+> delivery path except the user (trial 8's ratification entry sat unread).
+> Two-way now: the floor gains the worker's mirror of the interleaved check
+> (read architect.md at every task boundary), and the standing watch section
+> covers both roles — the worker runs a guarded self-stamping watch on
+> architect.md sharing its poll stamp, with a wake-disposition rule
+> (adjust / follow / acknowledge) and "end the turn instead of
+> foreground-polling while the watch stands". The build prompt must carry
+> the worker's watch and boundary-check rules alongside the poll.
+
 > **Amendment (2026-08-30, seventh, after field trial 8 — the first full
 > two-session wave):** the sixth amendment's watch went deaf in the field:
 > removing the setup `touch` assumed "missing stamp fires at once", which is

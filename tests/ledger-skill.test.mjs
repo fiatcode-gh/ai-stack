@@ -281,6 +281,21 @@ check(
 	"watch script guards against a missing stamp (find -newer errors on it)",
 	proto.includes("[ -f .architect-last-read ] || touch -t 197001010000"),
 );
+check(
+	"worker runs a standing watch on architect.md too (two-way channel)",
+	proto.includes("The worker's watch") &&
+		proto.includes(
+			"until [ architect.md -nt .worker-last-read ]; do sleep 30; done; touch .worker-last-read",
+		),
+);
+check(
+	"worker wake has a disposition rule",
+	proto.includes("stop and adjust") && proto.includes("keep building"),
+);
+check(
+	"floor gives the worker a task-boundary check",
+	proto.includes("at every task boundary"),
+);
 const upSelfStamp = collapse(
 	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
 );

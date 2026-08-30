@@ -69,3 +69,8 @@ whole practice**: a watch that silently expired is worse than none, because
 the architect believes it is covered. Stop restarting only when no unit is
 open. While the architect is actively working the watch is redundant, and
 that is fine — its value is entirely the idle window.
+
+A Claude Code **worker** runs the protocol's worker-side watch the same way
+(Bash tool, `run_in_background: true`, from its unit's handoff directory) —
+the script and the wake-disposition rules are in
+`references/handoff-protocol.md`.

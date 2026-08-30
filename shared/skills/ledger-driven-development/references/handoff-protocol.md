@@ -137,7 +137,10 @@ Keep the timeout under your harness's own shell-command cap.
 The architect answers by appending to `architect.md`. While a build is out,
 the architect checks the mailbox **between work units and at every turn
 start** — a check is an instant read, not a wait — so an actively working
-architect answers within one work unit with no waiting machinery.
+architect answers within one work unit with no waiting machinery. The worker
+mirrors this on its side of the floor: check `architect.md` **at every task
+boundary** — between plan tasks, before each commit — so an architect
+correction is picked up within one task even with no watch running.
 
 ## Completion (worker → architect)
 
@@ -150,10 +153,14 @@ lose nothing.
 ## The standing mailbox watch (when your harness can wake you)
 
 An upgrade with a floor-wide definition, because more than one harness can
-run it. If your harness offers a way to run a background task that
-re-invokes the session when the task exits — an agent-launched background
-command, by whatever name — start this watch **as part of every dispatch**,
-not as an option to remember later:
+run it — and **both roles run it**, which is what makes the mailbox a
+two-way event channel rather than a worker-initiated one. If your harness
+offers a way to run a background task that re-invokes the session when the
+task exits — an agent-launched background command, by whatever name — start
+the watch for your role and restart it per the rules below.
+
+**The architect's watch** — started as part of every dispatch, not as an
+option to remember later:
 
     # from the ledger home, launched as a background task
     timeout 3600 sh -c '[ -f .architect-last-read ] || touch -t 197001010000 .architect-last-read; until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
@@ -173,8 +180,23 @@ unit's `worker.md` — not only the one you think moved — answer everything
 unanswered, and restart the watch. A duplicate wake re-reads mail you have
 seen; entries carry sequence numbers, so that costs nothing. Exit 124 is a
 quiet hour, normal for a long build — restart it too. Stop restarting only
-when no unit is open. Without such a capability, the floor stands on its
-own: interleaved checks and the user's poke.
+when no unit is open.
+
+**The worker's watch** — started at kickoff, from the unit's handoff
+directory, sharing the stamp its poll uses:
+
+    # launched as a background task, from the unit's handoff directory
+    timeout 3600 sh -c '[ -f .worker-last-read ] || touch -t 197001010000 .worker-last-read; until [ architect.md -nt .worker-last-read ]; do sleep 30; done; touch .worker-last-read'
+
+On a wake, read `architect.md` in full and dispose of the new entry before
+restarting the watch: if it changes the task you are on, stop and adjust; if
+it locks or corrects a decision, follow it from here on; otherwise
+acknowledge it in your next `worker.md` entry and keep building. While this
+watch is standing, a blocked worker may simply end its turn instead of
+foreground-polling — the wake replaces the poll; the poll remains the floor.
+
+Without such a capability on either side, the floor stands on its own:
+boundary checks, the blocked poll, and the user's poke.
 
 ## Epics that predate this protocol
 
