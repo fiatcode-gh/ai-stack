@@ -116,13 +116,15 @@ session's worth of writes in a single gesture.
 The worker appends the question to `worker.md`, then waits with a bounded
 foreground poll. A blocked worker has nothing else to do, so blocking in the
 foreground is correct behavior, and it needs no background-task capability.
-Run from the unit's handoff directory; after every read of `architect.md`,
-stamp it, then wait:
+Run it from the unit's handoff directory:
 
-    touch .worker-last-read
-    timeout 570 sh -c 'until [ architect.md -nt .worker-last-read ]; do sleep 15; done'
+    timeout 570 sh -c 'until [ architect.md -nt .worker-last-read ]; do sleep 15; done; touch .worker-last-read'
 
-Exit 0 means new mail: read it, stamp again, continue. Exit 124 means the
+The script stamps itself at the moment it fires — never stamp by hand. An
+answer appended while you are still reading stays newer than the fire-time
+stamp, so the next poll fires at once instead of sleeping on it. A missing
+stamp file makes the first poll fire immediately — self-initializing.
+Exit 0 means new mail: read the whole file, continue. Exit 124 means the
 timeout fired: poll again if the wait is still worth it, or stop and tell your
 user:
 
@@ -154,14 +156,23 @@ command, by whatever name — start this watch **as part of every dispatch**,
 not as an option to remember later:
 
     # from the ledger home, launched as a background task
-    touch .architect-last-read
-    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
 
-One watch covers every open unit. When it exits, read whichever mailbox
-moved, answer, stamp, and restart the watch. Exit 124 is a quiet hour,
-normal for a long build — restart it too. Stop restarting only when no unit
-is open. Without such a capability, the floor stands on its own: interleaved
-checks and the user's poke.
+The script stamps itself, at the moment it fires and before you wake — never
+stamp by hand. That ordering is load-bearing: a message that lands while you
+are answering is newer than the fire-time stamp, so the restarted watch
+fires again immediately instead of sleeping on it. On timeout the `touch`
+never runs (the timeout kills the shell first), so a quiet hour correctly
+moves nothing. A missing stamp file makes the predicate fire at once —
+self-initializing.
+
+One watch covers every open unit. When it exits with 0, read **every** open
+unit's `worker.md` — not only the one you think moved — answer everything
+unanswered, and restart the watch. A duplicate wake re-reads mail you have
+seen; entries carry sequence numbers, so that costs nothing. Exit 124 is a
+quiet hour, normal for a long build — restart it too. Stop restarting only
+when no unit is open. Without such a capability, the floor stands on its
+own: interleaved checks and the user's poke.
 
 ## Epics that predate this protocol
 

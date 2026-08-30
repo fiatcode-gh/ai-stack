@@ -69,6 +69,18 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, sixth, after field trial 7):** the watch and poll
+> loops had a stamp-after-read race — a message landing while the reader was
+> answering got an mtime older than the hand stamp, so the restarted watch
+> slept on it (latency, never loss: the mailbox is append-only and the floor
+> re-reads whole files). Fix: both scripts stamp themselves at fire time
+> (`…done; touch <stamp>`), before the model wakes — no hand stamping, no
+> ordering for a model to get wrong; a timeout kills the shell before the
+> touch, so quiet hours move nothing. Duplicate wakes replace missed wakes,
+> and sequence numbers make duplicates free. The wake handler also reads
+> every open unit's worker.md, not just the one that moved, keeping the
+> single global stamp sound.
+
 > **Amendment (2026-08-30, fifth, after field trial 6):** the gesture
 > template held (no tmux), but three refinements from the trial: (1) the
 > pointer prompt is handed over as plain text between `---` fences — the

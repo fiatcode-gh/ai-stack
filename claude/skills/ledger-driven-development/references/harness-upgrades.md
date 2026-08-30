@@ -56,12 +56,15 @@ checks or the user. One watch covers every open unit — watch the `handoff/`
 tree, not one file per worker:
 
     # Bash tool with run_in_background: true, from the ledger home
-    touch .architect-last-read
-    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
 
-When the command exits, the harness re-invokes the session: read whichever
-mailbox moved, answer, stamp, and restart the watch. Exit 124 is a quiet hour,
-which is normal for a long build — restart it too. **The restart rule is the
+The script stamps itself when it fires, before the wake — never stamp by
+hand (a hand stamp after reading silently swallows any message that landed
+while you were answering; the fire-time stamp turns it into an immediate
+re-fire instead). When the command exits, the harness re-invokes the
+session: read **every** open unit's `worker.md`, answer everything
+unanswered, and restart the watch. Exit 124 is a quiet hour, which is normal
+for a long build — restart it too. **The restart rule is the
 whole practice**: a watch that silently expired is worse than none, because
 the architect believes it is covered. Stop restarting only when no unit is
 open. While the architect is actively working the watch is redundant, and

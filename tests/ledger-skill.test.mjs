@@ -267,6 +267,23 @@ check(
 	proto.includes("as part of every dispatch") &&
 		proto.includes(".architect-last-read"),
 );
+check(
+	"watch and poll scripts stamp themselves at fire time",
+	proto.includes("done; touch .architect-last-read") &&
+		proto.includes("done; touch .worker-last-read") &&
+		proto.includes("never stamp by hand"),
+);
+check(
+	"wake handler reads every open unit",
+	proto.includes("read **every** open unit's `worker.md`"),
+);
+const upSelfStamp = collapse(
+	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
+);
+check(
+	"claude overlay watch script stamps itself too",
+	upSelfStamp.includes("done; touch .architect-last-read"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
