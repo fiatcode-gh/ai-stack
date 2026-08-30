@@ -156,15 +156,17 @@ command, by whatever name — start this watch **as part of every dispatch**,
 not as an option to remember later:
 
     # from the ledger home, launched as a background task
-    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
+    timeout 3600 sh -c '[ -f .architect-last-read ] || touch -t 197001010000 .architect-last-read; until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
 
 The script stamps itself, at the moment it fires and before you wake — never
 stamp by hand. That ordering is load-bearing: a message that lands while you
 are answering is newer than the fire-time stamp, so the restarted watch
 fires again immediately instead of sleeping on it. On timeout the `touch`
 never runs (the timeout kills the shell first), so a quiet hour correctly
-moves nothing. A missing stamp file makes the predicate fire at once —
-self-initializing.
+moves nothing. The guard clause initializes a missing stamp to the epoch, so
+a first-ever watch fires immediately on any mail already waiting — without
+it, `find -newer` errors on the missing file and the watch is deaf, which
+burned a real wave.
 
 One watch covers every open unit. When it exits with 0, read **every** open
 unit's `worker.md` — not only the one you think moved — answer everything

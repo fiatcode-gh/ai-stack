@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, seventh, after field trial 8 — the first full
+> two-session wave):** the sixth amendment's watch went deaf in the field:
+> removing the setup `touch` assumed "missing stamp fires at once", which is
+> true for the worker's `-nt` test but false for the architect's
+> `find -newer`, which errors on a missing reference file and matches
+> nothing. The watch script now self-initializes a missing stamp to the
+> epoch inside the script, so a first-ever watch fires immediately on mail
+> already waiting. Both the bug and the fix were reproduced empirically this
+> time, including the previously untested missing-stamp path; the worker-side
+> self-init claim was also verified true rather than assumed.
+
 > **Amendment (2026-08-30, sixth, after field trial 7):** the watch and poll
 > loops had a stamp-after-read race — a message landing while the reader was
 > answering got an mtime older than the hand stamp, so the restarted watch

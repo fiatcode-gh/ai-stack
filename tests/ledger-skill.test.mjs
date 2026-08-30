@@ -277,12 +277,20 @@ check(
 	"wake handler reads every open unit",
 	proto.includes("read **every** open unit's `worker.md`"),
 );
+check(
+	"watch script guards against a missing stamp (find -newer errors on it)",
+	proto.includes("[ -f .architect-last-read ] || touch -t 197001010000"),
+);
 const upSelfStamp = collapse(
 	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
 );
 check(
 	"claude overlay watch script stamps itself too",
 	upSelfStamp.includes("done; touch .architect-last-read"),
+);
+check(
+	"claude overlay watch carries the same guard",
+	upSelfStamp.includes("[ -f .architect-last-read ] || touch -t 197001010000"),
 );
 
 console.log(`\n${n - fails}/${n} passed`);
