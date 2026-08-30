@@ -265,12 +265,12 @@ check(
 check(
 	"protocol carries the standing mailbox watch for waking harnesses",
 	proto.includes("as part of every dispatch") &&
-		proto.includes(".architect-last-read"),
+		proto.includes(".architect-mail-delivered"),
 );
 check(
 	"watch and poll scripts stamp themselves at fire time",
-	proto.includes("done; touch .architect-last-read") &&
-		proto.includes("done; touch .worker-last-read") &&
+	proto.includes("done; touch .architect-mail-delivered") &&
+		proto.includes("done; touch .worker-mail-delivered") &&
 		proto.includes("never stamp by hand"),
 );
 check(
@@ -279,13 +279,13 @@ check(
 );
 check(
 	"watch script guards against a missing stamp (find -newer errors on it)",
-	proto.includes("[ -f .architect-last-read ] || touch -t 197001010000"),
+	proto.includes("[ -f .architect-mail-delivered ] || touch -t 197001010000"),
 );
 check(
 	"worker runs a standing watch on architect.md too (two-way channel)",
 	proto.includes("The worker's watch") &&
 		proto.includes(
-			"until [ architect.md -nt .worker-last-read ]; do sleep 30; done; touch .worker-last-read",
+			"until [ architect.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered",
 		),
 );
 check(
@@ -310,19 +310,27 @@ check(
 	proto.includes("a correction is a new entry"),
 );
 check(
+	"entries carry the disposed-through read cursor",
+	proto.includes("disposed through") && proto.includes("sequence comparison"),
+);
+check(
+	"delivery markers are dedup only, never a freshness authority",
+	proto.includes("No boundary check, no freshness question"),
+);
+check(
 	"bootstrap seeds the architect stamp so the first watch is not spurious",
-	proto.includes("[ -f .architect-last-read ] || touch .architect-last-read"),
+	proto.includes("[ -f .architect-mail-delivered ] || touch .architect-mail-delivered"),
 );
 const upSelfStamp = collapse(
 	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
 );
 check(
 	"claude overlay watch script stamps itself too",
-	upSelfStamp.includes("done; touch .architect-last-read"),
+	upSelfStamp.includes("done; touch .architect-mail-delivered"),
 );
 check(
 	"claude overlay watch carries the same guard",
-	upSelfStamp.includes("[ -f .architect-last-read ] || touch -t 197001010000"),
+	upSelfStamp.includes("[ -f .architect-mail-delivered ] || touch -t 197001010000"),
 );
 
 console.log(`\n${n - fails}/${n} passed`);

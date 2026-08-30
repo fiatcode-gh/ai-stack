@@ -159,7 +159,8 @@ prompt must say this outright, and name the mechanism: append entries to
 **And restate the channel mechanics in the prompt itself.** The worker reads
 the prompt, not this skill's references — a pointer is not enough here either.
 Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
-format, the bounded poll loop with its timeout branch, the worker's
+format, the disposed-through cursor rule with its sequence-comparison
+freshness check, the bounded poll loop with its timeout branch, the worker's
 task-boundary check rule, and — when the worker's harness offers
 agent-launched background tasks — the worker's standing watch script with its
 start-first kickoff order, wake-disposition, and restart-first rules.

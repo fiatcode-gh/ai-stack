@@ -341,8 +341,8 @@ input. So a pi architect can run the standing mailbox watch from the ledger
 skill's Claude upgrades reference verbatim, launched through `bg_run`:
 
     # bg_run, from the ledger home
-    touch .architect-last-read
-    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
+    touch .architect-mail-delivered
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done'
 
 Restart it on every wake and every quiet-hour exit (124); stop only when no
 unit is open. Two caveats: the `/bg` command path is notify-only by design —

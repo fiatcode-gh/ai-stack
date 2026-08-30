@@ -43,8 +43,13 @@ Entry format, appended to the bottom of the writer's own file:
     ## <seq> — <architect|worker> — <ISO timestamp>
     <body>
 
-- "New mail" means: the other side's file has an entry newer than the last one
-  I read.
+- "New mail" means: the other side's file holds an entry with a higher
+  sequence number than the "disposed through" cursor in your own last entry.
+  Freshness is that **sequence comparison** — count the `## ` headers in the
+  other file — never a file-timestamp test: a timestamp can say "delivered"
+  while an entry sits unread, and one did in the field.
+- Every entry carries the cursor: state `disposed through <other side>
+  entry N` (or `none yet`) in each entry you append.
 - An entry, once appended, is never edited — **a correction is a new entry**.
   An in-place revision races every reader's stamp, and one lost that race in
   the field.
@@ -121,13 +126,16 @@ foreground poll. A blocked worker has nothing else to do, so blocking in the
 foreground is correct behavior, and it needs no background-task capability.
 Run it from the unit's handoff directory:
 
-    timeout 570 sh -c 'until [ architect.md -nt .worker-last-read ]; do sleep 15; done; touch .worker-last-read'
+    timeout 570 sh -c 'until [ architect.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
 
-The script stamps itself at the moment it fires — never stamp by hand. An
+The script stamps itself at the moment it fires — never stamp by hand. The
+marker records **delivery, not reading**: it exists only so the poll and
+watch fire once per arrival; the read cursor lives in your entries. An
 answer appended while you are still reading stays newer than the fire-time
 stamp, so the next poll fires at once instead of sleeping on it. A missing
 stamp file makes the first poll fire immediately — self-initializing.
-Exit 0 means new mail: read the whole file, continue. Exit 124 means the
+Exit 0 means delivery: read the whole file, dispose, and record the new
+disposed-through cursor in your next entry. Exit 124 means the
 timeout fired: poll again if the wait is still worth it, or stop and tell your
 user:
 
@@ -164,14 +172,14 @@ the watch for your role and restart it per the rules below.
 
 **The architect's watch** — started as part of every dispatch, not as an
 option to remember later. When you bootstrap the epic's first mailbox, also
-seed the stamp once — `[ -f .architect-last-read ] || touch .architect-last-read`
+seed the stamp once — `[ -f .architect-mail-delivered ] || touch .architect-mail-delivered`
 from the ledger home — or the first watch fires spuriously on your own
 freshly created files (the script's epoch guard reads them as unread mail;
 it is a crash net, not the normal path). The condition matters: never touch
 an existing stamp, which could swallow another unit's unread wake.
 
     # from the ledger home, launched as a background task
-    timeout 3600 sh -c '[ -f .architect-last-read ] || touch -t 197001010000 .architect-last-read; until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
+    timeout 3600 sh -c '[ -f .architect-mail-delivered ] || touch -t 197001010000 .architect-mail-delivered; until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done; touch .architect-mail-delivered'
 
 The script stamps itself, at the moment it fires and before you wake — never
 stamp by hand. That ordering is load-bearing: a message that lands while you
@@ -202,7 +210,7 @@ land from minute zero. Run from the unit's handoff directory, sharing the
 stamp its poll uses:
 
     # launched as a background task, from the unit's handoff directory
-    timeout 3600 sh -c '[ -f .worker-last-read ] || touch -t 197001010000 .worker-last-read; until [ architect.md -nt .worker-last-read ]; do sleep 30; done; touch .worker-last-read'
+    timeout 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ architect.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'
 
 On a wake, restart the watch first, then read `architect.md` in full and
 dispose of the new entry: if it changes the task you are on, stop and adjust; if
@@ -210,6 +218,14 @@ it locks or corrects a decision, follow it from here on; otherwise
 acknowledge it in your next `worker.md` entry and keep building. While this
 watch is standing, a blocked worker may simply end its turn instead of
 foreground-polling — the wake replaces the poll; the poll remains the floor.
+
+**The delivery markers serve the watch and poll, nothing else.**
+`.architect-mail-delivered` and `.worker-mail-delivered` record that a fire
+happened — that mail was delivered, not that it was read. No boundary check,
+no freshness question, no done-decision may consult them: a worker nearly
+closed a unit with the final entry unread because a marker then named
+`-last-read` answered a question it cannot answer. Unread-or-not is always
+the sequence comparison against your own disposed-through cursor.
 
 Without such a capability on either side, the floor stands on its own:
 boundary checks, the blocked poll, and the user's poke.

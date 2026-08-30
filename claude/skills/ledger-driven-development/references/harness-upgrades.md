@@ -56,7 +56,7 @@ checks or the user. One watch covers every open unit — watch the `handoff/`
 tree, not one file per worker:
 
     # Bash tool with run_in_background: true, from the ledger home
-    timeout 3600 sh -c '[ -f .architect-last-read ] || touch -t 197001010000 .architect-last-read; until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
+    timeout 3600 sh -c '[ -f .architect-mail-delivered ] || touch -t 197001010000 .architect-mail-delivered; until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done; touch .architect-mail-delivered'
 
 The script stamps itself when it fires, before the wake — never stamp by
 hand (a hand stamp after reading silently swallows any message that landed

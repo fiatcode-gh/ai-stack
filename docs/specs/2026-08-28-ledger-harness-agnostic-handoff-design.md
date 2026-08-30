@@ -69,6 +69,18 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, eleventh, after comm probe 3 — the cross-harness
+> probe, pi architect + Claude Code worker):** the worker exposed a semantic
+> flaw: the watch's fire-time stamp marks mail *delivered*, but its name
+> (`-last-read`) and the floor's mtime boundary check treated it as *read* —
+> a delivered-but-unread final entry passed "no new mail" and was caught only
+> by the worker's own entry counting. Fix: the stamps are renamed
+> `-mail-delivered` and demoted to watch/poll dedup only; the read cursor
+> moves into the record — every entry states "disposed through <other side>
+> entry N", and freshness at any boundary is a sequence comparison against
+> that cursor, never a timestamp. Both probes' workers had already converged
+> on entry counting as their real authority; the amendment adopts it.
+
 > **Amendment (2026-08-30, tenth, after comm probe 2):** probe 2 passed every
 > ninth-amendment behavior verbatim on both sides — watch-first kickoff,
 > restart-first wakes, coalesced burst delivery (two entries, one wake),
