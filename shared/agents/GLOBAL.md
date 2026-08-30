@@ -54,6 +54,12 @@ Discuss approach and principles in prose before handing over a scope multiple-ch
 
 Stakeholder-facing comments (ClickUp, pull requests, and the like) must be short, plain prose — no bold-heavy multi-option menus.
 
+## Shell awareness
+
+- Two shells matter, and they may differ: the one the shell tool runs commands in, and the one the user pastes commands into. Check both from reality once per session, before the first command whose syntax depends on it — the tool's shell: `ps -p $$ -o comm=`; the user's login shell: `basename "$SHELL"`. Never assume either from habit, and never trust an environment label over the check — they have disagreed on this machine.
+- Write tool commands in POSIX sh. When bash-only syntax is genuinely needed (`[[ ]]`, arrays, process substitution), wrap it explicitly — `bash -c '...'` — so the command works regardless of the tool's shell.
+- Fit every command handed to the user to their login shell's syntax. A non-POSIX login shell has no `do/done` loops, no heredocs, no `VAR=value command` prefix assignments — translate, or say outright which shell the command needs.
+
 ## Weft graph
 
 The weft graph (`${WEFT_GRAPH}`, typically `~/Documents/fiat-codex`) is where durable project state lives.
