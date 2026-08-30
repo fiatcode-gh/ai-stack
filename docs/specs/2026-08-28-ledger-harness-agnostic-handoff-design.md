@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, tenth, after comm probe 2):** probe 2 passed every
+> ninth-amendment behavior verbatim on both sides — watch-first kickoff,
+> restart-first wakes, coalesced burst delivery (two entries, one wake),
+> unsolicited mid-build push received and disposed, append-only corrections,
+> bidirectional adversarial verification (the worker corrected the
+> architect's own wrong claim; verified and conceded). One defect: the
+> epoch guard makes the epic's very first watch fire spuriously on the
+> architect's own freshly bootstrapped mailbox files. Fix: seed the stamp
+> once at first-mailbox bootstrap, conditionally (`[ -f ] || touch`), never
+> touching an existing stamp — the epoch guard stays as a crash net.
+
 > **Amendment (2026-08-30, ninth, after the comm probe):** three rules from
 > the probe's two defects. (1) Restart-first: every wake — fire or timeout —
 > restarts the watch before reading anything; the probe's worker deferred the

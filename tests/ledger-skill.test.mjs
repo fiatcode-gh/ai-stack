@@ -309,6 +309,10 @@ check(
 	"mailbox entries are append-only",
 	proto.includes("a correction is a new entry"),
 );
+check(
+	"bootstrap seeds the architect stamp so the first watch is not spurious",
+	proto.includes("[ -f .architect-last-read ] || touch .architect-last-read"),
+);
 const upSelfStamp = collapse(
 	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
 );

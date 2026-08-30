@@ -163,7 +163,12 @@ task exits — an agent-launched background command, by whatever name — start
 the watch for your role and restart it per the rules below.
 
 **The architect's watch** — started as part of every dispatch, not as an
-option to remember later:
+option to remember later. When you bootstrap the epic's first mailbox, also
+seed the stamp once — `[ -f .architect-last-read ] || touch .architect-last-read`
+from the ledger home — or the first watch fires spuriously on your own
+freshly created files (the script's epoch guard reads them as unread mail;
+it is a crash net, not the normal path). The condition matters: never touch
+an existing stamp, which could swallow another unit's unread wake.
 
     # from the ledger home, launched as a background task
     timeout 3600 sh -c '[ -f .architect-last-read ] || touch -t 197001010000 .architect-last-read; until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done; touch .architect-last-read'
