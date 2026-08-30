@@ -45,6 +45,9 @@ Entry format, appended to the bottom of the writer's own file:
 
 - "New mail" means: the other side's file has an entry newer than the last one
   I read.
+- An entry, once appended, is never edited — **a correction is a new entry**.
+  An in-place revision races every reader's stamp, and one lost that race in
+  the field.
 - A restarted or compacted session re-reads both files and the build prompt,
   and is fully re-bound. The record is the channel, so every correction is
   written down by construction.
@@ -175,21 +178,29 @@ a first-ever watch fires immediately on any mail already waiting — without
 it, `find -newer` errors on the missing file and the watch is deaf, which
 burned a real wave.
 
-One watch covers every open unit. When it exits with 0, read **every** open
-unit's `worker.md` — not only the one you think moved — answer everything
-unanswered, and restart the watch. A duplicate wake re-reads mail you have
-seen; entries carry sequence numbers, so that costs nothing. Exit 124 is a
-quiet hour, normal for a long build — restart it too. Stop restarting only
-when no unit is open.
+One watch covers every open unit. When it exits — with 0 or with 124 —
+**restart it first, before reading anything**: everything after the restart
+has variable length, and a restart deferred behind processing is a restart
+that lapses (it did, in the field). Then, on a 0, read **every** open
+unit's `worker.md` — not only the one you think moved — and answer
+everything unanswered. The restarted watch is armed against the fire-time
+stamp, so it never re-fires for the mail you are already reading, and mail
+landing while you answer wakes you again. A duplicate wake re-reads mail you
+have seen; entries carry sequence numbers, so that costs nothing. Exit 124
+is a quiet hour, normal for a long build. Stop restarting only when no unit
+is open.
 
-**The worker's watch** — started at kickoff, from the unit's handoff
-directory, sharing the stamp its poll uses:
+**The worker's watch** — started as the worker's first action after
+`cd <worktree> && pwd`, **before reading the spec, before recon, before any
+work**: a post-dispatch correction — a spec update, a halt — must be able to
+land from minute zero. Run from the unit's handoff directory, sharing the
+stamp its poll uses:
 
     # launched as a background task, from the unit's handoff directory
     timeout 3600 sh -c '[ -f .worker-last-read ] || touch -t 197001010000 .worker-last-read; until [ architect.md -nt .worker-last-read ]; do sleep 30; done; touch .worker-last-read'
 
-On a wake, read `architect.md` in full and dispose of the new entry before
-restarting the watch: if it changes the task you are on, stop and adjust; if
+On a wake, restart the watch first, then read `architect.md` in full and
+dispose of the new entry: if it changes the task you are on, stop and adjust; if
 it locks or corrects a decision, follow it from here on; otherwise
 acknowledge it in your next `worker.md` entry and keep building. While this
 watch is standing, a blocked worker may simply end its turn instead of

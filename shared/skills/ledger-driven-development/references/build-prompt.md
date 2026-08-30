@@ -162,7 +162,7 @@ Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
 format, the bounded poll loop with its timeout branch, the worker's
 task-boundary check rule, and — when the worker's harness offers
 agent-launched background tasks — the worker's standing watch script with its
-wake-disposition and restart rules.
+start-first kickoff order, wake-disposition, and restart-first rules.
 
 **And require the report file.** The worker mirrors its verification block to
 `BUILD-REPORT.md` in the handoff directory. The architect may be cleared,

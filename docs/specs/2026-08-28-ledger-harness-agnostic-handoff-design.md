@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, ninth, after the comm probe):** three rules from
+> the probe's two defects. (1) Restart-first: every wake — fire or timeout —
+> restarts the watch before reading anything; the probe's worker deferred the
+> restart behind processing and it lapsed. (2) Watch-first kickoff: the
+> worker arms its watch immediately after `cd && pwd`, before spec, recon, or
+> work, so a post-dispatch correction lands from minute zero. (3) Mailbox
+> entries are append-only — a correction is a new entry; the probe's
+> architect revised an entry in place on a "their wake hasn't consumed it"
+> assumption that was already false, and only the worker's stamp-vs-mtime
+> diligence caught the divergence.
+
 > **Amendment (2026-08-30, eighth, approved):** the channel was worker-
 > initiated only — an architect-initiated mid-build correction had no
 > delivery path except the user (trial 8's ratification entry sat unread).

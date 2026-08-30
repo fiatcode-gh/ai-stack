@@ -296,6 +296,19 @@ check(
 	"floor gives the worker a task-boundary check",
 	proto.includes("at every task boundary"),
 );
+check(
+	"wakes restart the watch before processing",
+	proto.includes("restart it first, before reading anything") &&
+		proto.includes("restart the watch first, then read"),
+);
+check(
+	"worker arms its watch before recon or work",
+	proto.includes("before reading the spec, before recon"),
+);
+check(
+	"mailbox entries are append-only",
+	proto.includes("a correction is a new entry"),
+);
 const upSelfStamp = collapse(
 	readFileSync(path.join(claude, "references/harness-upgrades.md"), "utf8"),
 );

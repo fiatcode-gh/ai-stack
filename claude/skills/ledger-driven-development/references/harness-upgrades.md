@@ -62,9 +62,10 @@ The script stamps itself when it fires, before the wake — never stamp by
 hand (a hand stamp after reading silently swallows any message that landed
 while you were answering; the fire-time stamp turns it into an immediate
 re-fire instead). When the command exits, the harness re-invokes the
-session: read **every** open unit's `worker.md`, answer everything
-unanswered, and restart the watch. Exit 124 is a quiet hour, which is normal
-for a long build — restart it too. **The restart rule is the
+session: **restart the watch first, before reading anything**, then read
+**every** open unit's `worker.md` and answer everything unanswered. Exit 124
+is a quiet hour, which is normal for a long build — same rule, restart
+first. **The restart rule is the
 whole practice**: a watch that silently expired is worse than none, because
 the architect believes it is covered. Stop restarting only when no unit is
 open. While the architect is actively working the watch is redundant, and
