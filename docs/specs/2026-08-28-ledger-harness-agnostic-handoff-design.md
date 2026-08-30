@@ -69,6 +69,17 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-30, fifth, after field trial 6):** the gesture
+> template held (no tmux), but three refinements from the trial: (1) the
+> pointer prompt is handed over as plain text between `---` fences — the
+> blockquote presentation polluted every copied line; (2) the session-name
+> flag returns to the template as the one sanctioned flag (`-n <unit>`,
+> spelled the same on both current harnesses) — banning it with the tmux
+> furniture was an overcorrection; (3) the standing mailbox watch moves into
+> the protocol as a floor-wide-defined upgrade, because it was previously
+> discoverable only in the Claude overlay and a pi architect never started
+> it.
+
 > **Amendment (2026-08-30, fourth, after field trial 5):** the third
 > amendment's negative rule ("no background mode is required") did not hold —
 > at gesture-construction time the architect re-derived a detached tmux

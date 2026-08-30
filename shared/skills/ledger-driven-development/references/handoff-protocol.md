@@ -58,13 +58,17 @@ Entry format, appended to the bottom of the writer's own file:
 User-brokered on every pair — the user creates the build session, and that
 gesture is what authorizes it. The architect prepares everything, appends the
 dispatch note as entry 1 of `architect.md`, then stops and gives the user the
-pointer prompt to paste as the worker's first message:
+pointer prompt to paste as the worker's first message. Hand it over as plain
+text between two `---` fence lines — never as a quoted or indented block,
+which pollutes every line when the user copies it:
 
-> You are the build session for `<unit>`. First command:
-> `cd <worktree> && pwd` — confirm the output. Read in full and execute:
-> `<build prompt path>`. Converse with the architect only through
-> `<handoff directory>`: append entries to `worker.md`, read answers from
-> `architect.md`. Your ordinary printed output reaches nobody.
+---
+You are the build session for `<unit>`. First command:
+`cd <worktree> && pwd` — confirm the output. Read in full and execute:
+`<build prompt path>`. Converse with the architect only through
+`<handoff directory>`: append entries to `worker.md`, read answers from
+`architect.md`. Your ordinary printed output reaches nobody.
+---
 
 **The worker's harness is the user's choice, made at each dispatch.** Any
 harness can run the build session — the artifacts the architect prepares are
@@ -87,16 +91,19 @@ Two rules for that ask, both learned in the field:
   from documentation about a harness's internal tools.
 
 **The floor's launch gesture is this template — copy it, never construct
-one.** Hand it over with exactly one substitution: the harness's plain
-session command, a single word.
+one.** Two substitutions only: the harness's plain session command (a single
+word), and the unit name.
 
     # open a terminal, then:
     cd <worktree>
-    <session command>
+    <session command> -n <unit>
     # paste the pointer prompt as the first message
 
-No multiplexer, no detach flag, no session-name flag, no prompt baked into
-the command line. If the user wants any of that furniture, they will add it
+The `-n <unit>` names the session after the unit, so the user can find it
+again — the current harnesses both spell the flag `-n`; drop it only when
+the worker's harness has no session-name option. That is the one flag that
+belongs in the gesture: no multiplexer, no detach flag, no prompt baked into
+the command line. If the user wants that furniture, they will add it
 themselves — every past attempt by an architect to add it produced a wrong
 gesture.
 
@@ -137,6 +144,24 @@ and stops. The architect learns of it from its interleaved checks, from an
 idle-wake upgrade where one exists, or from the user saying so. The report is
 on disk unconditionally, so a wave can finish while nobody is listening and
 lose nothing.
+
+## The standing mailbox watch (when your harness can wake you)
+
+An upgrade with a floor-wide definition, because more than one harness can
+run it. If your harness offers a way to run a background task that
+re-invokes the session when the task exits — an agent-launched background
+command, by whatever name — start this watch **as part of every dispatch**,
+not as an option to remember later:
+
+    # from the ledger home, launched as a background task
+    touch .architect-last-read
+    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-last-read)" ]; do sleep 30; done'
+
+One watch covers every open unit. When it exits, read whichever mailbox
+moved, answer, stamp, and restart the watch. Exit 124 is a quiet hour,
+normal for a long build — restart it too. Stop restarting only when no unit
+is open. Without such a capability, the floor stands on its own: interleaved
+checks and the user's poke.
 
 ## Epics that predate this protocol
 

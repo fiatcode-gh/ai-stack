@@ -254,8 +254,18 @@ check(
 		proto.includes("<session command>"),
 );
 check(
-	"protocol forbids gesture furniture",
-	proto.includes("No multiplexer, no detach flag, no session-name flag"),
+	"protocol forbids gesture furniture but sanctions the session name",
+	proto.includes("no multiplexer, no detach flag, no prompt baked into") &&
+		proto.includes("-n <unit>"),
+);
+check(
+	"protocol hands the pointer prompt over between plain fences",
+	proto.includes("between two `---` fence lines"),
+);
+check(
+	"protocol carries the standing mailbox watch for waking harnesses",
+	proto.includes("as part of every dispatch") &&
+		proto.includes(".architect-last-read"),
 );
 
 console.log(`\n${n - fails}/${n} passed`);
