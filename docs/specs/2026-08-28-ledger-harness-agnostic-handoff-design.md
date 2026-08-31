@@ -69,6 +69,24 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, seventeenth, mid-probe 7, user-spotted):** the
+> worker started its watch correctly — the fifteenth and sixteenth
+> amendments both held — then, blocked on a question, ran the bounded
+> foreground poll on top of the live watch. Cause: the blocked-wait
+> instruction states the poll unconditionally in the protocol's mid-flight
+> section and therefore in the copied prompt text, while the
+> end-turn-under-watch clause sat in the watch section's tail as a
+> permission ("may simply end its turn"). Third instance of the
+> modifier-away-from-the-rule class. Fix: the blocked-wait is now a branch
+> stated at the poll itself — watch verifiably alive → append the question
+> and end the turn, the wake resumes you; no watch, or dead or
+> unverifiable → the bounded poll, which remains the floor — and the
+> build-prompt copy-list names the branch. Benign in the field: both waits
+> arm the same stamp, so the redundancy cost a blocked turn, never mail.
+> Skill text edited while probe 7's sessions were live, at the user's
+> direction — running sessions hold their loaded text, so the probe's
+> attribution is unaffected unless a session reloads.
+
 > **Amendment (2026-08-31, sixteenth, pre-probe-7 sweep — no new field
 > defect):** two hardenings of the build-prompt authoring rule, both the
 > fifteenth amendment's class (an under-specified copy-list), both visible

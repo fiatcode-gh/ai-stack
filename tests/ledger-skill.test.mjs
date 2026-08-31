@@ -270,6 +270,18 @@ check(
 		buildPromptCollapsed.includes("true-append rule"),
 );
 check(
+	"protocol blocked-wait branches on watch liveness",
+	proto.includes("is your standing watch verifiably alive"),
+);
+check(
+	"protocol drops the permissive end-turn clause",
+	!proto.includes("may simply end its turn"),
+);
+check(
+	"build prompt copy-list carries the blocked-wait branch",
+	buildPromptCollapsed.includes("end the turn under a verified-alive watch"),
+);
+check(
 	"protocol keeps launch commands out of structured ask options",
 	proto.includes("Options carry plain harness names only"),
 );

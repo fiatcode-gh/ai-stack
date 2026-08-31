@@ -162,8 +162,9 @@ Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
 format with its clock-sourced timestamp rule, the true-append rule with its
 confirm-last-header check and the failed-append repair sanction, the
 disposed-through cursor rule with its sequence-comparison freshness check, the
-bounded poll loop with its timeout branch, the worker's task-boundary check
-rule, and the worker's standing watch block — always, and **capability
+blocked-wait branch — end the turn under a verified-alive watch; the bounded
+poll loop with its timeout branch as the floor — the worker's task-boundary
+check rule, and the worker's standing watch block — always, and **capability
 condition included** — with its start-first kickoff order, wake-disposition,
 and restart-first rules.
 

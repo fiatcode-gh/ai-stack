@@ -145,10 +145,19 @@ session's worth of writes in a single gesture.
 
 ## Mid-flight questions (worker ↔ architect)
 
-The worker appends the question to `worker.md`, then waits with a bounded
-foreground poll. A blocked worker has nothing else to do, so blocking in the
-foreground is correct behavior, and it needs no background-task capability.
-Run it from the unit's handoff directory:
+The worker appends the question to `worker.md`, then waits — how depends on
+one check: **is your standing watch verifiably alive** (the watch section
+below)? Alive means the watch process exists and is older than one poll
+tick — verify it now, don't recall it.
+
+- **Watch alive:** end your turn. The wake resumes you when the answer
+  lands. A foreground poll on top of a live watch waits on the same stamp
+  twice and blocks the session for nothing — a worker ran both in the
+  field, redundantly.
+- **No watch, or dead or unverifiable:** wait with the bounded foreground
+  poll below. A blocked worker on the floor has nothing else to do, so
+  blocking in the foreground is correct behavior there, and it needs no
+  background-task capability. Run it from the unit's handoff directory:
 
     timeout 570 sh -c 'until [ architect.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
 
@@ -250,8 +259,10 @@ On a wake, restart the watch first, then read `architect.md` in full and
 dispose of the new entry: if it changes the task you are on, stop and adjust; if
 it locks or corrects a decision, follow it from here on; otherwise
 acknowledge it in your next `worker.md` entry and keep building. While this
-watch is standing, a blocked worker may simply end its turn instead of
-foreground-polling — the wake replaces the poll; the poll remains the floor.
+watch is standing and verified alive, a blocked worker ends its turn instead
+of foreground-polling — the wake replaces the poll; the poll remains the
+floor for a watchless or dead-watch session. The branch is stated at the
+poll itself, in the mid-flight questions section.
 
 **A claimed watch carries a liveness duty.** Harnesses have dropped a
 completion wake and reported a dead watch as running, both in the field —
