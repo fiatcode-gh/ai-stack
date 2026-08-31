@@ -352,6 +352,13 @@ worker's poll timeout, the user's poke) remains the behavior to fall back to
 when it is absent. Tell the architect once per epic to use the watch; it
 records the practice in the epic's operating model.
 
+**Measured cap (2026-08-31):** with the `@hypabolic/pi-hypa` shell shim
+active, pi's effective shell-command timeout defaults to **30 seconds** —
+it killed a 570-second mailbox poll at 30.1 s with exit 124, exactly the
+code the protocol reads as a quiet timeout. Pass hypa's own timeout
+explicitly for poll and watch commands; the delivery stamp survives an
+early kill, so the cost is a wasted cycle, never mail.
+
 **Launching a pi worker session** needs no machinery at all: open a terminal,
 `cd` into the unit's worktree, run `pi`, and paste the pointer prompt as the
 first message. No tmux, no detachment — the mailbox carries the conversation,

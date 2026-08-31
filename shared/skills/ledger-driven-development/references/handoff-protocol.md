@@ -53,6 +53,11 @@ Entry format, appended to the bottom of the writer's own file:
 - An entry, once appended, is never edited — **a correction is a new entry**.
   An in-place revision races every reader's stamp, and one lost that race in
   the field.
+- Append means a true append primitive (shell `>>`), **never an anchored
+  edit**: every entry ends with the same-shaped cursor trailer, so an edit
+  anchor can match an earlier entry and insert new mail mid-file — an
+  architect's entry 5 landed above its own entry 4 that way. After writing,
+  confirm your entry is the last header in the file.
 - A restarted or compacted session re-reads both files and the build prompt,
   and is fully re-bound. The record is the channel, so every correction is
   written down by construction.
@@ -143,7 +148,12 @@ user:
 > poke the architect session.
 
 The loop always closes through the human, with latency. It never deadlocks.
-Keep the timeout under your harness's own shell-command cap.
+Keep the timeout under your harness's own shell-command cap — and verify
+that cap once: if your first poll exits 124 far earlier than the timeout you
+asked for, the harness's shell cap killed it, which is indistinguishable
+from a quiet timeout except by elapsed time. Set the harness's own timeout
+control explicitly to cover the poll window. The stamp stays intact either
+way, so an early kill costs a cycle, never mail.
 
 The architect answers by appending to `architect.md`. While a build is out,
 the architect checks the mailbox **between work units and at every turn

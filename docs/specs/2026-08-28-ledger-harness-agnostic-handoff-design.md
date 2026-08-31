@@ -69,6 +69,19 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, twelfth, after comm probe 4 — the last pair,
+> Claude architect + pi worker):** two field facts. (1) The architect
+> "appended" an entry with an anchored edit; the anchor — the cursor trailer
+> every entry now ends with — matched an earlier entry and inserted entry 5
+> above entry 4. Appends must use a true append primitive, never an anchored
+> edit, and the writer confirms its entry landed last. (2) pi's effective
+> shell cap (the hypa shim's 30-second default) killed the 570-second poll
+> with exit 124 — indistinguishable from a quiet timeout except by elapsed
+> time; the poll doc now says to verify the cap once and set the harness's
+> timeout control explicitly. The stamp survived the kill, confirming an
+> early kill costs a cycle, never mail. Cursor discipline ran clean on both
+> harnesses on its first outing.
+
 > **Amendment (2026-08-30, eleventh, after comm probe 3 — the cross-harness
 > probe, pi architect + Claude Code worker):** the worker exposed a semantic
 > flaw: the watch's fire-time stamp marks mail *delivered*, but its name

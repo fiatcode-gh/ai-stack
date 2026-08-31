@@ -314,6 +314,15 @@ check(
 	proto.includes("disposed through") && proto.includes("sequence comparison"),
 );
 check(
+	"entries are appended with a true append primitive, never an anchored edit",
+	proto.includes("never an anchored edit") &&
+		proto.includes("last header in the file"),
+);
+check(
+	"poll doc names the silent harness-cap kill",
+	proto.includes("far earlier than the timeout you asked for"),
+);
+check(
 	"delivery markers are dedup only, never a freshness authority",
 	proto.includes("No boundary check, no freshness question"),
 );
