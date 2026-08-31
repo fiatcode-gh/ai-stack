@@ -161,9 +161,16 @@ the prompt, not this skill's references — a pointer is not enough here either.
 Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
 format, the disposed-through cursor rule with its sequence-comparison
 freshness check, the bounded poll loop with its timeout branch, the worker's
-task-boundary check rule, and — when the worker's harness offers
-agent-launched background tasks — the worker's standing watch script with its
-start-first kickoff order, wake-disposition, and restart-first rules.
+task-boundary check rule, and the worker's standing watch block — always, and
+**capability condition included** — with its start-first kickoff order,
+wake-disposition, and restart-first rules. The watch block opens by asking
+whether the worker's harness offers an agent-launched background task; **the
+worker evaluates that condition against its own tool list at kickoff — the
+architect never resolves it for the worker.** Your `harness-upgrades.md`, when
+present, describes the harness the *architect* runs on; a worker harness
+absent from it is a fact about your copy of this skill, not about the worker.
+An architect who answered the condition itself — "no background watch for this
+dispatch" — sent a capable worker to the floor for a whole unit, in the field.
 
 **And require the report file.** The worker mirrors its verification block to
 `BUILD-REPORT.md` in the handoff directory. The architect may be cleared,

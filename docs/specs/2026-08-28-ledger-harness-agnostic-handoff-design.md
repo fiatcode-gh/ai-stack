@@ -69,6 +69,26 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, fifteenth, after probe 6 — hypa-free pi worker,
+> stopped early on the defect):** the worker ran the whole wait on the
+> bounded foreground poll and never started a watch — because its build
+> prompt told it to: the architect had written "I do not have a
+> background-watch upgrade for this dispatch (pi has no documented
+> equivalent in this skill's harness-upgrades reference)". Root cause: the
+> build-prompt authoring rule gated the watch-block copy on an
+> architect-side condition ("when the worker's harness offers agent-launched
+> background tasks") that the architect cannot evaluate — harness-upgrades.md
+> describes the architect's own harness, and the worker's absence from it is
+> not evidence about the worker. The same session had verified hours earlier
+> that hypa-free pi delivers the idle wake. Fix: the watch block is copied
+> into every build prompt unconditionally, capability condition included,
+> and the condition is the worker's to evaluate against its own tool list at
+> kickoff — mirroring the dispatch rule that already bans deriving a launch
+> gesture from another harness's documentation. The worker's spurious first
+> poll (missing stamp, `-nt` true) is not a defect: the poll is documented
+> self-initializing, and the sequence-cursor discipline absorbed it exactly
+> as designed.
+
 > **Amendment (2026-08-31, fourteenth, after probe 5):** the protocol layer
 > held; the substrate lied. pi/hypa dropped a fired watch's completion wake
 > (worker built on unaware until the user poked) and reported a

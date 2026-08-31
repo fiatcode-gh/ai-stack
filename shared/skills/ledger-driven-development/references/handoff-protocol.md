@@ -235,8 +235,13 @@ is open.
 **The worker's watch** — started as the worker's first action after
 `cd <worktree> && pwd`, **before reading the spec, before recon, before any
 work**: a post-dispatch correction — a spec update, a halt — must be able to
-land from minute zero. Run from the unit's handoff directory, sharing the
-stamp its poll uses:
+land from minute zero. The worker meets this section as a verbatim block
+inside its build prompt (the authoring rule lives in
+`references/build-prompt.md`), and the opening capability condition **is the
+worker's to evaluate, against its own tool list** — an architect resolving it
+at authoring time is guessing about a harness it does not run, and one such
+guess parked a capable worker on the floor for a whole unit. Run from the
+unit's handoff directory, sharing the stamp its poll uses:
 
     # launched as a background task, from the unit's handoff directory
     timeout 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ architect.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'

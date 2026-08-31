@@ -241,6 +241,26 @@ check(
 	buildPromptCollapsed.includes("read it in full before writing the prompt"),
 );
 check(
+	"build prompt reference copies the worker watch unconditionally",
+	buildPromptCollapsed.includes("capability condition included"),
+);
+check(
+	"build prompt reference makes the watch condition the worker's to evaluate",
+	buildPromptCollapsed.includes(
+		"the worker evaluates that condition against its own tool list",
+	) && buildPromptCollapsed.includes("never resolves it for the worker"),
+);
+check(
+	"build prompt reference drops the architect-side watch-copy gate",
+	!buildPromptCollapsed.includes(
+		"when the worker's harness offers agent-launched background tasks",
+	),
+);
+check(
+	"protocol makes the worker-watch condition the worker's to evaluate",
+	proto.includes("is the worker's to evaluate"),
+);
+check(
 	"protocol keeps launch commands out of structured ask options",
 	proto.includes("Options carry plain harness names only"),
 );
