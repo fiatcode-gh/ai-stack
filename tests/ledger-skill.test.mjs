@@ -261,6 +261,15 @@ check(
 	proto.includes("is the worker's to evaluate"),
 );
 check(
+	"build prompt reference orders the watch block placed before the spec section",
+	buildPromptCollapsed.includes("Place the watch block before the spec section"),
+);
+check(
+	"build prompt reference copy-list carries the timestamp and append rules",
+	buildPromptCollapsed.includes("clock-sourced timestamp rule") &&
+		buildPromptCollapsed.includes("true-append rule"),
+);
+check(
 	"protocol keeps launch commands out of structured ask options",
 	proto.includes("Options carry plain harness names only"),
 );

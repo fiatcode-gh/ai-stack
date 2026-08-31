@@ -159,11 +159,19 @@ prompt must say this outright, and name the mechanism: append entries to
 **And restate the channel mechanics in the prompt itself.** The worker reads
 the prompt, not this skill's references — a pointer is not enough here either.
 Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
-format, the disposed-through cursor rule with its sequence-comparison
-freshness check, the bounded poll loop with its timeout branch, the worker's
-task-boundary check rule, and the worker's standing watch block — always, and
-**capability condition included** — with its start-first kickoff order,
-wake-disposition, and restart-first rules. The watch block opens by asking
+format with its clock-sourced timestamp rule, the true-append rule with its
+confirm-last-header check and the failed-append repair sanction, the
+disposed-through cursor rule with its sequence-comparison freshness check, the
+bounded poll loop with its timeout branch, the worker's task-boundary check
+rule, and the worker's standing watch block — always, and **capability
+condition included** — with its start-first kickoff order, wake-disposition,
+and restart-first rules.
+
+**Place the watch block before the spec section.** The block orders itself
+started before the spec is read — a prompt that reveals it only in a late
+mailbox section makes its own instruction unfollowable for a worker that
+executes the prompt as it reads it. The rest of the channel mechanics may
+stay in the prompt's later mailbox section. The watch block opens by asking
 whether the worker's harness offers an agent-launched background task; **the
 worker evaluates that condition against its own tool list at kickoff — the
 architect never resolves it for the worker.** Your `harness-upgrades.md`, when

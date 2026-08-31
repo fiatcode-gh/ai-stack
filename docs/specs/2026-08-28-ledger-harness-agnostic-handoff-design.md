@@ -69,6 +69,22 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, sixteenth, pre-probe-7 sweep — no new field
+> defect):** two hardenings of the build-prompt authoring rule, both the
+> fifteenth amendment's class (an under-specified copy-list), both visible
+> as near-misses in probe 6's artifacts. (1) The verbatim copy-list now
+> names the clock-sourced timestamp rule and the true-append rule with its
+> confirm-last-header check and repair sanction — probe 6's architect
+> carried them only by copying generously, and a list that omits them
+> invites a prompt that silently drops amendments 12 and 14 for its worker.
+> (2) The watch block must be placed before the spec section: the block
+> orders itself started before the spec is read, and probe 6's architect
+> placed the mailbox section tenth of thirteen — harmless only because that
+> worker read the prompt in full before executing, which is not a property
+> of every model. Sweep also re-confirmed: the spurious first poll stays
+> ruled as designed, and no architect-decides-capability phrasing survives
+> anywhere in the skill.
+
 > **Amendment (2026-08-31, fifteenth, after probe 6 — hypa-free pi worker,
 > stopped early on the defect):** the worker ran the whole wait on the
 > bounded foreground poll and never started a watch — because its build
