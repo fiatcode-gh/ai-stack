@@ -14,3 +14,6 @@
 # this repo is symlinked into ~/.pi, ~/.claude, ~/.codex and ~/.agents,
 # so a sibling checkout outside the project is easy to lose track of.
 .worktrees/
+
+# handover/session reports — local scratch, never committed (global doctrine)
+docs/reports/
