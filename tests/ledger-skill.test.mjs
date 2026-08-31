@@ -319,6 +319,18 @@ check(
 		proto.includes("last header in the file"),
 );
 check(
+	"entry timestamps come from the clock",
+	proto.includes("never type it from memory"),
+);
+check(
+	"claimed watches carry a liveness duty at boundaries",
+	proto.includes("A claimed watch carries a liveness duty"),
+);
+check(
+	"failed-append repair is sanctioned and bounded",
+	proto.includes("Repairing your own failed append is not an edit"),
+);
+check(
 	"dispatch requires the watch and a status line in the handover",
 	proto.includes("Dispatch is not complete until your standing watch is running") &&
 		proto.includes("my watch: running since"),

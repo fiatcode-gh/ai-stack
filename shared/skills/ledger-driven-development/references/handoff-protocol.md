@@ -43,6 +43,10 @@ Entry format, appended to the bottom of the writer's own file:
     ## <seq> — <architect|worker> — <ISO timestamp>
     <body>
 
+Take the timestamp from the clock (`date -Is`), never type it from memory —
+hand-typed stamps have drifted minutes in the field, and the close-out fold
+sorts by them.
+
 - "New mail" means: the other side's file holds an entry with a higher
   sequence number than the "disposed through" cursor in your own last entry.
   Freshness is that **sequence comparison** — count the `## ` headers in the
@@ -57,7 +61,13 @@ Entry format, appended to the bottom of the writer's own file:
   edit**: every entry ends with the same-shaped cursor trailer, so an edit
   anchor can match an earlier entry and insert new mail mid-file — an
   architect's entry 5 landed above its own entry 4 that way. After writing,
-  confirm your entry is the last header in the file.
+  confirm your entry is the last header in the file. If your shell tooling
+  mangles heredocs, write the entry to a temp file and `cat` it onto the
+  mailbox — a wrapped heredoc has corrupted one in the field.
+- Repairing your own failed append is not an edit: garbage from a mangled
+  write (duplicated headers, stray delimiters — never a valid entry, never
+  the other side's material) may be truncated before retrying, disclosed in
+  the entry that replaces it.
 - A restarted or compacted session re-reads both files and the build prompt,
   and is fully re-bound. The record is the channel, so every correction is
   written down by construction.
@@ -237,6 +247,13 @@ it locks or corrects a decision, follow it from here on; otherwise
 acknowledge it in your next `worker.md` entry and keep building. While this
 watch is standing, a blocked worker may simply end its turn instead of
 foreground-polling — the wake replaces the poll; the poll remains the floor.
+
+**A claimed watch carries a liveness duty.** Harnesses have dropped a
+completion wake and reported a dead watch as running, both in the field —
+so where a watch is your promptness story, every task-boundary check also
+verifies the watch process is genuinely alive (older than one poll tick).
+Dead or unverifiable means you are on the floor: say so in your next entry
+and rely on boundary checks and the poll until a relaunch proves stable.
 
 **The delivery markers serve the watch and poll, nothing else.**
 `.architect-mail-delivered` and `.worker-mail-delivered` record that a fire

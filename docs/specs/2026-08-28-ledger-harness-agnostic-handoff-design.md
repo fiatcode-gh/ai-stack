@@ -69,6 +69,19 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, fourteenth, after probe 5):** the protocol layer
+> held; the substrate lied. pi/hypa dropped a fired watch's completion wake
+> (worker built on unaware until the user poked) and reported a
+> dead-in-milliseconds relaunch as running. Three floor rules: (1) a claimed
+> watch carries a liveness duty — boundary checks verify the process is
+> alive, and dead-or-unverifiable demotes you to the floor, said aloud;
+> (2) entry timestamps come from the clock, never typed from memory —
+> hand-typed stamps drifted minutes and inverted the file's apparent order;
+> (3) heredoc-mangling shells get the temp-file append pattern, and
+> repairing your own failed append (never-valid garbage, never the other
+> side's material) is sanctioned as not-an-edit, disclosed in the replacing
+> entry.
+
 > **Amendment (2026-08-31, thirteenth, after probe 4's user poke):** the
 > Claude architect dispatched without starting its watch and claimed "I'll be
 > watching" with no mechanism — caught only by the user asking. Root cause:
