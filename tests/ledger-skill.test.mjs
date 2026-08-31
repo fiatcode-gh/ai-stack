@@ -282,6 +282,25 @@ check(
 	buildPromptCollapsed.includes("end the turn under a verified-alive watch"),
 );
 check(
+	"build prompt copy-list carries the liveness duty and the closing rule",
+	buildPromptCollapsed.includes("boundary liveness duty") &&
+		buildPromptCollapsed.includes("closing rule"),
+);
+check(
+	"protocol closes a watch by expiry, never by trusting a kill",
+	proto.includes("stop restarting and let the final instance expire") &&
+		proto.includes("the kill's confirmed result"),
+);
+check(
+	"every protocol timeout carries --foreground (watches and poll)",
+	proto.split("timeout --foreground").length - 1 >= 3 &&
+		!/timeout \d/.test(proto.replace(/timeout --foreground \d+/g, "")),
+);
+check(
+	"upgrades watch template carries --foreground",
+	up.includes("timeout --foreground"),
+);
+check(
 	"protocol keeps launch commands out of structured ask options",
 	proto.includes("Options carry plain harness names only"),
 );

@@ -165,8 +165,10 @@ disposed-through cursor rule with its sequence-comparison freshness check, the
 blocked-wait branch — end the turn under a verified-alive watch; the bounded
 poll loop with its timeout branch as the floor — the worker's task-boundary
 check rule, and the worker's standing watch block — always, and **capability
-condition included** — with its start-first kickoff order, wake-disposition,
-and restart-first rules.
+condition included** — with its start-first kickoff order, wake-disposition
+and restart-first rules, its boundary liveness duty, and its closing rule
+(stop restarting and let the final instance expire — a kill claim needs the
+kill's confirmed result).
 
 **Place the watch block before the spec section.** The block orders itself
 started before the spec is read — a prompt that reveals it only in a late

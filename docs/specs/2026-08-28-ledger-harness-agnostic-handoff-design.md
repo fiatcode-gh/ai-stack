@@ -69,6 +69,25 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, eighteenth, after probe 7's close-out):** watch
+> state is claimed ahead of evidence in both directions, and kills do not
+> work. (1) The liveness duty (fourteenth amendment) never reached the
+> worker — the build-prompt copy-list did not name it, so boundary checks
+> counted mailbox entries and never verified the watch process; the
+> copy-list now names the boundary liveness duty. (2) The worker wrote
+> "killed" in the same message as the bg_kill call, whose result then said
+> "did not exit within 4s" — and the harness's own shutdown cleanup failed
+> on the same task. Root cause found and verified by process-group
+> inspection: GNU timeout without `--foreground` moves itself into a new
+> process group, so the harness's group-directed SIGTERM/SIGKILL reaches
+> the shell wrapper and orphans the watch. Three fixes: every protocol
+> `timeout` (both watches, the poll) now carries `--foreground`, so group
+> kills reach the whole chain; closing a watch means stop restarting and
+> let the final instance expire, never trusting a kill; and a kill claim
+> needs the kill's confirmed result — unconfirmed is "left to expire". An
+> orphaned poll was the sharpest risk: firing with nobody reading, it
+> touches the stamp and can put the next real delivery to sleep.
+
 > **Amendment (2026-08-31, seventeenth, mid-probe 7, user-spotted):** the
 > worker started its watch correctly — the fifteenth and sixteenth
 > amendments both held — then, blocked on a question, ran the bounded

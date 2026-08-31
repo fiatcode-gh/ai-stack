@@ -159,7 +159,7 @@ tick — verify it now, don't recall it.
   blocking in the foreground is correct behavior there, and it needs no
   background-task capability. Run it from the unit's handoff directory:
 
-    timeout 570 sh -c 'until [ architect.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
+    timeout --foreground 570 sh -c 'until [ architect.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
 
 The script stamps itself at the moment it fires — never stamp by hand. The
 marker records **delivery, not reading**: it exists only so the poll and
@@ -217,7 +217,7 @@ it is a crash net, not the normal path). The condition matters: never touch
 an existing stamp, which could swallow another unit's unread wake.
 
     # from the ledger home, launched as a background task
-    timeout 3600 sh -c '[ -f .architect-mail-delivered ] || touch -t 197001010000 .architect-mail-delivered; until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done; touch .architect-mail-delivered'
+    timeout --foreground 3600 sh -c '[ -f .architect-mail-delivered ] || touch -t 197001010000 .architect-mail-delivered; until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done; touch .architect-mail-delivered'
 
 The script stamps itself, at the moment it fires and before you wake — never
 stamp by hand. That ordering is load-bearing: a message that lands while you
@@ -253,7 +253,7 @@ guess parked a capable worker on the floor for a whole unit. Run from the
 unit's handoff directory, sharing the stamp its poll uses:
 
     # launched as a background task, from the unit's handoff directory
-    timeout 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ architect.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'
+    timeout --foreground 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ architect.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'
 
 On a wake, restart the watch first, then read `architect.md` in full and
 dispose of the new entry: if it changes the task you are on, stop and adjust; if
@@ -270,6 +270,25 @@ so where a watch is your promptness story, every task-boundary check also
 verifies the watch process is genuinely alive (older than one poll tick).
 Dead or unverifiable means you are on the floor: say so in your next entry
 and rely on boundary checks and the poll until a relaunch proves stable.
+
+**Every `timeout` in this protocol carries `--foreground`.** Without it,
+GNU timeout moves itself into a new process group, and a harness's
+group-directed kill reaches the shell wrapper but not the watch — one
+survived SIGTERM, the SIGKILL escalation, and its harness's shutdown
+cleanup that way in the field (process-group membership verified). An
+orphaned poll is worse than an orphaned watch: when it eventually fires it
+touches the stamp with nobody reading, which can put the next real
+delivery to sleep.
+
+**Closing a watch means stop restarting, never trusting a kill.** When no
+unit is open (architect) or the architect closes the mailbox (worker),
+stop restarting and let the final instance expire on its own timeout — its
+terminal wake into a closed unit costs nothing, since the sequence check
+finds no mail. Do not depend on killing the running instance. Where a kill
+is attempted anyway, "killed" may be claimed only from the kill's
+confirmed result; an unconfirmed kill is reported as "left to expire" —
+a worker wrote "killed" in the same breath as the kill call whose result
+then said otherwise, in the field.
 
 **The delivery markers serve the watch and poll, nothing else.**
 `.architect-mail-delivered` and `.worker-mail-delivered` record that a fire
