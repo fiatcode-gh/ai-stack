@@ -227,9 +227,10 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   `flow-skills.ts` + `thinking-collapse.ts` + `normalize-tool-args.ts` (the
   workflow layer: the `flow-using-skills` bootstrap injection, plus the
   thinking fold, plus the tool-args CR stripper).
-- **`packages`** — the subagent/todo/support packages (`@tintinweb/pi-subagents`,
-  `@juicesharp/rpiv-todo`, `@juicesharp/rpiv-ask-user-question`, `pi-web-access`,
-  `pi-lens`, `@hypabolic/pi-hypa`, `@ayulab/pi-rewind`, `pi-cache-optimizer`).
+- **`packages`** — the provider/subagent/todo/support packages
+  (`pi-ollama-cloud`, `pi-web-access`, `@juicesharp/rpiv-ask-user-question`,
+  `pi-lens`, `@juicesharp/rpiv-todo`, `@ayulab/pi-rewind`,
+  `@tintinweb/pi-subagents`, `pi-mcp-adapter`, `pi-background-tasks`).
 
 `pi-web-access` reads a **second** config file, which `settings.json` does not
 carry — copy `web-search.example.json` to `~/.pi/web-search.json`. Note the path:
@@ -352,12 +353,18 @@ worker's poll timeout, the user's poke) remains the behavior to fall back to
 when it is absent. Tell the architect once per epic to use the watch; it
 records the practice in the epic's operating model.
 
-**Measured cap (2026-08-31):** with the `@hypabolic/pi-hypa` shell shim
-active, pi's effective shell-command timeout defaults to **30 seconds** —
-it killed a 570-second mailbox poll at 30.1 s with exit 124, exactly the
-code the protocol reads as a quiet timeout. Pass hypa's own timeout
-explicitly for poll and watch commands; the delivery stamp survives an
-early kill, so the cost is a wasted cycle, never mail.
+**Measured cap (2026-08-31, resolved the same day):** with the
+`@hypabolic/pi-hypa` shell shim active, pi's effective shell-command
+timeout defaulted to **30 seconds** — it killed a 570-second mailbox poll
+at 30.1 s with exit 124, exactly the code the protocol reads as a quiet
+timeout. The cap was hypa's wrapper default, not pi's: with the package
+dropped, pi's native bash tool has **no default timeout** at all — a
+45-second sleep ran to completion in a scratch probe, matching the tool
+source ("no default timeout" unless the model passes one). Long polls and
+watches run unwrapped on hypa-free pi. The same probe pass re-confirmed
+the `bg_run` idle wake round-trip without hypa (RPC-mode session: wake
+delivered 20 s after task start, follow-up turn fired with zero user
+input) — so probe 5's lost wake is attributed to hypa as well.
 
 **Launching a pi worker session** needs no machinery at all: open a terminal,
 `cd` into the unit's worktree, run `pi`, and paste the pointer prompt as the
