@@ -69,6 +69,16 @@ Rules:
 
 ## The three legs of the conversation
 
+> **Amendment (2026-08-31, thirteenth, after probe 4's user poke):** the
+> Claude architect dispatched without starting its watch and claimed "I'll be
+> watching" with no mechanism — caught only by the user asking. Root cause:
+> the start-at-dispatch rule lived in the watch section, after the dispatch
+> path a reader actually walks, and the Claude overlay's watch step sits in
+> the live-dispatch handshake probe 4 did not use. Fix in the dispatch path
+> itself: dispatch is not complete until the watch is running, and the
+> gesture handover states the watch's status in one line, so absence is
+> visible rather than challengeable.
+
 > **Amendment (2026-08-31, twelfth, after comm probe 4 — the last pair,
 > Claude architect + pi worker):** two field facts. (1) The architect
 > "appended" an entry with an anchored edit; the anchor — the cursor trailer

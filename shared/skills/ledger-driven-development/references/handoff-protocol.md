@@ -120,6 +120,15 @@ the command line. If the user wants that furniture, they will add it
 themselves — every past attempt by an architect to add it produced a wrong
 gesture.
 
+**Dispatch is not complete until your standing watch is running** (the watch
+section below), wherever your harness can wake you — start it before handing
+over the gesture, not after. And the handover itself states the watch's
+status in one line — "my watch: running since <time>", or "no watch: this
+harness cannot wake me; I check at boundaries" — so a missing watch is
+visible to the user at the exact moment they read the gesture, instead of
+being a claim they have to challenge. A dispatch handed over with neither a
+watch nor that statement is the failure mode observed in the field.
+
 Worth recording as a ledger decision when it applies: an unattended build
 session acts without prompting its user, so creating one pre-approves a whole
 session's worth of writes in a single gesture.

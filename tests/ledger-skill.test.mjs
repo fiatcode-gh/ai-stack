@@ -319,6 +319,11 @@ check(
 		proto.includes("last header in the file"),
 );
 check(
+	"dispatch requires the watch and a status line in the handover",
+	proto.includes("Dispatch is not complete until your standing watch is running") &&
+		proto.includes("my watch: running since"),
+);
+check(
 	"poll doc names the silent harness-cap kill",
 	proto.includes("far earlier than the timeout you asked for"),
 );
