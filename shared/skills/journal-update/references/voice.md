@@ -34,7 +34,7 @@ Examples:
 
 ## Sub-bullets — the hard cap
 
-- At most **3 sub-bullets per DONE**. No exceptions — not for multi-round reviews, not for epic closes. Pick by priority: the most important finding or fix, then why it mattered, then a lesson or TODO that clears the bar. A link carries whatever didn't make the cut.
+- At most **3 sub-bullets per DONE**. No exceptions — not for multi-round reviews, not for epic closes. Pick by priority: the most important finding or fix, then why it mattered, then a lesson or TODO that clears the bar. A link carries whatever didn't fit.
 - Each sub-bullet is 1–2 plain sentences, at most 2 rendered lines.
 - Lead with a role when natural — `fix —`, `why:`, `symptom:`, `lesson:`. Don't force a tag.
 - Follow-up `TODO`s are separate top-level bullets and do not count against the cap. `TODO` for new work, `DONE` for completed, `LATER` only when the user flags it.
@@ -46,7 +46,7 @@ The journal narrates what the user did, found, and decided. AI agents, lenses, v
 - Cut process observations entirely, even true ones. If removing the tooling leaves nothing, it was process, not work.
 - Keep the fact, lose the machinery: "three lenses converged on X" becomes "X".
 - "The user said / flagged" is the same leak — write first person, or drop the actor.
-- First person is for what the user did or approved. An offer, promise, or position a session took toward others is never "I" — it becomes a top-level `TODO decide:` to ratify or reverse.
+- First person is for what the user did or approved. An offer, promise, or position a session took toward others is never "I" — pending, it becomes a top-level `TODO decide:`; once the user has chosen, journal the choice.
 - Exception: an entry whose subject is the tooling itself (skill work on the graph or the review set) may name its parts — there they are the work.
 
 ## Banned shapes — check the draft before showing it
