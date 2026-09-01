@@ -28,6 +28,48 @@ function check(name, cond) {
 	}
 }
 
+// Rung refs are matched as WHOLE TOKENS, never bare substrings. `glm-5.3` is a
+// substring of `glm-5.3-flash`, so a bare `includes` both false-FAILS a
+// hidden-rung check (the ladder is correct, the check trips) and false-PASSES a
+// visible-rung one (a missing rung looks present). A ref matches only when the
+// next character cannot continue a model id: letters, digits, `.`, `-`, `:`.
+function namesRef(haystack, ref) {
+	const escaped = ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(`${escaped}(?![A-Za-z0-9._:-])`).test(haystack);
+}
+
+check(
+	"namesRef rejects a longer id that merely starts with the ref",
+	!namesRef("`ollama-cloud/glm-5.3-flash` — cheap.", "ollama-cloud/glm-5.3"),
+);
+check(
+	"namesRef matches the ref standing alone",
+	namesRef("`ollama-cloud/glm-5.3` — top.", "ollama-cloud/glm-5.3"),
+);
+check(
+	"namesRef matches a ref that itself holds a prefix",
+	namesRef(
+		"`ollama-cloud/glm-5.3-flash` — cheap.",
+		"ollama-cloud/glm-5.3-flash",
+	),
+);
+check(
+	"namesRef does not leak through a `model:` sentence",
+	!namesRef(
+		"dispatch it with `model: ollama-cloud/glm-5.3-flash`",
+		"ollama-cloud/glm-5.3",
+	),
+);
+check(
+	"namesRef respects colon-bearing ids",
+	!namesRef("`ollama-cloud/gpt-oss:20b`", "ollama-cloud/gpt-oss:2"),
+);
+check(
+	"namesRef matches a bare id but not its prefix use",
+	namesRef("bare glm-5.3 text", "glm-5.3") &&
+		!namesRef("bare glm-5.3-flash text", "glm-5.3"),
+);
+
 // buildLadder — openai-codex. No model id: the full ladder, ceiling at the
 // top rung.
 const codex = buildLadder("openai-codex");
@@ -82,6 +124,71 @@ check(
 		!codex.includes("gpt-5.5"),
 );
 
+// ollama-cloud: two rungs, GLM family only. `mid` maps to the CEILING — the
+// header's sanctioned two-rung adaptation, since there is no middle model.
+const ollama = buildLadder("ollama-cloud", "glm-5.3");
+check("ollama lists GLM 5.3", ollama.includes("`ollama-cloud/glm-5.3`"));
+check(
+	"ollama lists GLM 5.3 Flash",
+	ollama.includes("`ollama-cloud/glm-5.3-flash`"),
+);
+check(
+	"ollama ladder counts two rungs",
+	ollama.includes("This ladder lists 2 rungs, strongest first"),
+);
+check(
+	"ollama orders glm-5.3 above flash",
+	ollama.indexOf("1. `ollama-cloud/glm-5.3`") <
+		ollama.indexOf("2. `ollama-cloud/glm-5.3-flash`"),
+);
+check(
+	"ollama doctrine maps the floor to glm-5.3",
+	ollama.includes("mid-tier floor maps to `ollama-cloud/glm-5.3`"),
+);
+check(
+	"ollama cheap rung carries the low-effort instruction",
+	ollama.includes("dispatch it with `thinking: low`"),
+);
+check(
+	"ollama Explore targets the cheap rung",
+	ollama.includes("model: ollama-cloud/glm-5.3-flash"),
+);
+check(
+	"ollama rungs name no other vendor's model",
+	!ollama.includes("kimi") &&
+		!ollama.includes("nemotron") &&
+		!ollama.includes("deepseek") &&
+		!ollama.includes("qwen") &&
+		!ollama.includes("gpt-oss") &&
+		!ollama.includes("minimax"),
+);
+check(
+	"ollama mid ref is the ceiling",
+	CATALOGS["ollama-cloud"]?.mid === "ollama-cloud/glm-5.3",
+);
+check(
+	"ollama cheapest is flash",
+	CATALOGS["ollama-cloud"] &&
+		cheapestOf(CATALOGS["ollama-cloud"]) === "ollama-cloud/glm-5.3-flash",
+);
+
+// A floor session has nothing below it, so it gets the directive. The hidden
+// top rung is why the whole-token matching above exists: `ollama-cloud/glm-5.3`
+// is a prefix of the flash ref this directive necessarily names.
+const ollamaFloor = buildLadder("ollama-cloud", "glm-5.3-flash");
+check(
+	"ollama floor session gets the directive",
+	ollamaFloor.includes("single-model session"),
+);
+check(
+	"ollama floor directive names flash",
+	ollamaFloor.includes("`ollama-cloud/glm-5.3-flash`"),
+);
+check(
+	"ollama floor directive hides the top rung",
+	!namesRef(ollamaFloor, "ollama-cloud/glm-5.3"),
+);
+
 // Down-only ceiling. A session on a rung gets the ladder sliced at that rung:
 // the visible rungs renumber from 1, and every rung ABOVE the ceiling is
 // absent from the whole render — rung lines and doctrine alike. Generic over
@@ -121,12 +228,12 @@ for (const [provider, catalog] of Object.entries(CATALOGS)) {
 			if (j >= i) {
 				check(
 					`${provider}: rung ${j} visible under ceiling ${i}`,
-					render.includes(ref),
+					namesRef(render, ref),
 				);
 			} else {
 				check(
 					`${provider}: rung ${j} hidden under ceiling ${i}`,
-					!render.includes(bare) && !render.includes(ref),
+					!namesRef(render, bare) && !namesRef(render, ref),
 				);
 			}
 		}
@@ -262,6 +369,32 @@ check(
 	),
 );
 
+// TTC-2. The no-model-id path renders the FULL ladder, ceiling at the top rung.
+// Previously asserted for openai-codex alone; generic over CATALOGS here, so a
+// new catalog inherits the coverage instead of needing its own test.
+for (const [provider, catalog] of Object.entries(CATALOGS)) {
+	const full = buildLadder(provider);
+	// Pin the numbered LINE, not just the ref: the doctrine's Explore sentence
+	// names the cheapest ref too, so a bare ref search passes even when the rung
+	// line is gone. Verified — that weaker form was a no-op.
+	check(
+		`${provider}: undefined model id renders every rung line`,
+		catalog.rungs.every((rung, i) => full.includes(`\n${i + 1}. ${rung.text}`)),
+	);
+	check(
+		`${provider}: undefined model id counts every rung`,
+		full.includes(
+			`This ladder lists ${catalog.rungs.length} rungs, strongest first`,
+		),
+	);
+	check(
+		`${provider}: undefined model id names the top rung as ceiling`,
+		full.includes(
+			`The top rung of this list — \`${catalog.rungs[0].ref}\` — is the ceiling`,
+		),
+	);
+}
+
 // CATALOGS internal consistency
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
@@ -273,19 +406,32 @@ for (const [provider, catalog] of Object.entries(CATALOGS)) {
 		catalog.rungs.some((rung) => rung.text.includes(catalog.mid)),
 	);
 }
+// CDH-1. Max effort is banned by standing rule — models hallucinate and drift
+// there — and pi's `xhigh` resolves to wire `max`. The union type makes both
+// unrepresentable; this loop is the runtime backstop for any future catalog.
+for (const [provider, catalog] of Object.entries(CATALOGS)) {
+	if (!catalog.effortLadder) continue;
+	check(
+		`${provider}: effort ladder names no banned level`,
+		!["xhigh", "max"].includes(catalog.effortLadder.bulk) &&
+			!["xhigh", "max"].includes(catalog.effortLadder.review),
+	);
+}
+
 check(
-	"CATALOGS is exactly {openai-codex} — update deliberately when auth changes",
-	Object.keys(CATALOGS).sort().join(",") === "openai-codex",
+	"CATALOGS is exactly {ollama-cloud, openai-codex} — update deliberately when auth changes",
+	Object.keys(CATALOGS).sort().join(",") === "ollama-cloud,openai-codex",
 );
 
-// Every catalog here is three-rung, so `mid` is required rather than optional.
-// Slicing handles any rung count mechanically, but a two-rung catalog still
-// cannot carry the doctrine unchanged — its floor clause would name a `mid`
-// the provider does not have. These guards pin that: a future two-rung
-// provider must adapt the doctrine, NOT invent a `mid`.
+// `mid` is required on every catalog. A three-rung catalog points it at the
+// middle rung; a two-rung one points it at the CEILING — the adaptation the
+// module header prescribes, and what `ollama-cloud` does. What stays forbidden
+// is inventing a middle model the provider does not have. These guards pin that
+// every catalog declares a `mid`, and that no render claims a rung count it
+// does not have.
 for (const [provider, catalog] of Object.entries(CATALOGS)) {
 	check(
-		`${provider}: defines mid (every catalog here is three-rung)`,
+		`${provider}: defines mid`,
 		typeof catalog.mid === "string",
 	);
 	check(
@@ -417,6 +563,94 @@ check(
 	uncuratedNoIdRun.result === undefined,
 );
 
+// The second dispatch axis. On the cheapest rung there is no model below, so
+// the directive substitutes reasoning effort on the SAME model. This is the
+// only case that renders it: an uncurated provider has no catalog, and a
+// non-rung model has no known tier.
+const floor = buildLadder("ollama-cloud", "glm-5.3-flash");
+check(
+	"floor directive carries the bulk effort level",
+	floor.includes("Pass `thinking: low` for bulk implementation"),
+);
+check(
+	"floor directive carries the review effort level",
+	floor.includes("Pass `thinking: high` for review and judgment-heavy work"),
+);
+check(
+	"floor directive explains inheritance",
+	floor.includes(
+		"Omitting `thinking:` makes the subagent inherit this session's level",
+	),
+);
+check(
+	"floor directive maps skill tiers onto effort",
+	floor.includes("cheapest capable, stronger, strongest"),
+);
+check(
+	"floor directive still names no model above it",
+	!namesRef(floor, "ollama-cloud/glm-5.3"),
+);
+
+// The optional field must change nothing for a catalog that omits it. The
+// shape is restated here on purpose — that is what makes this a pin.
+const plainDirective = (p, m) =>
+	`# Models on this harness (single-model session)\n\nThis session runs on \`${p}/${m}\`. Dispatch subagents on this session's model — pass \`model: ${p}/${m}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
+
+// TTC-1. The confinement contract: effort renders at the cheapest-rung call
+// site ONLY. `kimi-k3` is entitled on this provider but unranked here, so its
+// tier is unknown and the directive must stay plain. The openai-codex non-rung
+// test cannot prove this — that catalog declares no effortLadder at all.
+const ollamaNonRung = buildLadder("ollama-cloud", "kimi-k3");
+check(
+	"ollama non-rung model gets the plain directive",
+	ollamaNonRung.includes("single-model session"),
+);
+check(
+	"ollama non-rung model gets no effort ladder",
+	!ollamaNonRung.includes("reasoning effort"),
+);
+
+check(
+	"codex declares no effort ladder",
+	CATALOGS["openai-codex"].effortLadder === undefined,
+);
+check(
+	"codex cheapest-rung directive stays byte-identical",
+	buildLadder("openai-codex", "gpt-5.6-luna") ===
+		plainDirective("openai-codex", "gpt-5.6-luna"),
+);
+check(
+	"codex non-rung directive stays byte-identical",
+	buildLadder("openai-codex", "gpt-5.6-spark") ===
+		plainDirective("openai-codex", "gpt-5.6-spark"),
+);
+check(
+	"uncurated directive stays byte-identical",
+	buildLadder("deepseek", "deepseek-v4-pro") ===
+		plainDirective("deepseek", "deepseek-v4-pro"),
+);
+
+// Composed path: the floor session must reach the effort ladder through the
+// registered handler, not just through buildLadder.
+const ollamaFloorRun = await runHandler({
+	provider: "ollama-cloud",
+	id: "glm-5.3-flash",
+});
+check(
+	"composed ollama floor session injects the effort ladder",
+	ollamaFloorRun.result.systemPrompt.includes("Pass `thinking: low`"),
+);
+const ollamaLadderRun = await runHandler({
+	provider: "ollama-cloud",
+	id: "glm-5.3",
+});
+check(
+	"composed ollama ladder session injects two rungs",
+	ollamaLadderRun.result.systemPrompt.includes(
+		"This ladder lists 2 rungs, strongest first",
+	),
+);
+
 check(
 	"openai-codex rung refs stay byte-identical",
 	JSON.stringify(CATALOGS["openai-codex"].rungs.map((r) => r.ref)) ===
@@ -456,9 +690,9 @@ check(
 );
 check(
 	"directive contains no rung id",
-	!directive.includes("gpt-5.6-sol") &&
-		!directive.includes("gpt-5.6-terra") &&
-		!directive.includes("gpt-5.6-luna"),
+	!namesRef(directive, "gpt-5.6-sol") &&
+		!namesRef(directive, "gpt-5.6-terra") &&
+		!namesRef(directive, "gpt-5.6-luna"),
 );
 check(
 	"directive contains no doctrine phrase",
@@ -610,6 +844,92 @@ for (const provider of Object.keys(CATALOGS)) {
 		!ladder.includes("Sonnet"),
 	);
 }
+
+// The example settings must not advertise a thinking level that resolves to the
+// provider's maximum. `xhigh` maps to wire `max` on ollama-cloud's GLM models
+// (their thinkingLevelMap carries {xhigh: "max"}), and max effort is banned by
+// standing rule — models hallucinate and drift there. This lives in the ladder
+// suite because the effort axis and the ladder are one feature.
+const exampleSettings = JSON.parse(
+	readFileSync(path.join(here, "..", "pi", "settings.example.json"), "utf8"),
+);
+check(
+	"example settings do not default to a max-resolving thinking level",
+	exampleSettings.defaultThinkingLevel !== "xhigh" &&
+		exampleSettings.defaultThinkingLevel !== "max",
+);
+check(
+	"example settings default to high thinking",
+	exampleSettings.defaultThinkingLevel === "high",
+);
+
+// Prose guards. The header must record WHY this provider cannot be sorted by
+// cost and why a third rung was rejected, so the next session does not redo
+// either piece of work. The README must name both rungs.
+const ladderSrc = readFileSync(
+	path.join(here, "..", "pi", "extensions", "model-ladder.ts"),
+	"utf8",
+);
+check(
+	"header records the request-count quota",
+	ladderSrc.includes("REQUEST COUNTS"),
+);
+check(
+	"header records why a third rung was rejected",
+	ladderSrc.includes("nemotron-3-super"),
+);
+check(
+	"header records that max effort is banned",
+	ladderSrc.includes("banned by standing user rule"),
+);
+check(
+	"header warns the substring trap guards any future third rung",
+	ladderSrc.includes("substring of glm-5.3-flash"),
+);
+check(
+	"header no longer claims the directive is identical in every case",
+	ladderSrc.includes(
+		"identical unless the catalog supplies an `effortLadder`",
+	),
+);
+check(
+	"effort levels are a union type, not a bare string",
+	ladderSrc.includes("bulk: DispatchEffort; review: DispatchEffort"),
+);
+// CDH-2. The shared heading and the Explore clause both framed the ladder as a
+// COST ordering. That is false on ollama-cloud, whose quota is a flat request
+// count, and the header records it is not the quota ladder on openai-codex
+// either. The ordering is capability; "cheapest" survives only as this module's
+// positional word for the last rung, which the doctrine defines by position.
+const anyLadder = buildLadder("ollama-cloud");
+check(
+	"ladder heading makes no cost claim",
+	!anyLadder.includes("most expensive"),
+);
+check(
+	"Explore clause makes no spend claim",
+	!anyLadder.includes("spend on grep work"),
+);
+// LADDER-CHECK.md pastes the heading into a live-injection prompt, so a heading
+// change that skips the doc turns that check into a permanent false ABSENT.
+const liveHeading = buildLadder("openai-codex").split("\n")[0];
+const ladderCheckDoc = readFileSync(
+	path.join(here, "..", "pi", "docs", "LADDER-CHECK.md"),
+	"utf8",
+);
+check(
+	"LADDER-CHECK quotes the live ladder heading verbatim",
+	ladderCheckDoc.includes(liveHeading),
+);
+const piReadme = readFileSync(path.join(here, "..", "pi", "README.md"), "utf8");
+check(
+	"README names both ollama rungs",
+	piReadme.includes("glm-5.3-flash") && piReadme.includes("glm-5.3"),
+);
+check(
+	"README records the effort axis",
+	piReadme.includes("reasoning-effort ladder"),
+);
 
 console.log(`\n${n - fails}/${n} passed`);
 if (fails > 0) process.exit(1);

@@ -46,9 +46,17 @@ Alongside the skills, pi/ carries the harness glue:
   automatically, without a per-session nudge. The catalog is **provider-aware**,
   keyed off `ctx.model.provider`: on an `openai-codex` model it lists GPT-5.6
   **Sol** (flagship/strongest) → **Terra** (the balanced everyday middle rung) →
-  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on any other
-  provider it names no rungs at all, rather than naming models the session
-  cannot spend on. Because `before_agent_start` fires once per turn, a
+  **Luna** (fastest, lowest-cost 5.6 mechanical-work floor); on an
+  `ollama-cloud` model it lists **glm-5.3** (the judgment rung) →
+  **glm-5.3-flash** (bulk, mechanical work, and `Explore`, dispatched with
+  `thinking: low`); on any other provider it names no rungs at all, rather than
+  naming models the session cannot spend on. Ollama Cloud has only two rungs, so
+  a session already on `glm-5.3-flash` gets a **reasoning-effort ladder** instead
+  of a model one — `thinking: low` for bulk, `thinking: high` for review — which
+  is how the three tiers the flow skills ask for survive with two models. That
+  provider's quota is a flat request count, so a cheaper rung buys latency, never
+  spend. `max` effort is never used, and `medium` is skipped: on `glm-5.3-flash`
+  it cost eleven times the tokens of `high` for no better score. Because `before_agent_start` fires once per turn, a
   mid-session `/model` switch changes the catalog with no restart. The ladder
   runs down only: it is sliced at the session's own rung, which becomes the
   ceiling — dispatch stays at or below it, and escalation happens only inside

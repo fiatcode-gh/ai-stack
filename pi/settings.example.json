@@ -1,7 +1,7 @@
 {
 	"defaultProvider": "ollama-cloud",
 	"defaultModel": "glm-5.3-flash",
-	"defaultThinkingLevel": "xhigh",
+	"defaultThinkingLevel": "high",
 	"extensions": [
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts",
 		"~/Development/Projects/fiatcode/ai-stack/pi/extensions/model-ladder.ts",

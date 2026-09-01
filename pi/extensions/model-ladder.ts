@@ -71,20 +71,88 @@
  * provider must adapt the doctrine (map the floor to the ceiling, or drop the
  * clause), not invent a `mid`.
  *
+ *
+ * `ollama-cloud` is the two-rung case, and the one that introduces the SECOND
+ * dispatch axis. The provider serves nineteen models (verified live 2026-09-01
+ * against GET https://ollama.com/v1/models; the package's baked-in
+ * models.generated.ts is a stale 2026-08-08 fallback that pi overlays on
+ * startup, so do not curate from it). Only two are ranked here, and the
+ * ordering rests on Z.ai's own tier naming — `flash` is the fast/light class of
+ * a generation — plus parameter counts served by POST /api/show: glm-5.3 is
+ * 753B, glm-5.3-flash is 321B, both at a 1M-token context.
+ *
+ * Do not sort this provider by registry cost either, and for a sharper reason
+ * than Codex's: GET /api/usage reports the plan as session and weekly windows,
+ * each a 0-1 fraction of a cap counted in REQUEST COUNTS, with four-week
+ * activity.cost at 0.00000 across 3,175 requests. A cheaper rung therefore
+ * saves no measurable quota at all. The ladder here buys role fit and latency,
+ * never spend, and no rung may imply otherwise.
+ *
+ * The rendered HEADING and the Explore clause were stripped of cost wording for
+ * the same reason (2026-09-01). Neither provider's ladder is a spend ordering —
+ * this header says as much about Codex two paragraphs up — so claiming one in
+ * the injected text contradicted the module's own findings. `cheapest` survives
+ * only as this module's POSITIONAL name for the last rung (see `cheapestOf` and
+ * "the cheapest rung on this list"), which the doctrine defines by position and
+ * never by price. pi/docs/LADDER-CHECK.md pastes the heading verbatim into its
+ * live-injection prompt, so changing the heading means changing that doc in the
+ * same commit; a test pins the pair.
+ *
+ * With two rungs `mid` maps to the CEILING, the adaptation prescribed above.
+ * Pointing it at the cheap rung renders "the floor maps to glm-5.3-flash. The
+ * cheap rung sits below it" — the cheap rung below itself, and a floor that
+ * every rung satisfies.
+ *
+ * `effortLadder` exists because two rungs cannot carry the three tiers
+ * flow-executing-plans asks for (cheapest capable / stronger / strongest), and
+ * a session already ON the cheapest rung has no model axis left at all.
+ * Reasoning effort supplies one. Effort cannot ride inside the model ref:
+ * pi-subagents' resolveModel matches exact ids then fuzzy, so
+ * "ollama-cloud/glm-5.3-flash:low" resolves to an error string. The
+ * provider/model:thinking suffix works on the agent-file frontmatter path, not
+ * on the Agent tool's model: parameter. Per-dispatch effort goes through the
+ * separate thinking: parameter, and when it is omitted the subagent INHERITS
+ * the parent's level — which is why the instruction has to be injected at all.
+ *
+ * Levels were measured, not assumed. A five-task scored sweep on glm-5.3-flash
+ * put `low` at 15/15 for 459 output tokens, `medium` at 10,790 tokens for no
+ * better score, `high` at 14/15 for 995, and thinking `off` at 3/15 because it
+ * rambles in the content rather than shortening it. So the ladder is low and
+ * high; medium is skipped, and max is banned by standing user rule (models
+ * hallucinate and drift there). Note pi's `xhigh` maps to wire `max` here, so
+ * settings must not default to it.
+ *
+ * A third rung was tested and rejected: nemotron-3-super (NVIDIA's published
+ * "120B open MoE model activating just 12B parameters") scored 14/15 on the
+ * same harness, exactly tying glm-5.3-flash. Neither cheaper nor weaker is not
+ * a tier. Do not add it back without evidence of a real capability gap — and
+ * note that adding any rung BELOW glm-5.3-flash relies on the test suite's
+ * whole-token ref matching, because glm-5.3 is a substring of glm-5.3-flash.
+ *
  * No rung may carry a capability claim the vendor has not published. Codex's
  * tier descriptions come from the model pages above. Do not add a comparison
  * to another vendor's model from recall.
  *
  * The single-model directive therefore covers three distinct cases, and the
- * text is deliberately identical for all of them — it asserts only "dispatch
- * on this session's model", which needs no capability claim and no entitlement
- * context:
+ * text is identical unless the catalog supplies an `effortLadder` — it asserts
+ * only "dispatch on this session's model", which needs no capability claim and
+ * no entitlement context:
  *
  *   1. A CURATED provider whose live model is not one of its rungs.
  *   2. An UNCURATED provider with a live model id — e.g. the `deepseek`
  *      provider, which has no catalog here.
  *   3. A CURATED provider whose live model is its CHEAPEST rung: nothing below
  *      it, nothing to rank, so the directive is the honest shape.
+ *
+ * Case 3 is the ONLY case that may carry the effort paragraph, and the
+ * restriction is structural, not stylistic. Case 2 has no catalog, so there is
+ * no field to read. Case 1 has a catalog, but the live model is not one of its
+ * rungs, so its tier is unknown — naming a bulk and a review level for an
+ * unranked model would be exactly the unsourced claim this header forbids
+ * everywhere else. Only on the cheapest rung is the model both ranked AND out
+ * of cheaper alternatives, which is precisely when effort has to carry the
+ * tiers that models no longer can. Do not widen the call site: a test pins the
+ * behavior of all three.
  *
  * The directive says "this provider's other models", not "the plan's": case 2
  * providers need not be subscriptions, so an entitlement-flavored word would be
@@ -120,15 +188,35 @@ export interface Rung {
 	text: string;
 }
 
+/**
+ * Thinking levels a rung may be dispatched at. `xhigh` and `max` are absent by
+ * standing rule (2026-09-01): models hallucinate and drift at maximum effort,
+ * and pi's `xhigh` resolves to wire `max` on ollama-cloud's GLM models. Leaving
+ * them out means a banned level fails to type-check rather than merely being
+ * discouraged in a comment. `off` does type-check, but measured badly on
+ * glm-5.3-flash (3/15) — it rambles in the content instead of shortening it.
+ */
+export type DispatchEffort = "off" | "low" | "medium" | "high";
+
 export interface Catalog {
 	/** Rungs, strongest first, one entry each. The last entry is the cheapest. */
 	rungs: Rung[];
 	/**
 	 * Canonical ref of the rung the dispatch doctrine's mid-tier floor maps to.
-	 * Required: every catalog here is three-rung. See the header before adding a
-	 * two-rung provider — its floor clause needs adapting, not a made-up mid.
+	 * Required. On a three-rung catalog it is the middle rung; on a two-rung one
+	 * it maps to the CEILING — the adaptation the header prescribes — never a
+	 * made-up middle model. See the header before adding a provider.
 	 */
 	mid: string;
+	/**
+	 * Optional. When the session's live model IS this catalog's cheapest rung
+	 * there is no model below it, so the single-model directive substitutes an
+	 * effort ladder on the SAME model: `bulk` for implementation, mechanical
+	 * work, and Explore; `review` for review and judgment-heavy work. Omit it on
+	 * a provider where effort is not a usable axis — the directive then renders
+	 * exactly as it always did, which is why `openai-codex` sets nothing.
+	 */
+	effortLadder?: { bulk: DispatchEffort; review: DispatchEffort };
 }
 
 /**
@@ -144,6 +232,20 @@ export interface Catalog {
  * provider.
  */
 export const CATALOGS: Record<string, Catalog> = {
+	"ollama-cloud": {
+		rungs: [
+			{
+				ref: "ollama-cloud/glm-5.3",
+				text: "`ollama-cloud/glm-5.3` — the full GLM 5.3 (753B parameters, 1M-token context). Use for planning, design synthesis, high-risk review, and any judgment-heavy or stuck work.",
+			},
+			{
+				ref: "ollama-cloud/glm-5.3-flash",
+				text: "`ollama-cloud/glm-5.3-flash` — the `flash` tier of the same generation (321B parameters, 1M-token context, vision). Use for bulk implementation, mechanical work, and `Explore` searches; dispatch it with `thinking: low`.",
+			},
+		],
+		mid: "ollama-cloud/glm-5.3",
+		effortLadder: { bulk: "low", review: "high" },
+	},
 	"openai-codex": {
 		rungs: [
 			{
@@ -164,12 +266,19 @@ export const CATALOGS: Record<string, Catalog> = {
 };
 
 const HEADING =
-	"# Models on this harness (most capable / most expensive → cheapest)";
+	"# Models on this harness (most capable → cheapest)";
 
 const SINGLE_MODEL_HEADING = "# Models on this harness (single-model session)";
 
-const singleModelDirective = (provider: string, modelId: string): string =>
-	`${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
+const singleModelDirective = (
+	provider: string,
+	modelId: string,
+	effort?: { bulk: DispatchEffort; review: DispatchEffort },
+): string => {
+	const base = `${SINGLE_MODEL_HEADING}\n\nThis session runs on \`${provider}/${modelId}\`. Dispatch subagents on this session's model — pass \`model: ${provider}/${modelId}\` on every dispatch. The model ladder does not apply to this session; this provider's other models are selectable via /model but not used for dispatch.`;
+	if (!effort) return base;
+	return `${base}\n\nNo model sits below this one on this provider, so vary **reasoning effort** instead of model. Pass \`thinking: ${effort.bulk}\` for bulk implementation, mechanical edits, and \`Explore\` searches. Pass \`thinking: ${effort.review}\` for review and judgment-heavy work. Omitting \`thinking:\` makes the subagent inherit this session's level. When a skill maps intent onto tiers — cheapest capable, stronger, strongest — read those as effort levels here, not as models.`;
+};
 
 const doctrine = (
 	ceiling: string,
@@ -181,7 +290,7 @@ const doctrine = (
 
 This ladder lists ${rungCount} rungs, strongest first. When a skill sets a *mid-tier floor* — superpowers' subagent-driven-development floors reviewers and prose-driven implementers there — that mid-tier floor maps to \`${mid}\`. The cheap rung sits below it, so it does not satisfy the floor.
 
-This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a tier you did not want to spend on grep work.`;
+This includes the \`Explore\` search agent, which carries no model of its own: dispatch it with \`model: ${cheapest}\` unless the search genuinely needs a stronger tier. Omitting \`model:\` makes it inherit this session's model, which may be a stronger tier than grep work needs.`;
 
 /**
  * The bare model id: strips a provider prefix ("openai-codex/gpt-5.6-sol"
@@ -236,7 +345,8 @@ export function buildLadder(
 	const idx = rungIdsOf(catalog).indexOf(bareId);
 	if (idx === -1) return singleModelDirective(provider, bareId);
 	const visible = catalog.rungs.slice(idx);
-	if (visible.length < 2) return singleModelDirective(provider, bareId);
+	if (visible.length < 2)
+		return singleModelDirective(provider, bareId, catalog.effortLadder);
 	return `${HEADING}\n\n${renderRungs(visible)}\n\n${doctrine(visible[0].ref, catalog.mid, cheapestOf(catalog), visible.length)}`;
 }
 

@@ -20,7 +20,7 @@ Answer only from your system prompt / instructions. Do not use prior knowledge,
 and do not infer anything from the model name you are running as.
 
 1. Does your context contain a section headed exactly:
-   "# Models on this harness (most capable / most expensive → cheapest)"?
+   "# Models on this harness (most capable → cheapest)"?
    Answer PRESENT or ABSENT. If ABSENT, stop here and say only ABSENT.
 
 2. Quote every numbered rung line under that heading verbatim, character for
