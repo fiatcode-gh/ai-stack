@@ -20,7 +20,7 @@ The journal answers, at a glance, what happened and why it mattered. The archive
 - DONE <what was done> in [[Project]] <optional PR/issue link>
 ```
 
-Examples from the graph:
+Examples:
 
 ```
 - DONE deploy [[OpenClaw]] in [[Server Stack]] at `ai.fiatcode.dev` — personal AI assistant with persistent memory + skills
@@ -43,9 +43,10 @@ Examples from the graph:
 
 The journal narrates what the user did, found, and decided. AI agents, lenses, verifier passes, severity labels, and their codenames are how a session produced a finding — never part of the finding.
 
-- Cut process observations entirely, even true ones ("my solo approve did not survive a second pass"). If removing the tooling leaves nothing, the sentence was process, not work.
-- Keep the fact, lose the machinery: "three lenses converged on X" becomes "X"; "overrode two lenses' severity" becomes "filed as follow-up, not blocker — display-only path".
-- "The user said / flagged / caught" is the same leak in another voice — write first person, or drop the actor ("came up in review").
+- Cut process observations entirely, even true ones. If removing the tooling leaves nothing, it was process, not work.
+- Keep the fact, lose the machinery: "three lenses converged on X" becomes "X".
+- "The user said / flagged" is the same leak — write first person, or drop the actor.
+- First person is for what the user did or approved. An offer, promise, or position a session took toward others is never "I" — it becomes a top-level `TODO decide:` to ratify or reverse.
 - Exception: an entry whose subject is the tooling itself (skill work on the graph or the review set) may name its parts — there they are the work.
 
 ## Banned shapes — check the draft before showing it
