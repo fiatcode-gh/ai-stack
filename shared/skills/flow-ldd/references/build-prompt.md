@@ -12,8 +12,8 @@ old prompt as a format example only for its project-shaped sections — traps,
 mutation table, verification block. Its dispatch and reply sections may
 predate the mailbox protocol and carry a dead reply contract, and copying
 them forward is exactly how a retired ritual propagates into new units. The
-channel text comes from `references/handoff-protocol.md` — read it in full
-before writing the prompt.
+channel text comes from the flow-mailbox skill's
+`references/mailbox-protocol.md` — read it in full before writing the prompt.
 
 1. **The worktree path, and whether it already exists.** Say explicitly
    "**already created — do NOT create it**" or "**create it**". Ambiguity here
@@ -53,7 +53,7 @@ before writing the prompt.
    intended departure from the spec's shape to the unit mailbox **before it
    starts building**, rather than surfacing it in the verification block
    afterwards. Both orders catch the disagreement; only the first catches it
-   while changing course is still free. Answer promptly in `architect.md` — the
+   while changing course is still free. Answer promptly in `dispatcher.md` — the
    mailbox is the record.
 
 6. **Method: characterization tests first.** They must pass against the
@@ -135,8 +135,8 @@ through the unit mailbox. Nothing is spawned by the architect — see the spawn
 boundary in the skill.
 
 The channel mechanics — mailbox layout, entry format, the pointer prompt the
-user pastes, the worker's bounded poll, the timeout branch — are in
-`references/handoff-protocol.md`. Follow them exactly.
+user pastes, the worker's bounded poll, the timeout branch — are in the
+flow-mailbox skill's `references/mailbox-protocol.md`. Follow them exactly.
 
 The dispatch itself, restated because a pointer is not enough:
 
@@ -144,7 +144,7 @@ The dispatch itself, restated because a pointer is not enough:
    which harness runs this worker.** A gesture from the epic's records is
    one option to offer, never the answer.
 2. **Create `handoff/<unit>/`** beside the ledger and append the dispatch
-   note as entry 1 of `architect.md` — even in an epic whose older units
+   note as entry 1 of `dispatcher.md` — even in an epic whose older units
    used another channel shape.
 3. **Hand over the pointer prompt and the launch gesture the user chose.**
 
@@ -154,11 +154,11 @@ What follows is what the *prompt* must say about the channel.
 the architect — answering in its own transcript reaches nobody. Every build
 prompt must say this outright, and name the mechanism: append entries to
 `worker.md` in the unit's handoff directory, read answers from
-`architect.md`.
+`dispatcher.md`.
 
 **And restate the channel mechanics in the prompt itself.** The worker reads
 the prompt, not this skill's references — a pointer is not enough here either.
-Copy into the prompt, verbatim from `references/handoff-protocol.md`: the entry
+Copy into the prompt, verbatim from the mailbox protocol: the entry
 format with its clock-sourced timestamp rule, the true-append rule with its
 confirm-last-header check and the failed-append repair sanction, the
 disposed-through cursor rule with its sequence-comparison freshness check, the
@@ -177,14 +177,12 @@ executes the prompt as it reads it. The rest of the channel mechanics may
 stay in the prompt's later mailbox section. The watch block opens by asking
 whether the worker's harness offers an agent-launched background task; **the
 worker evaluates that condition against its own tool list at kickoff — the
-architect never resolves it for the worker.** Your `harness-upgrades.md`, when
-present, describes the harness the *architect* runs on; a worker harness
-absent from it is a fact about your copy of this skill, not about the worker.
+architect never resolves it for the worker.**
 An architect who answered the condition itself — "no background watch for this
 dispatch" — sent a capable worker to the floor for a whole unit, in the field.
 
 **And require the report file.** The worker mirrors its verification block to
-`BUILD-REPORT.md` in the handoff directory. The architect may be cleared,
+`REPORT.md` in the handoff directory. The architect may be cleared,
 compacted, or simply not listening when the work finishes — the report on
 disk turns that into an inconvenience rather than a lost wave.
 

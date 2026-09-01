@@ -29,6 +29,8 @@ const skillsDir = path.resolve(here, "../shared/skills");
 // reference phrased around the ban ("via the Edit/Write pair", a `weft`-then-
 // colon split across markup) still passes. This is rot protection for the forms
 // that actually occur, not a proof of absence.
+// "## Provenance" is banned because attribution sections are context clutter
+// with no reader.
 const FORBIDDEN = [
 	"Claude Code",
 	"logseq/config.edn",
@@ -38,6 +40,7 @@ const FORBIDDEN = [
 	"Write tool",
 	"Skill tool",
 	"weft:",
+	"## Provenance",
 ];
 
 let n = 0;

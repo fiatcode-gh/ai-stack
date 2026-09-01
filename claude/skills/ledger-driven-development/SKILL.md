@@ -1,1 +1,0 @@
-../../../shared/skills/ledger-driven-development/SKILL.md

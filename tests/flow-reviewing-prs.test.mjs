@@ -83,7 +83,6 @@ for (const phrase of [
 	"comments explain why",
 	"unnecessary inline comments",
 	"no rigid line-count threshold",
-	"8a8e81d098cbd0fae4ee5b9c853542945fe87016",
 ])
 	check(`lenses contain ${phrase}`, has(lenses, phrase));
 

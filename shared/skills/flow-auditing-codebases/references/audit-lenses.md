@@ -131,10 +131,3 @@ dependencies from manifests and lockfiles. Read-only checks only:
 network CVE lookups and npm audit-style queries are fine; installs and
 upgrades are not. Note abandoned or single-maintainer dependencies as
 risk. Absent manifest: state that in one line.
-
-## Provenance
-
-Re-aimed from the consolidated pull request review lenses in
-`shared/skills/flow-reviewing-prs/references/review-lenses.md`, whose
-split is inspired by Anthropic's `pr-review-toolkit`. This wording is
-original and does not copy either upstream.

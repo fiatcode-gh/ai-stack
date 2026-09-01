@@ -41,7 +41,7 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
 
 **Files:** tests/skills-content-guard.test.mjs, shared/skills/flow-reviewing-prs/references/review-lenses.md, shared/skills/flow-auditing-codebases/references/audit-lenses.md
 
-- [ ] Write the failing test: in tests/skills-content-guard.test.mjs, extend the FORBIDDEN array:
+- [x] Write the failing test: in tests/skills-content-guard.test.mjs, extend the FORBIDDEN array:
 
       const FORBIDDEN = [
       	"Claude Code",
@@ -56,8 +56,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
       ];
 
   Also extend the file's header comment list with one line: `// "## Provenance" is banned because attribution sections are context clutter with no reader.`
-- [ ] Run `node tests/skills-content-guard.test.mjs`, confirm exactly two new FAILs (review-lenses.md, audit-lenses.md).
-- [ ] Implementation: delete from review-lenses.md the whole block (heading, blank line, paragraph):
+- [x] Run `node tests/skills-content-guard.test.mjs`, confirm exactly two new FAILs (review-lenses.md, audit-lenses.md).
+- [x] Implementation: delete from review-lenses.md the whole block (heading, blank line, paragraph):
 
       ## Provenance
 
@@ -75,14 +75,14 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
       original and does not copy either upstream.
 
   Leave no trailing blank lines at EOF.
-- [ ] Run `node tests/skills-content-guard.test.mjs` (pass), then `sh tests/run.sh` (all pass).
-- [ ] Commit: `git add -A && git commit -m "refactor(flow): drop the attribution provenance sections from the review and audit lenses"`
+- [x] Run `node tests/skills-content-guard.test.mjs` (pass), then `sh tests/run.sh` (all pass).
+- [x] Commit: `git add -A && git commit -m "refactor(flow): drop the attribution provenance sections from the review and audit lenses"`
 
 ### Task 2: Native skill invocation is the only loading path
 
 **Files:** tests/flow-skills.test.mjs, shared/skills/flow-using-skills/SKILL.md, shared/skills/flow-handover/SKILL.md, shared/skills/flow-executing-plans/SKILL.md
 
-- [ ] Write the failing test: in tests/flow-skills.test.mjs
+- [x] Write the failing test: in tests/flow-skills.test.mjs
   1. In `EXPECTED["flow-using-skills"]` replace the entry `"the fallback, not the default"` with `"never substitutes for native invocation"`.
   2. Append `"Invoke flow-using-skills natively"` to `EXPECTED["flow-handover"]`.
   3. Append `"Invoke flow-tdd natively"` to `EXPECTED["flow-executing-plans"]`.
@@ -112,8 +112,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
          	).includes("<skills-dir>"),
          );
 
-- [ ] Run `node tests/flow-skills.test.mjs`, confirm the new checks fail.
-- [ ] Implementation, three files:
+- [x] Run `node tests/flow-skills.test.mjs`, confirm the new checks fail.
+- [x] Implementation, three files:
   1. flow-using-skills/SKILL.md — replace step 1:
 
      old:
@@ -154,14 +154,14 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
      new: `   "Invoke flow-tdd natively first and follow it. Work only`
 
      and delete the dispatch rule line: `- Replace \`<skills-dir>\` with the skills directory your harness names.`
-- [ ] Run `node tests/flow-skills.test.mjs` and `node tests/flow-bootstrap-parity.test.mjs` (pass), then `sh tests/run.sh` (all pass).
-- [ ] Commit: `git add -A && git commit -m "feat(flow): native skill invocation is the only loading path"`
+- [x] Run `node tests/flow-skills.test.mjs` and `node tests/flow-bootstrap-parity.test.mjs` (pass), then `sh tests/run.sh` (all pass).
+- [x] Commit: `git add -A && git commit -m "feat(flow): native skill invocation is the only loading path"`
 
 ### Task 3: Extract the mailbox into flow-mailbox
 
 **Files:** tests/flow-mailbox.test.mjs (new), shared/skills/flow-mailbox/SKILL.md (new), shared/skills/flow-mailbox/references/mailbox-protocol.md (moved from shared/skills/ledger-driven-development/references/handoff-protocol.md), claude/marketplace/plugins/flow/skills/flow-mailbox (new symlink), claude/skills/ledger-driven-development/references/handoff-protocol.md (deleted symlink), shared/skills/ledger-driven-development/SKILL.md, shared/skills/ledger-driven-development/references/build-prompt.md, shared/skills/ledger-driven-development/references/architect-handoff.md, shared/skills/ledger-driven-development/references/ledger-skeleton.md, tests/ledger-skill.test.mjs, tests/flow-skills.test.mjs
 
-- [ ] Write the failing test — create tests/flow-mailbox.test.mjs:
+- [x] Write the failing test — create tests/flow-mailbox.test.mjs:
 
       // Structural and content guard for the flow-mailbox skill: the
       // cross-session file mailbox, pure shared, no harness tier. The content
@@ -377,8 +377,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
       console.log(`\n${n - fails}/${n} passed`);
       if (fails) process.exit(1);
 
-- [ ] Run `node tests/flow-mailbox.test.mjs`, confirm it fails (skill dir missing).
-- [ ] Implementation:
+- [x] Run `node tests/flow-mailbox.test.mjs`, confirm it fails (skill dir missing).
+- [x] Implementation:
   1. Move the protocol:
 
          mkdir -p shared/skills/flow-mailbox/references
@@ -509,14 +509,14 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
 
      and append `"flow-mailbox"` to `EXPECTED["flow-handover"]`.
   8. flow-handover/SKILL.md — append one rule bullet: `- Sessions that must converse mid-flight (questions, corrections) use the flow-mailbox skill; the floor here stays stop-and-wait through the user.`
-- [ ] Run `node tests/flow-mailbox.test.mjs`, `node tests/ledger-skill.test.mjs`, `node tests/flow-skills.test.mjs`, `node tests/skills-content-guard.test.mjs` (all pass), then `sh tests/run.sh` (all pass).
-- [ ] Commit: `git add -A && git commit -m "feat(flow): promote the handoff mailbox to a flow-mailbox skill"`
+- [x] Run `node tests/flow-mailbox.test.mjs`, `node tests/ledger-skill.test.mjs`, `node tests/flow-skills.test.mjs`, `node tests/skills-content-guard.test.mjs` (all pass), then `sh tests/run.sh` (all pass).
+- [x] Commit: `git add -A && git commit -m "feat(flow): promote the handoff mailbox to a flow-mailbox skill"`
 
 ### Task 4: Rename to flow-ldd, delete the plugin and the Claude tier
 
 **Files:** tests/flow-ldd.test.mjs (new), tests/ledger-skill.test.mjs (deleted), tests/flow-skills.test.mjs, shared/skills/flow-ldd/ (renamed dir + SKILL.md frontmatter), shared/skills/flow-using-skills/SKILL.md, claude/skills/ (deleted), claude/marketplace/plugins/ledger-driven-development/ (deleted), claude/marketplace/.claude-plugin/marketplace.json, claude/marketplace/plugins/flow/skills/flow-ldd (new symlink), claude/marketplace/plugins/flow/.claude-plugin/plugin.json
 
-- [ ] Write the failing test — create tests/flow-ldd.test.mjs:
+- [x] Write the failing test — create tests/flow-ldd.test.mjs:
 
       // Structural guard for flow-ldd: the ledger-driven-development skill
       // folded into the flow plugin as a pure shared skill. The standalone
@@ -679,8 +679,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
       ],
 
   Delete tests/ledger-skill.test.mjs (`git rm tests/ledger-skill.test.mjs`).
-- [ ] Run `node tests/flow-ldd.test.mjs` and `node tests/flow-skills.test.mjs`, confirm both fail.
-- [ ] Implementation:
+- [x] Run `node tests/flow-ldd.test.mjs` and `node tests/flow-skills.test.mjs`, confirm both fail.
+- [x] Implementation:
   1. `git mv shared/skills/ledger-driven-development shared/skills/flow-ldd`
   2. SKILL.md frontmatter:
 
@@ -702,8 +702,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
          | flow-ldd                  | A multi-story or cross-repo epic starts or resumes, or a build session reports back |
 
   8. Update the flow plugin description in BOTH claude/marketplace/plugins/flow/.claude-plugin/plugin.json and the flow entry of marketplace.json (keep the two strings identical): append to the existing sentence ", plus ledger-driven epics (flow-ldd) and the cross-session file mailbox (flow-mailbox)" before the final ", shared with pi from shared/skills/." clause.
-- [ ] Run `node tests/flow-ldd.test.mjs`, `node tests/flow-skills.test.mjs`, `node tests/flow-mailbox.test.mjs`, then `sh tests/run.sh` (all pass).
-- [ ] Commit: `git add -A && git commit -m "feat(flow)!: merge ledger-driven-development into flow as flow-ldd
+- [x] Run `node tests/flow-ldd.test.mjs`, `node tests/flow-skills.test.mjs`, `node tests/flow-mailbox.test.mjs`, then `sh tests/run.sh` (all pass).
+- [x] Commit: `git add -A && git commit -m "feat(flow)!: merge ledger-driven-development into flow as flow-ldd
 
   BREAKING CHANGE: the standalone ledger-driven-development plugin is gone;
   run /plugin uninstall ledger-driven-development@fiatcode - the flow plugin
@@ -713,8 +713,8 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
 
 **Files:** README.md, pi/README.md
 
-- [ ] Failing check (docs have no test): `grep -rn 'ledger-driven-development\|handoff-protocol\|harness-upgrades' README.md pi/README.md` currently returns hits; the task is done when it returns none.
-- [ ] README.md:
+- [x] Failing check (docs have no test): `grep -rn 'ledger-driven-development\|handoff-protocol\|harness-upgrades' README.md pi/README.md` currently returns hits; the task is done when it returns none.
+- [x] README.md:
   1. Flow plugin section list: "handover, finishing, codebase audit, and pull-request review both ways (receiving and reviewing)." → "handover, finishing, codebase audit, pull-request review both ways (receiving and reviewing), ledger-driven epics (flow-ldd), and the cross-session file mailbox (flow-mailbox)."
   2. Replace the whole `### \`ledger-driven-development\` — shared skill, Claude plugin` section (through "Guarded by `tests/ledger-skill.test.mjs`.") with:
 
@@ -731,7 +731,7 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
          array in its settings. Guarded by `tests/flow-ldd.test.mjs` and
          `tests/flow-mailbox.test.mjs`.
 
-- [ ] pi/README.md — retitle "## Ledger-driven development on pi" to "## flow-ldd on pi" and rewrite the first paragraph and script:
+- [x] pi/README.md — retitle "## Ledger-driven development on pi" to "## flow-ldd on pi" and rewrite the first paragraph and script:
 
       The `flow-ldd` skill is discovered from `shared/skills/` like every
       other shared skill — nothing to install here. Its architect/worker
@@ -746,21 +746,35 @@ LDD's own references keep the architect/unit/epic vocabulary (SKILL.md states th
       timeout --foreground 3600 sh -c '[ -f .dispatcher-mail-delivered ] || touch -t 197001010000 .dispatcher-mail-delivered; until [ -n "$(find . -name worker.md -newer .dispatcher-mail-delivered)" ]; do sleep 30; done; touch .dispatcher-mail-delivered'
 
   Keep the caveats sentence; "stop only when no unit is open" → "stop only when no channel is open".
-- [ ] Run the grep above (no hits), `sh tests/run.sh` (all pass — the README guards in shared-skills-config.test.sh still hold).
-- [ ] Commit: `git add -A && git commit -m "docs: rehome ledger-driven-development docs under flow-ldd and flow-mailbox"`
+- [x] Run the grep above (no hits), `sh tests/run.sh` (all pass — the README guards in shared-skills-config.test.sh still hold).
+- [x] Commit: `git add -A && git commit -m "docs: rehome ledger-driven-development docs under flow-ldd and flow-mailbox"`
 
 ### Task 6: Verification sweep (no new code)
 
 **Files:** none (evidence only)
 
-- [ ] `sh tests/run.sh` — every suite passes.
-- [ ] `grep -rn 'ledger-driven-development' --exclude-dir=.git --exclude-dir=docs .` — zero hits (docs/ holds history only).
-- [ ] `grep -rn 'harness-upgrades\|handoff-protocol\|BUILD-REPORT\|architect\.md' shared claude pi tests` — zero hits.
-- [ ] `find claude -xtype l` — zero dangling symlinks.
-- [ ] `wc -l shared/skills/flow-ldd/SKILL.md shared/skills/flow-mailbox/SKILL.md` — both <= 120.
-- [ ] No commit; report evidence, then read flow-finishing.
+- [x] `sh tests/run.sh` — every suite passes.
+- [x] `grep -rn 'ledger-driven-development' --exclude-dir=.git --exclude-dir=docs .` — zero hits (docs/ holds history only).
+- [x] `grep -rn 'harness-upgrades\|handoff-protocol\|BUILD-REPORT\|architect\.md' shared claude pi tests` — zero hits.
+- [x] `find claude -xtype l` — zero dangling symlinks.
+- [x] `wc -l shared/skills/flow-ldd/SKILL.md shared/skills/flow-mailbox/SKILL.md` — both <= 120.
+- [x] No commit; report evidence, then read flow-finishing.
 
 ## After integration (user-facing, not tasks)
 
 - User runs `/plugin uninstall ledger-driven-development@fiatcode` once.
 - Offer a weft memory-update: the hub bullet "multi-story cross-repo milestone → the `ledger-driven-development` skill (ai-stack `claude/skills/`, the `fiatcode` marketplace plugin)" → "→ the `flow-ldd` skill (flow plugin, `shared/skills/`)".
+
+## Execution record (2026-09-01)
+
+All six tasks executed and committed on `flow-ldd-merge`. Whole-branch
+review (one reviewer, direct mode): spec-compliant; one Important finding
+(five mechanical-rename grammar artifacts in mailbox-protocol.md) fixed in
+a follow-up commit. Minor findings recorded, not looped:
+
+- mailbox-protocol.md line 31-32: re-wrap artifact leaves a short dangling
+  line end ("— a"); cosmetic only.
+- Spec section 1 said the flow-ldd description "keeps its current trigger
+  text"; the shipped description is the plan's reword (forced by the
+  flow-skills "Use when" constraint). Spec and plan disagree on paper; the
+  plan governs.

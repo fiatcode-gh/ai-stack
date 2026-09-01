@@ -99,9 +99,3 @@ responsibilities, needless abstractions, and functions or classes containing
 separable concerns. Use no rigid line-count threshold. Normally grade polish
 as `Minor`; use `Important` only for a concrete correctness or maintenance
 risk.
-
-## Provenance
-
-The lens split is inspired by Anthropic's `pr-review-toolkit` at upstream
-commit `8a8e81d098cbd0fae4ee5b9c853542945fe87016`. This wording is original
-and does not copy the upstream prompts.

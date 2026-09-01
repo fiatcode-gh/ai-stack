@@ -159,3 +159,18 @@ memory links.
 - Rewriting the protocol's structure or prose beyond the vocabulary pass.
 - Removing the hook's `<skills-dir>` substitution machinery.
 - Editing historical specs, plans, or reports.
+
+## As built (2026-09-01, branch flow-ldd-merge)
+
+Three divergences from the letter of this spec, each deliberate:
+
+- The flow-ldd frontmatter description was reworded to start "Use when"
+  (the flow-skills structural test requires that opening for every flow-*
+  skill), rather than kept verbatim; every trigger phrase survives.
+- tests/flow-reviewing-prs.test.mjs pinned the Provenance section's
+  upstream commit hash; the pin was removed together with the section.
+- tests/tier-boundary.test.mjs required at least one skill unit under
+  claude/skills/; with the tier retired by design, that sanity assertion
+  was replaced by a dated comment, keeping the loop that binds any future
+  tier.
+

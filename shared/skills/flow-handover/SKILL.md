@@ -41,7 +41,9 @@ topic name as the spec and the plan.
     only branch, and a later skill saying to create one means this one.
     Spec: <spec path>. Plan: <plan path, or "none - write it first">.
 
-    Read <skills-dir>/flow-using-skills/SKILL.md and follow it. No plan
+    Invoke flow-using-skills natively and follow it - skip the load if
+    your session already injected its bootstrap; never load it twice.
+    No plan
     yet? Read flow-writing-plans, write the plan, get the user's
     approval. Then read flow-executing-plans and flow-tdd, and
     implement the plan task by task.
@@ -86,3 +88,6 @@ or cut scope.
 - Branch mode: both sessions share one checkout. Do not edit files in
   it while the labor session works. Worktree mode has no such limit -
   the labor session has its own directory.
+- Sessions that must converse mid-flight (questions, corrections) use
+  the flow-mailbox skill; the floor here stays stop-and-wait through
+  the user.

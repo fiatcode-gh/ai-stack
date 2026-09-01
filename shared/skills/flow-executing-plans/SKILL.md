@@ -31,7 +31,7 @@ tests with the code they verify, never by file type.
    The prompt contains, in this order: the full task text pasted
    from the plan; the plan's global constraints; interfaces from
    earlier tasks it needs; then these instructions:
-   "Read <skills-dir>/flow-tdd/SKILL.md first and follow it. Work only
+   "Invoke flow-tdd natively first and follow it. Work only
    on this task. Commit when green. Report: status (DONE or BLOCKED),
    commit hashes, test command and its output."
    Exception: if the repo has no test framework, replace the flow-tdd
@@ -65,7 +65,6 @@ tests with the code they verify, never by file type.
   cheapest capable = implementation, stronger = review, strongest =
   top-risk work. Use your harness's model ladder when one is injected;
   otherwise resolve the tiers from your own configured models.
-- Replace `<skills-dir>` with the skills directory your harness names.
 - Never paste session history into a dispatch.
 - Reviewer findings are claims, not facts. A finding that contradicts
   the plan goes to the user: ask which governs.

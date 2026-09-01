@@ -1,5 +1,0 @@
-Carries only the Claude-session upgrades to the shared ledger skill's file
-mailbox protocol: named background sessions (claude -n <branch> --bg),
-cross-session messaging with [ref] addressing, and the background mailbox
-watch. These mechanisms exist only on this harness; everything else about the
-skill lives in shared/skills/ and is composed into this directory by symlink.

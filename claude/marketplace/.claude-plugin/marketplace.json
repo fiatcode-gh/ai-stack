@@ -48,18 +48,8 @@
 			"source": "./plugins/forgejo"
 		},
 		{
-			"name": "ledger-driven-development",
-			"description": "Run a multi-story engineering epic as an architect session that specs, hands off, and verifies, backed by a durable decision ledger that survives context compaction.",
-			"author": {
-				"name": "fiatcode",
-				"email": "103254895+fiatcode-gh@users.noreply.github.com"
-			},
-			"category": "developer-tools",
-			"source": "./plugins/ledger-driven-development"
-		},
-		{
 			"name": "flow",
-			"description": "The flow-* workflow set — the check-for-a-skill-first bootstrap plus brainstorming, planning, execution, TDD, debugging, verification, workspace, handover, codebase audit, and pull-request review/receive skills, shared with pi from shared/skills/. A SessionStart hook injects the flow-using-skills bootstrap.",
+			"description": "The flow-* workflow set — the check-for-a-skill-first bootstrap plus brainstorming, planning, execution, TDD, debugging, verification, workspace, handover, codebase audit, and pull-request review/receive skills, plus ledger-driven epics (flow-ldd) and the cross-session file mailbox (flow-mailbox), shared with pi from shared/skills/. A SessionStart hook injects the flow-using-skills bootstrap.",
 			"author": {
 				"name": "fiatcode",
 				"email": "103254895+fiatcode-gh@users.noreply.github.com"

@@ -1,6 +1,6 @@
 ---
-name: ledger-driven-development
-description: Run a multi-story engineering epic as an architect session that decides, specs, hands off, and verifies — but never writes production code. Keeps a durable epic ledger that survives context compaction, so decisions, status, and open questions outlive any single session. Trigger when starting or resuming a multi-story or cross-repo epic, when a story needs a spec or a handoff prompt for a separate build session, when a build session's diff comes back for verification, or when the user mentions a ledger, an epic ledger, an architect session, a build handoff, or resuming an epic. Do not trigger for single-task work that fits one session — use flow-writing-plans instead.
+name: flow-ldd
+description: Use when starting or resuming a multi-story or cross-repo epic - an architect session that decides, specs, hands off, and verifies over a durable ledger that survives context compaction. Trigger when a story needs a spec or a handoff prompt for a separate build session, when a build session's diff comes back for verification, or when the user mentions a ledger, an epic, an architect session, or a build handoff. Not for single-task work that fits one session - use flow-writing-plans instead.
 ---
 
 # Ledger-driven development
@@ -10,8 +10,8 @@ specs, hands off, and verifies. **Build sessions** write the code, elsewhere. A
 durable **ledger** carries the decisions between them, so the work survives
 context compaction and session death.
 
-The architect session writes planning artifacts only. It never writes production
-code.
+The architect session writes planning artifacts only.
+It never writes production code.
 
 ## The loop
 
@@ -23,7 +23,7 @@ Eight phases. Read the named reference before acting in that phase.
 | 2. Bootstrap | New epic only: create the gitignored ledger home, write the preamble, fill the traps block. | `references/ledger-skeleton.md` |
 | 3. Recon | Measure at source; never inherit a number. Read-only agent fan-out belongs here. Close by stating what the recon did not check. | `references/recon-and-spec.md` |
 | 4. Spec | Goal, precedent, contracts, the documentation arguments, the test plan with controls, hazards, definition of done. | `references/recon-and-spec.md` |
-| 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. Dispatch and all conversation run over the unit mailbox, and the worker's harness is the user's choice, asked per dispatch. Read both references before writing the prompt. | `references/build-prompt.md`, `references/handoff-protocol.md` |
+| 5. Build prompt | The handoff artifact: hygiene checklist, the project's traps verbatim, the mutation table, the must-not list, an evidenced verification block. Dispatch and all conversation run over the unit mailbox, and the worker's harness is the user's choice, asked per dispatch. Read both references before writing the prompt. | `references/build-prompt.md`, flow-mailbox |
 | 6. Verify the return | Evidence before report: run the tests, read the diff, then read the report. Check claims with an instrument the worker did not use. | `references/verification-doctrine.md` |
 | 7. Record and hand off | Append the decision, update status, regenerate the RESUME snapshot and mark the previous one superseded. | `references/ledger-skeleton.md` |
 | 8. Hand the architect session over | Flush the ledger, then regenerate `ARCHITECT-HANDOFF.md` from it. Runs on an event — a wave closing, or the user saying so — never on a context threshold the session cannot measure. | `references/architect-handoff.md` |
@@ -36,61 +36,45 @@ a semantic guarantee.
 
 ## The ledger is not a backlog
 
-Durable project state belongs in the user's weft graph, and an in-repo backlog
-file is not where it goes. The ledger is a different thing, and the distinction
-matters:
+Durable project state belongs in the user's weft graph — the project page,
+the cross-project backlog, the durable gotchas. The ledger is a different
+thing: decision history and session continuity, living beside the code its
+entries cite, never a list of pending work.
 
-- It is decision history and session continuity, not a list of pending work.
-- It lives beside the code it cites, because its entries quote file paths.
-- The weft graph still owns the project page, the cross-project backlog, and the
-  durable gotchas.
-
-**Tracked or not is a per-epic decision, taken at bootstrap** — see the two modes
-in `references/ledger-skeleton.md`. Local (gitignored) suits a single architect
-and keeps planning artifacts out of the repository. Shared (committed) suits a
-team working in parallel, and changes three things with it: paths become
-repo-relative, the decision log becomes one file per decision, and ledger edits
-land on `main` rather than on feature branches.
+**Tracked or not is a per-epic decision, taken at bootstrap** — see the two
+modes in `references/ledger-skeleton.md`. Local (gitignored) suits a single
+architect. Shared (committed) suits a team in parallel, and with it paths
+become repo-relative, the decision log becomes one file per decision, and
+ledger edits land on `main` rather than on feature branches.
 
 ## The spawn boundary: authorization, not risk
 
 **Spawn agents freely for read-only work. Never spawn an agent for work that
 writes.**
 
-The reason, which is the part usually left unwritten:
+The reason: read-only work needs no permission the user must grant — its
+failure mode is a wrong claim, and phase 6 catches those. Writing work needs
+what only the user can authorize (sandbox exceptions, signing keys, forge
+auth), so an unattended writer stalls on a prompt nobody answers or is waved
+through blind — and the write-side hazards compound it: a working-directory
+trap that lands a commit in the wrong repository, sibling worktrees that must
+not be touched. How mechanical the change is does not move this line.
 
-- Read-only work needs no permission the user must grant. Its failure mode is a
-  wrong claim, and phase 6 catches those by design.
-- Writing work needs what only the user can authorize — a build run with a
-  sandbox exception, signed commits reaching a private key, forge calls that fail
-  with an authentication error when sandboxed. An unattended writer either stalls
-  on a prompt nobody answers or is waved through blind.
-- The write-side hazards compound it: a working-directory trap that lands a
-  commit in the wrong repository, and sibling worktrees that must not be touched.
-
-How mechanical the change is does not move this line. A two-line fix still needs
-a commit and a verification run, so the permission gate applies to it too.
-
-**What the line does not forbid: driving a session the user created.** When the
-user creates the build session themselves, they granted the permission at
-creation. The architect never spawned it — it converses with an
-already-authorized session through the unit's mailbox. That satisfies the rule
-rather than bending it, and it is the sanctioned way for the architect to run
-build work. See `references/handoff-protocol.md`.
-
-The cost is real and belongs in the ledger: authorization becomes per-session
-rather than per-action, because a background session acts without prompting.
+**What the line does not forbid: driving a session the user created.** The
+user's creating the build session is the authorization; the architect never
+spawned it — it converses with an already-authorized session through the
+unit's mailbox. See the flow-mailbox skill. The cost belongs in the ledger:
+authorization becomes per-session rather than per-action, because a
+background session acts without prompting.
 
 ## The handoff channel
 
-Architect and build sessions converse through a per-unit file mailbox, one per
-build session:
-single-writer files, a bounded foreground poll for a blocked worker, the user
-relaying between idle sessions as the floor. The full protocol is
-`references/handoff-protocol.md`; both roles follow it. A
-`references/harness-upgrades.md` file, when present in your copy of this
-skill, lists optional conveniences your harness adds on top (live dispatch, an
-idle wake) — the protocol never depends on them.
+Architect and build sessions converse through a per-unit file mailbox — the
+flow-mailbox skill. The architect is the dispatcher, the unit is the channel,
+and the mailbox home is the ledger's `handoff/` directory. Both roles follow
+that protocol in full. Ledger-bound channel rules — folding a closed mailbox
+into `Handoff history`, promoting a correction to a ledger decision — live in
+`references/ledger-skeleton.md` and `references/build-prompt.md`.
 
 ## Cross-cutting rules
 
@@ -109,6 +93,7 @@ is enough to proceed.
 |---|---|---|
 | Confirming the work against what the user actually wants, before specifying (phase 3 → 4) | `flow-brainstorming` | State your reading of the intent, the forks it implies, and a recommendation — then get a decision before writing any spec. |
 | Worktree preparation (phase 5) | `flow-workspace` | Branch off the named base commit into a fresh worktree directory. |
+| The handoff channel (phases 5-7) | `flow-mailbox` | — |
 | Inside the build prompt | `flow-writing-plans`, then `flow-executing-plans` and `flow-tdd` | Write the plan before any code; then red, green, refactor per unit. |
 | The worker's closing self-check | `flow-verification` | Run the commands and quote the output before claiming anything passes. |
 | Verifying the return (phase 6) | `references/verification-doctrine.md` | — |

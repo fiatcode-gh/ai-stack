@@ -31,7 +31,7 @@ const EXPECTED = {
 		"BEFORE any response or action",
 		"trivial, it is not - use the full flow",
 		"prove the edit with fresh evidence",
-		"the fallback, not the default",
+		"never substitutes for native invocation",
 		"flow-brainstorming",
 		"flow-writing-plans",
 		"flow-workspace",
@@ -44,6 +44,17 @@ const EXPECTED = {
 		"flow-auditing-codebases",
 		"flow-receiving-pr-reviews",
 		"flow-finishing",
+		"flow-ldd",
+	],
+	"flow-ldd": [
+		"never writes production code",
+		"flow-mailbox",
+		"flow-brainstorming",
+		"flow-workspace",
+		"flow-writing-plans",
+		"flow-verification",
+		"flow-handover",
+		"references/ledger-skeleton.md",
 	],
 	"flow-brainstorming": [
 		"HARD GATE",
@@ -89,6 +100,7 @@ const EXPECTED = {
 		"no test framework",
 		"not all review",
 		"dual review",
+		"Invoke flow-tdd natively",
 	],
 	"flow-handover": [
 		"EVIDENCE FIRST, REPORT SECOND",
@@ -101,6 +113,15 @@ const EXPECTED = {
 		"clean tree",
 		"Do NOT merge",
 		"Never improvise",
+		"Invoke flow-using-skills natively",
+		"flow-mailbox",
+	],
+	"flow-mailbox": [
+		"mailbox-protocol.md",
+		"dispatcher.md",
+		"REPORT.md",
+		"single-writer",
+		"user's explicit",
 	],
 	"flow-reviewing-prs": [
 		"existing pull request",
@@ -173,6 +194,30 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	for (const phrase of mustContain)
 		check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
 }
+
+// Native invocation is the only loading path - no file-read fallback.
+const usingSkills = readFileSync(
+	path.join(skillsDir, "flow-using-skills/SKILL.md"),
+	"utf8",
+);
+check(
+	"flow-using-skills: no fallback wording survives",
+	!/fallback/i.test(usingSkills),
+);
+check(
+	"flow-executing-plans: no <skills-dir> file-read gesture",
+	!readFileSync(
+		path.join(skillsDir, "flow-executing-plans/SKILL.md"),
+		"utf8",
+	).includes("<skills-dir>"),
+);
+check(
+	"flow-handover: no <skills-dir> file-read gesture",
+	!readFileSync(
+		path.join(skillsDir, "flow-handover/SKILL.md"),
+		"utf8",
+	).includes("<skills-dir>"),
+);
 
 // Simplicity and clean-code guidance moved into the Code health lens in
 // references/audit-lenses.md.

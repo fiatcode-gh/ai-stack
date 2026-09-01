@@ -139,8 +139,9 @@ Install:
 The `flow-*` workflow set — the same files pi runs, symlinked from
 `shared/skills/`: the check-for-a-skill-first rule, brainstorming,
 planning, workspace, plan execution, TDD, debugging, verification,
-handover, finishing, codebase audit, and pull-request review both ways
-(receiving and reviewing). A `SessionStart` hook injects the
+handover, finishing, codebase audit, pull-request review both ways
+(receiving and reviewing), ledger-driven epics (flow-ldd), and the
+cross-session file mailbox (flow-mailbox). A `SessionStart` hook injects the
 `flow-using-skills` bootstrap at session start and after compaction —
 Claude Code's peer of pi's `flow-skills.ts` extension, held
 byte-identical by `tests/flow-bootstrap-parity.test.mjs`.
@@ -154,29 +155,18 @@ Install:
 This plugin replaces the official `superpowers` and `pr-review-toolkit`
 plugins as the workflow layer on Claude Code; both are uninstalled.
 
-### `ledger-driven-development` — shared skill, Claude plugin
+### `flow-ldd` and `flow-mailbox` — epics and the cross-session mailbox
 
-Single-skill plugin for running a multi-story epic as an architect session that
-specs, hands off, and verifies, backed by a durable decision ledger that survives
-context compaction.
-
-- `ledger-driven-development:ledger-driven-development`
-
-Install on Claude Code:
-
-```sh
-/plugin install ledger-driven-development@fiatcode
-```
-
-The skill's canonical content lives in `shared/skills/` and is harness-neutral
-(experiment — `docs/specs/2026-08-28-ledger-harness-agnostic-handoff-design.md`):
-architect and build sessions converse through a per-unit file mailbox, so any
-pair of harnesses works, in either role. Pi picks the skill up in place through
-the `skills` array in its settings — nothing to install there. The Claude tier
-at `claude/skills/` keeps one real file, the `harness-upgrades.md` reference
-naming Claude-only conveniences (named background sessions, cross-session
-messaging, the background mailbox watch), and composes the full skill directory
-from symlinks. Guarded by `tests/ledger-skill.test.mjs`.
+`flow-ldd` runs a multi-story epic as an architect session that specs,
+hands off, and verifies, backed by a durable decision ledger that
+survives context compaction. Its architect and build sessions converse
+through `flow-mailbox` — a per-channel file mailbox whose only
+transport is the filesystem, so any pair of harnesses works, in either
+role, with no harness-specific tier (design:
+`docs/specs/2026-09-01-flow-ldd-merge-design.md`). Both ship in the
+flow plugin above; pi picks them up in place through the `skills`
+array in its settings — nothing to install there. Guarded by
+`tests/flow-ldd.test.mjs` and `tests/flow-mailbox.test.mjs`.
 
 ### The tier rule, and how it is enforced
 

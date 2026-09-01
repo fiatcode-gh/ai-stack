@@ -333,28 +333,27 @@ One report is kept, deliberately:
 Design and plan records for everything still shipping live in
 `../docs/{specs,plans}/`, which is where new work is recorded.
 
-## Ledger-driven development on pi
+## flow-ldd on pi
 
-The `ledger-driven-development` skill is discovered from `shared/skills/` like
-every other shared skill — nothing to install here. Its architect/worker
-handoff runs on a per-unit file mailbox (the skill's
-`references/handoff-protocol.md`), which needs no background tasks: a blocked
-worker waits with a bounded foreground poll, and an idle architect is woken by
-the user.
+The `flow-ldd` skill is discovered from `shared/skills/` like every other
+shared skill — nothing to install here. Its architect/worker handoff runs
+on the per-channel file mailbox of the `flow-mailbox` skill
+(`references/mailbox-protocol.md`), which needs no background tasks: a
+blocked worker waits with a bounded foreground poll, and an idle architect
+is woken by the user.
 
 Upgrade, **verified 2026-08-29**: with the `pi-background-tasks` extension
 installed (`pi install npm:pi-background-tasks@latest`, Node >= 22.19), an
 **agent-launched** `bg_run` re-invokes an idle pi session when the task
 exits — measured with a sleep-and-wake probe, wake in ~20 s with zero user
-input. So a pi architect can run the standing mailbox watch from the ledger
-skill's Claude upgrades reference verbatim, launched through `bg_run`:
+input. So a pi architect can run the protocol's standing dispatcher watch
+verbatim, launched through `bg_run`:
 
-    # bg_run, from the ledger home
-    touch .architect-mail-delivered
-    timeout 3600 sh -c 'until [ -n "$(find handoff -name worker.md -newer .architect-mail-delivered)" ]; do sleep 30; done'
+    # bg_run, from the mailbox home
+    timeout --foreground 3600 sh -c '[ -f .dispatcher-mail-delivered ] || touch -t 197001010000 .dispatcher-mail-delivered; until [ -n "$(find . -name worker.md -newer .dispatcher-mail-delivered)" ]; do sleep 30; done; touch .dispatcher-mail-delivered'
 
 Restart it on every wake and every quiet-hour exit (124); stop only when no
-unit is open. Two caveats: the `/bg` command path is notify-only by design —
+channel is open. Two caveats: the `/bg` command path is notify-only by design —
 the watch must be launched by the agent's own `bg_run` tool call; and the
 extension is a third-party dependency, so the floor (turn-start checks, the
 worker's poll timeout, the user's poke) remains the behavior to fall back to

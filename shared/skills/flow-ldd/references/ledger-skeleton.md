@@ -81,8 +81,8 @@ docs/<domain>/
   RECON-<YYYY-MM-DD>.md           epic-level recon
   <unit>-spec-<STORY>.md          one per story in the unit
   <unit>-build-prompt.md          one per unit — never split
-  handoff/<unit>/                 unit mailbox — architect.md, worker.md,
-                                  BUILD-REPORT.md; open until the branch lands
+  handoff/<unit>/                 unit mailbox — dispatcher.md, worker.md,
+                                  REPORT.md; open until the branch lands
   adr/<NNNN>-<slug>.md            only when a fork earns a record of its own
   decisions/<YYYY-MM-DD>-<slug>.md   SHARED mode only — one file per decision;
                                      in local mode the log stays inside LEDGER.md
@@ -210,7 +210,7 @@ the unit's mailbox directory, `handoff/<unit>/`.
 
 One line per handoff: unit, what came back, which decision recorded it.
 Closed unit mailboxes fold in here — a chronological merge of the unit's
-architect.md and worker.md.
+dispatcher.md and worker.md.
 ```
 
 ## Re-orienting — phase 1
@@ -272,3 +272,20 @@ After every returned handoff, in this order:
    the canonical memory.
 5. Close any unit mailbox whose unit is done, folding it into
    **Handoff history**.
+
+## Mailbox rules bound to the ledger
+
+The channel itself is the flow-mailbox skill; these are what the ledger adds
+on top:
+
+- When a unit closes, its two mailbox files are merged chronologically into
+  the ledger's `Handoff history`.
+- A correction that changes a locked decision or the shape of the spec is
+  promoted to a ledger decision entry before the worker continues.
+- An unattended build session acts without prompting its user, so creating
+  one pre-approves a whole session's worth of writes in a single gesture —
+  worth recording as a ledger decision when it applies.
+- Epics that predate this protocol keep their closed units as recorded —
+  history is not rewritten, and old mailbox file names stay. Every newly
+  dispatched unit uses the current mailbox, and a reply contract is never
+  copied forward from an old build prompt.

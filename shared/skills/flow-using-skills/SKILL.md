@@ -10,13 +10,10 @@ clarifying questions. If a skill might apply, read it and follow it.
 
 ## How to use a skill
 
-1. Open the skill the way your harness loads skills natively - invoke
-   it by name when the harness runs skills for you; otherwise read
-   `<skills-dir>/<skill-name>/SKILL.md`. Reading the file directly is
-   the fallback, not the default. Loading a skill is a harness action,
-   not a file operation - Bash never substitutes for native
-   invocation. Use that exact directory - unrelated skills live
-   elsewhere.
+1. Invoke the skill by name through your harness's native skill
+   mechanism. Loading a skill is a harness action, not a file
+   operation - reading `<skills-dir>/<skill-name>/SKILL.md` with a
+   file tool never substitutes for native invocation.
 2. Announce: "Using <skill-name> to <purpose>".
 3. Follow every step in order. Do not skip steps.
 
@@ -36,6 +33,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 | flow-auditing-codebases   | The user wants a whole-codebase audit or health check                     |
 | flow-receiving-pr-reviews | Feedback arrived on the user's own pull request and must be answered      |
 | flow-finishing            | All tasks are complete and the branch must be integrated                  |
+| flow-ldd                  | A multi-story or cross-repo epic starts or resumes, or a build session reports back |
 
 ## Rules
 
@@ -51,4 +49,4 @@ clarifying questions. If a skill might apply, read it and follow it.
 - A skill step skipped or degraded by a higher-priority instruction is
   restated in every round's report, with what covered it instead.
   Disclosing once is not disclosure.
-- Skills bind subagents too: name the skill file path in every dispatch prompt.
+- Skills bind subagents too: name the skills to invoke in every dispatch prompt.

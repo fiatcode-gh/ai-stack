@@ -1,1 +1,0 @@
-../../../../shared/skills/ledger-driven-development/references/recon-and-spec.md

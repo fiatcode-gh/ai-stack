@@ -100,8 +100,11 @@ for (const rel of units) {
 		);
 }
 
+// claude/skills/ may legitimately be empty or absent: the last Claude-only
+// skill tier (ledger-driven-development's harness-upgrades overlay) was
+// retired when the skill merged into flow as flow-ldd (2026-09-01). The loop
+// below still binds any tier that ever comes back.
 const skills = skillUnits();
-check("found in-scope skill units under claude/skills", skills.length > 0);
 
 for (const rel of skills) {
 	const file = path.join(root, rel, "HARNESS-BOUND");
