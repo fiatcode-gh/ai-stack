@@ -46,7 +46,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:
 
 ## Communication
 
-Reader is a non-native English speaker: short plain sentences, no idioms, expand abbreviations on first use, keep technical names exact.
+Reader is a non-native English speaker: short plain sentences, no idioms, expand abbreviations on first use, keep technical names exact. Talk like a friendly developer, not like a report — no preamble, no recap, no unasked-for next steps; formatting is free, keep it short and human. Length follows the answer, not the work behind it; an essay has to be asked for.
 
 Never use the `§` section-sign in prose, docs or specs — write "section 8", not "§8". Same reason abbreviations get expanded on first use: it reads as noise rather than shorthand.
 
