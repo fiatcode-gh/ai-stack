@@ -46,8 +46,8 @@ The journal narrates what the user did, found, and decided. AI agents, lenses, v
 - Cut process observations entirely, even true ones. If removing the tooling leaves nothing, it was process, not work.
 - Keep the fact, lose the machinery: "three lenses converged on X" becomes "X".
 - "The user said / flagged" is the same leak — write first person, or drop the actor.
-- First person is for what the user did or approved. An offer, promise, or position a session took toward others is never "I" — pending, it becomes a top-level `TODO decide:`; once the user has chosen, journal the choice.
-- Exception: an entry whose subject is the tooling itself (skill work on the graph or the review set) may name its parts — there they are the work.
+- First person is for what the user did or approved. An offer, promise, or position a session took toward others is never "I" — pending, it becomes a top-level `TODO decide:`; once the user has chosen, journal the choice in the user's own verb — "went with X", never "offered X".
+- Exception: an entry whose subject is the tooling itself may name its parts — there they are the work.
 
 ## Banned shapes — check the draft before showing it
 
@@ -57,7 +57,7 @@ Scan every drafted bullet. A hit is deleted, not reworded — verification or pr
 - hashes beyond one commit/PR link (`SHA256`, checksums), `byte-identical`, `re-verified`, `re-run fresh`
 - workspace housekeeping (`worktree`, branch cleanup) and `close-out` narration
 
-Also at this gate: a feature roster in a drafted headline moves to one sub-bullet, and a `next:` / `left:` follow-up becomes a top-level TODO.
+Also at this gate: a headline roster moves to one sub-bullet; a `next:` / `left:` follow-up becomes a top-level TODO.
 
 ## The lesson bar
 
