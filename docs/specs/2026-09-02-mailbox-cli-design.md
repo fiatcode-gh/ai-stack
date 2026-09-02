@@ -1,0 +1,95 @@
+# Mailbox CLI: steadier hands for the flow-mailbox protocol
+
+Date: 2026-09-02. Approved by the user in session. Companion to
+`docs/specs/2026-09-01-flow-ldd-merge-design.md` (which created
+flow-mailbox); changes nothing about the protocol's floor.
+
+## Decision context
+
+Roughly half the field lessons in
+`shared/skills/flow-mailbox/references/mailbox-protocol.md` are shell-fumble
+scars: anchored-edit corruption, mangled heredocs, hand-typed drifting
+timestamps, cursor bookkeeping mistakes. A tool can enforce those invariants
+mechanically. An MCP server was considered and deferred (see "Deferred"
+below): it cannot wake an idle session on any current harness, it adds a
+registration burden to both harnesses, and by the protocol's own vocabulary
+it is an upgrade tier. The chosen shape is a CLI whose contract doubles as
+the seam for a future MCP veneer.
+
+## Scope
+
+One dependency-free POSIX sh tool, `mailbox`, shipped inside the skill at
+`shared/skills/flow-mailbox/scripts/mailbox`, shellcheck-clean.
+
+- The mailbox files stay the wire format and the floor. A session without
+  the tool follows the prose exactly as today. The CLI is the preferred
+  hands, never a requirement — harness-agnosticism is untouched.
+- The tool never repairs another side's file, never edits an entry, never
+  deletes. Repair stays governed by the protocol's existing sanction.
+
+## Commands
+
+Channel directory always passed explicitly; role always named.
+
+- `mailbox init --home <mailbox home>` — create the home, seed the
+  dispatcher stamp guard once (`[ -f .dispatcher-mail-delivered ] || touch
+  .dispatcher-mail-delivered`).
+- `mailbox append --as dispatcher|worker --dir <channel>
+  --disposed-through <N|none>` — body from stdin or `--file <path>`.
+  Computes the next sequence number by counting its own file's `## `
+  headers, stamps from the clock (`date -Is`), writes header + body +
+  cursor trailer with a true append (`>>`), then verifies its own header is
+  the last in the file. Refuses to run without `--disposed-through`: what
+  the caller has read is a claim only the caller can make.
+- `mailbox check --as <role> --dir <channel>` — prints the other side's
+  entries whose sequence number exceeds the caller's last recorded
+  disposed-through cursor. Sequence comparison only, never timestamps.
+- `mailbox wait --as <role> --dir <channel> [--timeout 570]` — the bounded
+  foreground poll, self-stamping at fire time.
+- `mailbox watch --as <role> (--home <mailbox home> | --dir <channel>)
+  [--timeout 3600]` — the standing watch loop with the missing-stamp epoch
+  guard built in; the dispatcher form watches the home tree, the worker
+  form watches its channel. Launched by the agent as a background task,
+  exactly as the protocol says today.
+
+No `report` command: `REPORT.md` is one plain file write.
+
+Exit codes are the contract (and the future MCP seam): 0 ok or mail
+delivered · 1 no new mail · 2 refused (bad arguments, missing cursor,
+failed last-header verification) · 124 timeout.
+
+## Protocol document changes
+
+`references/mailbox-protocol.md` stays normative and complete for the file
+format (it is the floor). The mechanics rules gain a short pointer that the
+shipped CLI enforces them — prefer it when the skill directory is
+reachable. Field-lesson wording and its test pins stay verbatim.
+
+## Testing
+
+- `tests/flow-mailbox-cli.test.sh`, in the repo's `.test.sh` pattern,
+  behavioral: sequence and cursor discipline on append; refusal without a
+  cursor (exit 2); last-header verification catches a mangled write; check
+  detects mail by sequence, including a touched-but-unread file; wait exits
+  0 on delivery and 124 on timeout with correct self-stamping (short
+  timeouts in the test); watch fires on mail and initializes a missing
+  stamp to the epoch instead of erroring.
+- `tests/flow-mailbox.test.mjs` gains a pin that the protocol names the
+  CLI, and one that `scripts/mailbox` exists and is executable.
+- shellcheck over the script if shellcheck is available in the environment;
+  the test skips with a note when it is not.
+
+## Deferred: the MCP veneer
+
+Recorded, not designed: a stdio MCP server whose tools map one-to-one onto
+the CLI commands and shell out to them, packaged only if a shell-less
+harness ever joins the stack. It must stay a per-session subprocess with
+all state in the mailbox files — the protocol's broker rejection stands.
+The CLI's exit-code/stdout contract above is the seam; nothing in the CLI
+may grow MCP-specific behavior ahead of that need.
+
+## Out of scope
+
+- Any change to the mailbox file format or the protocol's rules.
+- Waking an idle session by any new mechanism.
+- A `report` command, message encryption, locking, or multi-writer support.
