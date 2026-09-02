@@ -93,3 +93,26 @@ may grow MCP-specific behavior ahead of that need.
 - Any change to the mailbox file format or the protocol's rules.
 - Waking an idle session by any new mechanism.
 - A `report` command, message encryption, locking, or multi-writer support.
+
+## As built (2026-09-02, post-review)
+
+The build kept every contract above. Approved refinements, decided in the
+epic's decision log rather than by silent edit:
+
+- Entry headers are matched as `## <seq> — ` (sequence number and em dash
+  required), so a body line starting with `## ` alone never counts.
+- `append` also refuses (exit 2): a mis-numbered own file (last header's
+  number != header count), an empty body, a missing channel directory, and
+  a body line shaped like an entry header (refused before anything is
+  written — an escape does not exist in the wire format, so quote headers
+  indented).
+- `check`'s exit gate and its printed window ask the same question: new
+  mail exists exactly when some entry's sequence number passes the cursor.
+- `--timeout` must be greater than zero (GNU timeout reads 0 as unbounded).
+- `wait` and `watch` refuse (exit 2) when the environment's `timeout` does
+  not support `--foreground`, rather than exiting 1 and impersonating a
+  quiet mailbox. The flag is never dropped.
+- `date -Is` failure is a refusal with an append-by-hand message, never a
+  fallback to another timestamp shape.
+- The cursor trailer is written canonically (`disposed through <other side>
+  entry N` / `entry: none yet`) and parsed tolerantly on read.

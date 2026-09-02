@@ -74,6 +74,14 @@ sorts by them.
 - When the channel closes, the dispatching skill says where the two files
   are archived.
 
+
+**A shipped tool enforces these mechanics.** `scripts/mailbox` in this skill
+directory does the sequence counting, the clock stamp, the cursor trailer, the
+true append and its last-header check, and the sequence-comparison freshness
+test — prefer it when the skill directory is reachable, and follow the prose
+above by hand when it is not. It refuses rather than repairs: it never touches
+the other side's file, never edits an entry, never deletes.
+
 ## Dispatch (dispatcher → worker)
 
 User-brokered on every pair — the user creates the worker session, and that

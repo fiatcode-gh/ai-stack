@@ -4,7 +4,13 @@
 // ledger-skill suite, re-voweled to dispatcher/worker/channel.
 // Dependency-free. Run: node tests/flow-mailbox.test.mjs
 // tier: shared
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	readFileSync,
+	readdirSync,
+	statSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -204,6 +210,16 @@ check(
 	proto.includes(
 		"[ -f .dispatcher-mail-delivered ] || touch .dispatcher-mail-delivered",
 	),
+);
+
+check(
+	"protocol names the shipped CLI that enforces the mechanics",
+	proto.includes("scripts/mailbox"),
+);
+const cli = path.join(skill, "scripts/mailbox");
+check(
+	"scripts/mailbox exists and is executable",
+	existsSync(cli) && (statSync(cli).mode & 0o111) !== 0,
 );
 
 // 4. Generalization is complete: no LDD or harness vocabulary survives.
