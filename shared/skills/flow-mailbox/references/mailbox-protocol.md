@@ -54,6 +54,10 @@ sorts by them.
   while an entry sits unread, and one did in the field.
 - Every entry carries the cursor: state `disposed through <other side>
   entry N` (or `none yet`) in each entry you append.
+- No body line may be shaped like an entry header — quoting another entry's
+  `## ` header verbatim corrupts the sequence count, and the format has no
+  escape. Indent the quoted header by one space and it is prose again; the
+  shipped tool refuses such a body before anything lands.
 - An entry, once appended, is never edited — **a correction is a new entry**.
   An in-place revision races every reader's stamp, and one lost that race in
   the field.
