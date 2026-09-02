@@ -416,6 +416,59 @@ expect_exit "watch refuses a timeout without --foreground" 2 \
 	sh -c 'PATH="$3:$PATH"; "$1" watch --as worker --dir "$2" --timeout 5' \
 	sh "$MB" "$CH" "$TSHIM"
 
+# 31. A header this tool cannot read means the numbering cannot be trusted.
+#     Reproduced in the field: a channel whose older entries use hyphens
+#     instead of em dashes. The counter skips those headers, so append
+#     writes a SECOND "## 1", and the other side's check then reports "no
+#     new mail" over an unread entry — missed mail, the failure the whole
+#     protocol exists to prevent. Refuse instead, on both sides.
+CH=$(new_channel foreign-header)
+printf '## 1 - worker - 2026-01-01T00:00:00+07:00\nold shape\n\ndisposed through dispatcher entry: none yet\n' \
+	> "$CH/worker.md"
+before=$(cat "$CH/worker.md")
+expect_exit "append refuses a file holding an unreadable header" 2 \
+	sh -c 'printf "new\n" | "$1" append --as worker --dir "$2" --disposed-through none' \
+	sh "$MB" "$CH"
+if [ "$(cat "$CH/worker.md")" = "$before" ]; then
+	pass "the refused append left the file untouched"
+else
+	fail "the refused append wrote into the file anyway"
+fi
+if grep -q 'cannot read' "$WORK/err"; then
+	pass "append names the unreadable header in its refusal"
+else
+	fail "append refused without naming the unreadable header"
+fi
+
+# 32. The mirror, and the dangerous direction: the reader must refuse too,
+#     because a silent exit 1 here IS the missed mail.
+printf '## 1 — dispatcher — 2026-01-01T00:00:00+07:00\nq\n\ndisposed through worker entry: none yet\n' \
+	> "$CH/dispatcher.md"
+expect_exit "check refuses when the other side holds an unreadable header" 2 \
+	"$MB" check --as dispatcher --dir "$CH"
+
+# 33. A missing delivery marker must make the first wait fire at once, the
+#     same crash net watch has. Without the guard this rests on `-nt`
+#     treating an absent operand as true, which POSIX does not define: where
+#     it does not, the floor's blocked wait silently burns its whole window.
+CH=$(new_channel wait-no-stamp)
+printf '## 1 — dispatcher — x\nmail\n\ndisposed through worker entry: none yet\n' \
+	> "$CH/dispatcher.md"
+rm -f "$CH/.worker-mail-delivered"
+expect_exit "wait fires at once when its marker is missing" 0 \
+	timeout 20 "$MB" wait --as worker --dir "$CH" --timeout 8
+if [ -f "$CH/.worker-mail-delivered" ]; then
+	pass "the fired wait created its delivery marker"
+else
+	fail "the fired wait left no delivery marker"
+fi
+
+# 34. wait belongs to the worker. A dispatcher that blocks cannot answer, and
+#     its wait would stamp the channel marker while its watch stamps the
+#     home's — two markers, one role, and a wake lost between them.
+expect_exit "wait refuses --as dispatcher" 2 \
+	"$MB" wait --as dispatcher --dir "$CH" --timeout 2
+
 printf '\n'
 if [ "$fails" -eq 0 ]; then
 	printf 'PASS — all checks green\n'

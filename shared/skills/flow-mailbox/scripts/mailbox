@@ -27,7 +27,7 @@ usage:
   mailbox append --as dispatcher|worker --dir <channel>
                  --disposed-through <N|none> [--file <path>]
   mailbox check --as dispatcher|worker --dir <channel>
-  mailbox wait  --as dispatcher|worker --dir <channel> [--timeout 570]
+  mailbox wait  --as worker --dir <channel> [--timeout 570]
   mailbox watch --as dispatcher|worker (--home <home> | --dir <channel>)
                  [--timeout 3600]
 
@@ -56,6 +56,26 @@ last_seq() {
 		return 0
 	fi
 	awk -v re="$HEADER_RE" '$0 ~ re { s = $2 + 0 } END { print s + 0 }' "$1"
+}
+
+# Prints the first line at column 0 that starts with "## " but is not a
+# canonical header, or nothing. Such a line means the file was written by
+# something other than this tool — an older channel shape, a hand-written
+# entry — because a body line shaped like a header is refused on the way in
+# and the indent escape puts a quoted header at column 1. The counters skip
+# what they cannot match, so one unreadable header makes append write a
+# duplicate sequence number and the other side's check report "no new mail"
+# over an unread entry. Missed mail is the failure this protocol exists to
+# prevent, so both sides refuse rather than guess.
+foreign_header() {
+	[ -f "$1" ] || return 0
+	awk -v re="$HEADER_RE" '/^## / && $0 !~ re { print; exit }' "$1"
+}
+
+refuse_foreign_header() {
+	foreign=$(foreign_header "$1")
+	[ -z "$foreign" ] ||
+		die "\"$1\" holds a header this tool cannot read: \"$foreign\" — its numbering cannot be trusted; stop and tell your user"
 }
 
 last_header() {
@@ -123,8 +143,8 @@ cmd_init() {
 
 
 # The read cursor lives in the writer's own entries, never in a delivery
-# marker. Tolerant on purpose: hand-written entries phrase the trailer
-# slightly differently and the protocol's floor allows that.
+# marker. Tolerant on purpose: entries from an older channel phrase the
+# trailer slightly differently, and a read must not fail on one.
 cursor_of() {
 	if [ ! -f "$1" ]; then
 		printf '0\n'
@@ -201,6 +221,7 @@ cmd_append() {
 	fi
 
 	own=$dir/$role.md
+	refuse_foreign_header "$own"
 	n=$(entry_count "$own")
 	last=$(last_seq "$own")
 	# A gap or a duplicate in the writer's own file makes count+1 the wrong
@@ -212,7 +233,7 @@ cmd_append() {
 
 	ts=$(date -Is 2>/dev/null) || ts=''
 	[ -n "$ts" ] ||
-		die 'date -Is failed — append by hand, following the protocol document'
+		die 'date -Is failed — stop and tell your user; do not append by hand'
 
 	if [ -n "$cursor" ]; then
 		trailer="disposed through $(other_role "$role") entry $cursor"
@@ -263,6 +284,8 @@ cmd_check() {
 	own=$dir/$role.md
 	other=$dir/$(other_role "$role").md
 	[ -f "$other" ] || return 1
+	refuse_foreign_header "$own"
+	refuse_foreign_header "$other"
 	cursor=$(cursor_of "$own")
 	# Freshness is the sequence comparison, never a file timestamp: a
 	# timestamp can say "delivered" while an entry sits unread. The gate and
@@ -301,8 +324,13 @@ cmd_wait() {
 		*) die "unknown argument \"$1\" for wait" ;;
 		esac
 	done
-	[ -n "$role" ] || die 'wait needs --as dispatcher|worker'
+	[ -n "$role" ] || die 'wait needs --as worker'
 	require_role "$role"
+	# wait belongs to the worker. A dispatcher that blocks cannot answer,
+	# and its wait would stamp the channel's marker while its watch stamps
+	# the home's — two markers for one role, and a wake lost between them.
+	[ "$role" = worker ] ||
+		die 'wait is the worker\'"'"'s instrument — a dispatcher checks between tasks instead'
 	[ -n "$dir" ] || die 'wait needs --dir <channel>'
 	[ -d "$dir" ] || die "channel directory \"$dir\" does not exist"
 
@@ -319,6 +347,7 @@ cmd_wait() {
 	# expanded by this one.
 	# shellcheck disable=SC2016
 	timeout --foreground "$seconds" sh -c '
+		[ -f "$2" ] || touch -t 197001010000 -- "$2"
 		until [ "$1" -nt "$2" ]; do sleep 15; done
 		touch -- "$2"
 	' mailbox-wait "$other" "$stamp"

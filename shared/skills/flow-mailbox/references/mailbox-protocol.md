@@ -66,8 +66,9 @@ nobody is reading.
 
 It refuses rather than repairs, at exit 2: a missing cursor, an empty body,
 a body line shaped like an entry header, a channel directory that does not
-exist, an own file whose numbering it cannot account for, and an environment
-whose `timeout` lacks `--foreground`. It never touches the other side's
+exist, a file whose numbering it cannot account for or whose headers it
+cannot read, `wait` asked for by a dispatcher, and an environment whose
+`timeout` lacks `--foreground`. It never touches the other side's
 file, never edits an entry, never deletes. A refusal means nothing landed:
 fix the input and retry, and never work around it by hand.
 
@@ -97,8 +98,12 @@ Entry format, appended to the bottom of the writer's own file:
     disposed through <other side> entry <N>
 
 The em dashes are load-bearing: the tool counts only headers of exactly that
-shape. The last line is the cursor trailer, written `disposed through worker
-entry: none yet` before there is anything to dispose of.
+shape, and it **refuses, on both sides**, a file holding a `## ` line it
+cannot read — an older channel shape, a hand-written entry. A skipped header
+duplicates a sequence number, and the other side then reports no new mail
+over an entry nobody has read. The last line is the cursor trailer, written
+`disposed through worker entry: none yet` before there is anything to
+dispose of.
 
 `mailbox init --home <mailbox home>` creates the home. The channel directory
 under it is the dispatcher's to create, and creating a directory is not a

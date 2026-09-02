@@ -235,8 +235,9 @@ check(
 		proto.includes("entry: none yet"),
 );
 check(
-	"the header's em dashes are named load-bearing",
-	proto.includes("em dashes are load-bearing"),
+	"the header's em dashes are named load-bearing, with the refusal",
+	proto.includes("em dashes are load-bearing") &&
+		proto.includes("refuses, on both sides"),
 );
 check(
 	"entries carry the disposed-through read cursor",
