@@ -59,11 +59,12 @@ Correctness lens (COR) always runs; add Tests and contracts (TTC) and Craft
 diff scoping recipe; specialists fetch their own diff from the metadata-only
 packet.
 
-For each lens, assess risk and judgment load. Choose an explicit model from
-the injected model ladder; COR and higher-risk loads get the stronger model,
-CRF may use a cheaper one. Use no fixed provider or model. Dispatch all
-applicable specialists in parallel, blind to one another. Give each the
-absolute worktree, exact head, packet, Shared contract, and only its lens.
+For each lens, assess risk and judgment load, then pass the model explicitly:
+the harness's model ladder when one is injected, otherwise tiers resolved from
+its own model options. COR and higher risk take the stronger model, CRF a
+cheaper one; never dispatch above this session's model. Dispatch all applicable
+specialists in parallel, blind to one another, each given the absolute
+worktree, exact head, packet, Shared contract, and only its lens.
 
 One failed specialist gets one retry; reasoning failure gets a stronger model.
 A second failure makes the review incomplete and comment-only.

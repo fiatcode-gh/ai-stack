@@ -126,7 +126,8 @@ const EXPECTED = {
 	"flow-reviewing-prs": [
 		"existing pull request",
 		"Correctness lens (COR) always runs",
-		"injected model ladder",
+		"model ladder when one is injected",
+		"never dispatch above this session's model",
 		"Agent reports are claims",
 		"Future follow-ups",
 		"request changes",

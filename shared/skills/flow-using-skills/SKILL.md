@@ -46,6 +46,9 @@ clarifying questions. If a skill might apply, read it and follow it.
   trivial, it is not - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
+- A skill step that mandates subagent dispatch is user-requested by
+  that mandate. Dispatch read-only reviewers, lenses, and researchers
+  without a separate ask; work that writes still needs the user.
 - A skill step skipped or degraded by a higher-priority instruction is
   restated in every round's report, with what covered it instead.
   Disclosing once is not disclosure.
