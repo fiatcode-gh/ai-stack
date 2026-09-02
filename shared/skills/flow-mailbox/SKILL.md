@@ -19,10 +19,13 @@ variant.
 `scripts/mailbox` in this skill directory writes the protocol's
 mechanics for you — `init`, `append`, `check`, `wait`, `watch`. It is
 not on `PATH`: resolve its absolute path once, before your first entry,
-and use it for every read and write. The protocol's prose is the wire
-format the tool produces, to follow by hand only where the tool is not
-reachable. A dispatcher states that path in its dispatch note, so the
-worker never hunts for it.
+and use it for every write and every freshness check — it has no read
+command, so reading a mailbox file stays yours. The protocol's prose is
+the wire
+format the tool produces and the rules for reading it — there is no
+by-hand write path, so if you cannot reach the tool, stop and say so
+rather than improvising a channel. A dispatcher states that path in its
+dispatch note, so the worker never hunts for it.
 
 ## The shape
 
@@ -41,7 +44,7 @@ append-only entries with sequence cursors.
 ## The floor and the upgrades
 
 The floor is the protocol alone: mailbox files, a bounded foreground
-poll for a blocked worker, the user relaying between idle sessions.
+wait for a blocked worker, the user relaying between idle sessions.
 An upgrade is a convenience a harness adds on top — a background
 watch that wakes an idle session when mail arrives. Upgrades remove
 a manual step; they never change the files or the rules, and each

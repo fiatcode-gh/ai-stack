@@ -29,6 +29,13 @@ function check(name, cond) {
 	}
 }
 const collapse = (s) => s.replace(/\s+/g, " ");
+/** Collapsed slice from `start` up to `end`, for section-anchored pins. */
+const between = (text, start, end) => {
+	const i = text.indexOf(start);
+	if (i === -1) return "";
+	const j = text.indexOf(end, i + start.length);
+	return text.slice(i, j === -1 ? text.length : j);
+};
 
 // 1. Pure shared skill: real files, no symlinked composition, no tier.
 for (const f of ["SKILL.md", "references/mailbox-protocol.md"]) {
@@ -70,7 +77,14 @@ check(
 	proto.includes("one single-writer file per side"),
 );
 check("protocol rejects brokers outright", proto.includes("any broker daemon"));
-check("protocol has the bounded poll", proto.includes("-nt"));
+check(
+	"the blocked wait names its command in its own section",
+	between(
+		proto,
+		"**No watch, or dead or unverifiable:**",
+		"The dispatcher answers by appending",
+	).includes("mailbox wait --as worker"),
+);
 check(
 	"protocol makes the worker's harness a per-dispatch choice",
 	proto.includes("the user's choice, made at each dispatch"),
@@ -96,10 +110,22 @@ check(
 	proto.includes("stop restarting and let the final instance expire") &&
 		proto.includes("the kill's confirmed result"),
 );
+// No raw shell survives for a mechanic the tool performs: a fence is the
+// strongest thing on the page, and two sessions copied one and ran it by
+// hand. The scripts' own behaviour is pinned in flow-mailbox-cli.test.sh —
+// the epoch guard (check 22), fire-time stamping (17, 20), the
+// --foreground refusal (30), bounded timeouts (29).
+for (const [what, raw] of [
+	["timeout blocks", "timeout --foreground"],
+	["append redirections", ">>"],
+	["clock invocations", "date -Is"],
+	["file-timestamp tests", "-nt"],
+	["stamp seeding", "touch -t 197001010000"],
+])
+	check(`protocol carries no raw ${what}`, !proto.includes(raw));
 check(
-	"every protocol timeout carries --foreground",
-	proto.split("timeout --foreground").length - 1 >= 3 &&
-		!/timeout \d/.test(proto.replace(/timeout --foreground \d+/g, "")),
+	"protocol keeps the --foreground doctrine as the tool's promise",
+	proto.includes("never drops `--foreground`"),
 );
 check(
 	"protocol keeps launch commands out of structured ask options",
@@ -129,25 +155,58 @@ check(
 		proto.includes(".dispatcher-mail-delivered"),
 );
 check(
-	"watch and poll scripts stamp themselves at fire time",
-	proto.includes("done; touch .dispatcher-mail-delivered") &&
-		proto.includes("done; touch .worker-mail-delivered") &&
-		proto.includes("never stamp by hand"),
+	"the liveness tick carries a number an agent can check",
+	proto.includes("one watch tick") && proto.includes("30 seconds"),
+);
+check(
+	"init seeds the dispatcher's own marker, named",
+	proto.includes("seeds `.dispatcher-mail-delivered`"),
+);
+check(
+	"the missing-stamp epoch guard keeps its rationale",
+	proto.includes("treats it as the epoch"),
+);
+check(
+	"the floor is the filesystem plus the tool, not prose",
+	proto.includes("the filesystem and the shipped tool"),
+);
+check(
+	"the command list carries the default windows",
+	proto.includes("--timeout 570") && proto.includes("--timeout 3600"),
+);
+check(
+	"--file keeps the heredoc lesson that motivates it",
+	proto.includes("mangles multi-line standard input"),
+);
+check(
+	"the tool stamps at fire time and nobody stamps by hand",
+	proto.includes("stamps at fire time") &&
+		proto.includes("never stamp one by hand"),
 );
 check(
 	"wake handler reads every open channel",
 	proto.includes("read **every** open channel's `worker.md`"),
 );
 check(
-	"watch script guards against a missing stamp",
-	proto.includes("[ -f .dispatcher-mail-delivered ] || touch -t 197001010000"),
+	"the bootstrap is the tool's own command, stated with the mailbox",
+	between(proto, "## The mailbox", "## Dispatch").includes(
+		"mailbox init --home",
+	),
+);
+check(
+	"only the tool writes, but a directory is not a write",
+	proto.includes("creating a directory is not a mailbox write") &&
+		proto.includes("a channel directory that does not exist"),
 );
 check(
 	"worker runs a standing watch on dispatcher.md too",
-	proto.includes("The worker's watch") &&
-		proto.includes(
-			"until [ dispatcher.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered",
-		),
+	between(proto, "**The worker's watch**", "**A claimed watch carries").includes(
+		"mailbox watch --as worker",
+	),
+);
+check(
+	"wait is the worker's instrument, never the dispatcher's",
+	proto.includes("`wait` belongs to the worker"),
 );
 check(
 	"worker wake has a disposition rule",
@@ -171,25 +230,34 @@ check(
 	proto.includes("a correction is a new entry"),
 );
 check(
+	"the entry format shows the cursor trailer in both its forms",
+	proto.includes("disposed through <other side> entry <N>") &&
+		proto.includes("entry: none yet"),
+);
+check(
+	"the header's em dashes are named load-bearing",
+	proto.includes("em dashes are load-bearing"),
+);
+check(
 	"entries carry the disposed-through read cursor",
 	proto.includes("disposed through") && proto.includes("sequence comparison"),
 );
 check(
-	"entries are appended with a true append primitive",
+	"nothing but the tool ever writes a mailbox file",
 	proto.includes("never an anchored edit") &&
-		proto.includes("last header in the file"),
+		proto.includes("only the tool writes"),
 );
 check(
-	"entry timestamps come from the clock",
-	proto.includes("never type it from memory"),
+	"entry timestamps come from the clock, never from a hand",
+	proto.includes("never hand-type"),
 );
 check(
 	"claimed watches carry a liveness duty at boundaries",
 	proto.includes("A claimed watch carries a liveness duty"),
 );
 check(
-	"failed-append repair is sanctioned and bounded",
-	proto.includes("Repairing your own failed append is not an edit"),
+	"a corrupt mailbox is a stop, never a hand-repair",
+	proto.includes("do not repair it by hand"),
 );
 check(
 	"dispatch requires the watch and a status line in the handover",
@@ -205,12 +273,7 @@ check(
 	"delivery markers are dedup only, never a freshness authority",
 	proto.includes("No boundary check, no freshness question"),
 );
-check(
-	"bootstrap seeds the dispatcher stamp so the first watch is not spurious",
-	proto.includes(
-		"[ -f .dispatcher-mail-delivered ] || touch .dispatcher-mail-delivered",
-	),
-);
+
 
 check(
 	"protocol names the shipped CLI that enforces the mechanics",
@@ -228,16 +291,20 @@ check(
 const skillMd = collapse(readFileSync(path.join(skill, "SKILL.md"), "utf8"));
 check("SKILL.md names the shipped tool", skillMd.includes("scripts/mailbox"));
 check(
+	"SKILL.md carries the no-by-hand-write-path doctrine",
+	skillMd.includes("no by-hand write path"),
+);
+check(
 	"SKILL.md orders the tool's path resolved once",
 	skillMd.includes("resolve its absolute path once"),
 );
 check(
-	"protocol makes the tool the default hand",
-	proto.includes("Use it wherever it is reachable"),
+	"protocol makes the tool the only hand",
+	proto.includes("Every write goes through it"),
 );
 check(
-	"protocol demotes the by-hand prose to a fallback",
-	proto.includes("by hand only where the tool is not reachable"),
+	"protocol has no by-hand write path, and stops instead of improvising",
+	proto.includes("no by-hand write path") && proto.includes("Stop and say so"),
 );
 check(
 	"protocol orders the tool's path resolved once, and says it is not on PATH",

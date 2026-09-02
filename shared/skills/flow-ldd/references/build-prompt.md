@@ -135,7 +135,7 @@ through the unit mailbox. Nothing is spawned by the architect — see the spawn
 boundary in the skill.
 
 The channel mechanics — mailbox layout, entry format, the pointer prompt the
-user pastes, the worker's bounded poll, the timeout branch — are in the
+user pastes, the worker's blocked wait, its exit-124 branch — are in the
 flow-mailbox skill's `references/mailbox-protocol.md`. Follow them exactly.
 
 The dispatch itself, restated because a pointer is not enough:
@@ -163,18 +163,24 @@ prompt must say this outright, and name the mechanism: append entries to
 the prompt, not this skill's references — a pointer is not enough here either.
 Copy into the prompt, verbatim from the mailbox protocol: **the shipped
 tool's command list, with the absolute path you resolved** —
-`scripts/mailbox` performs every mechanic that follows, and the worker cannot
-find it without the path — then the entry format with its clock-sourced
-timestamp rule, the true-append rule with its
-confirm-last-header check and the failed-append repair sanction, the
-disposed-through cursor rule with its sequence-comparison freshness check, the
-blocked-wait branch — end the turn under a verified-alive watch; the bounded
-poll loop with its timeout branch as the floor — the worker's task-boundary
-check rule, and the worker's standing watch block — always, and **capability
-condition included** — with its start-first kickoff order, wake-disposition
-and restart-first rules, its boundary liveness duty, and its closing rule
-(stop restarting and let the final instance expire — a kill claim needs the
-kill's confirmed result).
+`scripts/mailbox` performs every mechanic, and the worker cannot find it
+without the path — then the entry format it writes, the disposed-through
+cursor rule with its sequence-comparison freshness check, the only-the-tool-
+writes rule with the corrupt-file stop, the blocked-wait branch — end the
+turn under a verified-alive watch, otherwise `mailbox wait` and its
+exit-124 branch — the
+worker's task-boundary check rule, and the worker's standing watch block —
+always, and **capability condition included** — with its start-first kickoff
+order, wake-disposition and restart-first rules, its boundary liveness duty,
+and its closing rule (stop restarting and let the final instance expire — a
+kill claim needs the kill's confirmed result).
+
+**The prompt carries commands, never shell blocks.** The protocol has no
+by-hand write path, and a prompt must not reinvent one: a build session that
+meets a copy-ready `timeout ... sh -c '...'` block runs the block, because a
+fence is the strongest thing on a page — one did, with the tool's own line
+sitting further down the same prompt. Name the command for every mechanic.
+If the worker cannot reach the tool, its instruction is to stop and say so.
 
 **Place the watch block before the spec section.** The block orders itself
 started before the spec is read — a prompt that reveals it only in a late
@@ -194,7 +200,7 @@ disk turns that into an inconvenience rather than a lost wave.
 
 ### When to write to the mailbox
 
-Append to `worker.md` and wait (the bounded poll restated above, then tell
+Append to `worker.md` and wait (`mailbox wait` restated above, then tell
 your user) when:
 
 - a spec claim looks wrong

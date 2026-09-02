@@ -2,13 +2,16 @@
 
 How a dispatcher session and a worker session talk. Both sides follow this
 protocol, and it is the same on every pair of harnesses, because its only
-transport is the filesystem.
+transport is the filesystem and the shipped tool that writes it — no daemon,
+no socket, no live channel.
 
 ## Two layers: the floor and the upgrades
 
-- **The floor** is this protocol: mailbox files, a bounded foreground poll for
-  a blocked worker, the user relaying between idle sessions. The floor alone
-  completes a project on any pair of harnesses.
+- **The floor** is this protocol: the mailbox files, the tool that writes
+  them, `mailbox wait` for a blocked worker, and the user relaying between
+  idle sessions. It completes a project on any pair of harnesses that can
+  run the tool — and where one cannot, the answer is to stop and say so,
+  never to improvise a channel by hand.
 - **An upgrade** is an optional convenience one harness offers — live dispatch
   to a named session, a background watch that wakes an idle session when mail
   arrives. Upgrades remove a manual step; they never change the files or the
@@ -26,12 +29,14 @@ designed against.
 
 ## The shipped tool
 
-`scripts/mailbox` in this skill directory performs every write-side mechanic
-below: the sequence count, the clock stamp, the cursor trailer, the true
-append with its last-header check, the sequence-comparison freshness test,
-and the self-stamping bounded poll and watch. **Use it wherever it is
-reachable.** The prose that follows is the wire format the tool writes —
-follow it by hand only where the tool is not reachable.
+`scripts/mailbox` in this skill directory performs every mechanic of this
+protocol: the sequence count, the clock stamp, the cursor trailer, the
+append and its self-verification, the freshness test, and the self-stamping
+bounded wait and watch. **Every write goes through it.** What follows is the
+wire format the tool produces and the rules for reading that format — there
+is **no by-hand write path**, because every improvised write has corrupted a
+channel in the field. Cannot reach the tool? **Stop and say so** to your
+user; never reconstruct the mechanics from memory.
 
 The tool is **not on `PATH`**, so resolve its absolute path once, before your
 first entry, and keep it for the session: it sits at `scripts/mailbox` inside
@@ -44,18 +49,27 @@ resolved.
     mailbox append --as dispatcher|worker --dir <channel>
                    --disposed-through <N|none> [--file <path>]
     mailbox check  --as dispatcher|worker --dir <channel>
-    mailbox wait   --as worker --dir <channel>
-    mailbox watch  --as dispatcher --home <mailbox home>
-    mailbox watch  --as worker --dir <channel>
+    mailbox wait   --as worker --dir <channel> [--timeout 570]
+    mailbox watch  --as dispatcher --home <mailbox home> [--timeout 3600]
+    mailbox watch  --as worker --dir <channel> [--timeout 3600]
 
 Exit codes: 0 ok or mail delivered, 1 no new mail, 2 refused, 124 timeout.
-`append` reads the body from standard input or `--file`. `wait` and `watch`
-carry `--foreground` themselves and refuse a `timeout` that does not support
-it; `--timeout <seconds>` moves their window.
+`append` reads the body from standard input, or from `--file <path>` — use
+the file form where your harness mangles multi-line standard input, as a
+wrapped heredoc did in the field. `--timeout <seconds>` moves the window of
+`wait` and `watch`. The tool never drops
+`--foreground` from the timeout it runs, and refuses outright where the
+environment's `timeout` lacks the flag: without it GNU timeout moves itself
+into a new process group, a harness's group-directed kill reaches the
+wrapper but not the watch, and an orphaned wait later stamps a delivery
+nobody is reading.
 
-It refuses rather than repairs — it never touches the other side's file,
-never edits an entry, never deletes. A refusal (exit 2) means nothing
-landed: fix the input and retry, and never work around it by hand.
+It refuses rather than repairs, at exit 2: a missing cursor, an empty body,
+a body line shaped like an entry header, a channel directory that does not
+exist, an own file whose numbering it cannot account for, and an environment
+whose `timeout` lacks `--foreground`. It never touches the other side's
+file, never edits an entry, never deletes. A refusal means nothing landed:
+fix the input and retry, and never work around it by hand.
 
 **The dispatcher states the tool's absolute path in the dispatch note**, in
 entry 1, because the worker reads the prompt and the mailbox, not this
@@ -80,41 +94,52 @@ Entry format, appended to the bottom of the writer's own file:
     ## <seq> — <dispatcher|worker> — <ISO timestamp>
     <body>
 
-Take the timestamp from the clock (`date -Is`), never type it from memory —
-hand-typed stamps have drifted minutes in the field, and the close-out fold
-sorts by them.
+    disposed through <other side> entry <N>
+
+The em dashes are load-bearing: the tool counts only headers of exactly that
+shape. The last line is the cursor trailer, written `disposed through worker
+entry: none yet` before there is anything to dispose of.
+
+`mailbox init --home <mailbox home>` creates the home. The channel directory
+under it is the dispatcher's to create, and creating a directory is not a
+mailbox write — `mkdir` is sanctioned there and nowhere else. Every other
+command refuses a channel directory that does not exist.
 
 `mailbox append --as <side> --dir <channel> --disposed-through <N|none>`
-writes exactly that shape — header, clock stamp, body, cursor trailer, true
-append, last-header check — and refuses anything the rules below forbid.
+writes exactly that shape: the next sequence number counted from your own
+headers, the timestamp from the clock — **never hand-type** one, since
+drifted stamps break the close-out fold that sorts by them — your body from
+standard input or `--file`, and the cursor trailer. It appends, then
+verifies its entry is the last header in the file.
 
-- "New mail" means: the other side's file holds an entry with a higher
-  sequence number than the "disposed through" cursor in your own last entry.
-  Freshness is that **sequence comparison** — count the `## ` headers in the
-  other file — never a file-timestamp test: a timestamp can say "delivered"
-  while an entry sits unread, and one did in the field. `mailbox check --as
-  <side> --dir <channel>` asks exactly this question: exit 0 new mail, exit 1
-  none.
-- Every entry carries the cursor: state `disposed through <other side>
-  entry N` (or `none yet`) in each entry you append.
+Writing is the tool's job; reading is yours. These are the rules a reader
+and an author still have to obey:
+
+- "New mail" means: the other side's file holds an entry whose sequence
+  number is higher than the "disposed through" cursor in your own last
+  entry. Freshness is that **sequence comparison**, never a file-timestamp
+  test — a timestamp can say "delivered" while an entry sits unread, and one
+  did in the field. `mailbox check --as <side> --dir <channel>` asks exactly
+  that question and prints what is unread: exit 0 new mail, exit 1 none.
+- The cursor is yours to state on every entry — the other side's entry
+  number you have now dealt with, or `none` before there is one. Only you
+  know what you disposed of, so the tool demands it and never guesses.
 - No body line may be shaped like an entry header — quoting another entry's
   `## ` header verbatim corrupts the sequence count, and the format has no
   escape. Indent the quoted header by one space and it is prose again; the
-  shipped tool refuses such a body before anything lands.
+  tool refuses such a body before anything lands.
 - An entry, once appended, is never edited — **a correction is a new entry**.
   An in-place revision races every reader's stamp, and one lost that race in
-  the field.
-- Append means a true append primitive (shell `>>`), **never an anchored
-  edit**: every entry ends with the same-shaped cursor trailer, so an edit
-  anchor can match an earlier entry and insert new mail mid-file — a
-  dispatcher's entry 5 landed above its own entry 4 that way. After writing,
-  confirm your entry is the last header in the file. If your shell tooling
-  mangles heredocs, write the entry to a temp file and `cat` it onto the
-  mailbox — a wrapped heredoc has corrupted one in the field.
-- Repairing your own failed append is not an edit: garbage from a mangled
-  write (duplicated headers, stray delimiters — never a valid entry, never
-  the other side's material) may be truncated before retrying, disclosed in
-  the entry that replaces it.
+  the field. So **only the tool writes** a mailbox file: never an anchored
+  edit, never an editor, never a redirection of your own. Every entry ends
+  with the same-shaped cursor trailer, so an edit anchor matches an earlier
+  entry and inserts new mail mid-file — a dispatcher's entry 5 landed above
+  its own entry 4 that way.
+- A refusal means nothing landed: fix the input and retry. But a mailbox
+  file that is already corrupt — duplicated headers, a stray delimiter — is
+  a **stop**: say so to your user, and **do not repair it by hand**. The
+  tool refuses to append into a file whose numbering it cannot account for,
+  which is what keeps a corrupt channel from quietly becoming a lost entry.
 - A restarted or compacted session re-reads both files and the dispatch prompt,
   and is fully re-bound. The record is the channel, so every correction is
   written down by construction.
@@ -186,53 +211,49 @@ watch nor that statement is the failure mode observed in the field.
 
 ## Mid-flight questions (worker ↔ dispatcher)
 
-The worker appends the question to `worker.md`, then waits — how depends on
-one check: **is your standing watch verifiably alive** (the watch section
-below)? Alive means the watch process exists and is older than one poll
-tick — verify it now, don't recall it.
+The worker appends the question to `worker.md`, then waits. One check
+decides which wait: **is your standing watch verifiably alive** — the
+process exists and is older than 30 seconds, one watch tick? Verify it now;
+don't recall it.
 
 - **Watch alive:** end your turn. The wake resumes you when the answer
-  lands. A foreground poll on top of a live watch waits on the same stamp
-  twice and blocks the session for nothing — a worker ran both in the
-  field, redundantly.
-- **No watch, or dead or unverifiable:** wait with the bounded foreground
-  poll below. A blocked worker on the floor has nothing else to do, so
-  blocking in the foreground is correct behavior there, and it needs no
-  background-task capability. `mailbox wait --as worker --dir <channel>` is
-  this poll. Without the tool, run the loop by hand from the channel
-  directory:
+  lands. Never add a foreground wait on top of a live watch — both wait on
+  the same delivery, so the wait blocks the session for nothing; a worker
+  ran both in the field, redundantly.
+- **No watch, or dead or unverifiable:** `mailbox wait --as worker --dir
+  <channel>`. A blocked worker has nothing else to do, so blocking in the
+  foreground is correct behavior there, and it needs no background-task
+  capability.
 
-    timeout --foreground 570 sh -c 'until [ dispatcher.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
+`wait` belongs to the worker. A dispatcher never waits: it checks between
+tasks and lets its watch wake it, so a dispatcher that blocks is a
+dispatcher that cannot answer.
 
-The script stamps itself at the moment it fires — never stamp by hand. The
-marker records **delivery, not reading**: it exists only so the poll and
-watch fire once per arrival; the read cursor lives in your entries. An
-answer appended while you are still reading stays newer than the fire-time
-stamp, so the next poll fires at once instead of sleeping on it. A missing
-stamp file makes the first poll fire immediately — self-initializing.
-Exit 0 means delivery: read the whole file, dispose, and record the new
-disposed-through cursor in your next entry. Exit 124 means the
-timeout fired: poll again if the wait is still worth it, or stop and tell your
-user:
+Exit 0 means delivery: read `dispatcher.md` in full, dispose, and record the
+new disposed-through cursor in your next entry. Exit 124 means the window
+closed with nothing in it — wait again if the wait is still worth it, or
+stop and tell your user:
 
 > I asked the dispatcher a question in the mailbox and got no answer — please
 > poke the dispatcher session.
 
 The loop always closes through the human, with latency. It never deadlocks.
-Keep the timeout under your harness's own shell-command cap — and verify
-that cap once: if your first poll exits 124 far earlier than the timeout you
+
+Keep the window under your harness's own shell-command cap, and verify that
+cap once: if your first wait exits 124 far earlier than the timeout you
 asked for, the harness's shell cap killed it, which is indistinguishable
-from a quiet timeout except by elapsed time. Set the harness's own timeout
-control explicitly to cover the poll window. The stamp stays intact either
+from a quiet window except by elapsed time. Set the harness's own timeout
+control explicitly to cover the window. The delivery marker survives either
 way, so an early kill costs a cycle, never mail.
 
 The dispatcher answers by appending to `dispatcher.md`. While a build is out,
 the dispatcher checks the mailbox **between tasks and at every turn
-start** — a check is an instant read, not a wait — so an actively working
-dispatcher answers within one task with no waiting machinery. The worker
-mirrors this on its side of the floor: check `dispatcher.md` **at every task
-boundary** — between plan tasks, before each commit — so a dispatcher
-correction is picked up within one task even with no watch running.
+start** — `mailbox check` is an instant read, not a wait — so an actively
+working dispatcher answers within one task with no waiting machinery. The
+worker mirrors this on its side of the floor: check `dispatcher.md` **at
+every task boundary** — between plan tasks, before each commit — so a
+dispatcher correction is picked up within one task even with no watch
+running.
 
 ## Completion (worker → dispatcher)
 
@@ -252,30 +273,23 @@ task exits — an agent-launched background command, by whatever name — start
 the watch for your role and restart it per the rules below.
 
 **The dispatcher's watch** — started as part of every dispatch, not as an
-option to remember later. When you bootstrap the first mailbox, also
-seed the stamp once — `[ -f .dispatcher-mail-delivered ] || touch .dispatcher-mail-delivered`
-from the mailbox home — or the first watch fires spuriously on your own
-freshly created files (the script's epoch guard reads them as unread mail;
-it is a crash net, not the normal path). The condition matters: never touch
-an existing stamp, which could swallow another channel's unread wake.
+option to remember later. Launch it as your harness's background task:
 
-    # from the mailbox home, launched as a background task
-    timeout --foreground 3600 sh -c '[ -f .dispatcher-mail-delivered ] || touch -t 197001010000 .dispatcher-mail-delivered; until [ -n "$(find . -name worker.md -newer .dispatcher-mail-delivered)" ]; do sleep 30; done; touch .dispatcher-mail-delivered'
+    mailbox watch --as dispatcher --home <mailbox home>
 
-`mailbox watch --as dispatcher --home <mailbox home>` runs this block, stamp
-guard included, and `mailbox init --home <mailbox home>` is the bootstrap
-above — the home created and the stamp seeded under the same condition.
-Launch the watch as your harness's background task either way.
+`mailbox init` seeds `.dispatcher-mail-delivered`, the dispatcher's own
+marker, so a first watch does not fire on your own freshly created files; it
+never touches a marker that already exists, which could swallow another
+channel's unread wake. A worker's marker is deliberately not seeded — its
+first watch or wait should fire at once on mail already waiting — and where
+a marker is missing the tool treats it as the epoch instead of erroring, a
+crash net that once cost a whole wave.
 
-The script stamps itself, at the moment it fires and before you wake — never
-stamp by hand. That ordering is load-bearing: a message that lands while you
-are answering is newer than the fire-time stamp, so the restarted watch
-fires again immediately instead of sleeping on it. On timeout the `touch`
-never runs (the timeout kills the shell first), so a quiet hour correctly
-moves nothing. The guard clause initializes a missing stamp to the epoch, so
-a first-ever watch fires immediately on any mail already waiting — without
-it, `find -newer` errors on the missing file and the watch is deaf, which
-burned a real wave.
+The tool **stamps at fire time**, before you wake, and nothing else ever
+stamps a delivery marker — **never stamp one by hand**. That ordering is
+load-bearing: a message that lands while you are answering is newer than the
+fire-time stamp, so the restarted watch fires again immediately instead of
+sleeping on it. A quiet hour moves nothing.
 
 One watch covers every open channel. When it exits — with 0 or with 124 —
 **restart it first, before reading anything**: everything after the restart
@@ -297,38 +311,28 @@ inside its dispatch prompt (a dispatching skill may
 restate it as a prompt-authoring rule), and the opening capability condition **is the
 worker's to evaluate, against its own tool list** — a dispatcher resolving it
 at authoring time is guessing about a harness it does not run, and one such
-guess parked a capable worker on the floor for a whole channel. Run from the
-channel directory, sharing the stamp its poll uses:
+guess parked a capable worker on the floor for a whole channel. It shares
+the delivery marker its wait uses:
 
-    # launched as a background task, from the channel directory
-    timeout --foreground 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ dispatcher.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'
-
-`mailbox watch --as worker --dir <channel>` runs this block.
+    mailbox watch --as worker --dir <channel>
 
 On a wake, restart the watch first, then read `dispatcher.md` in full and
 dispose of the new entry: if it changes the task you are on, stop and adjust; if
 it locks or corrects a decision, follow it from here on; otherwise
 acknowledge it in your next `worker.md` entry and keep building. While this
 watch is standing and verified alive, a blocked worker ends its turn instead
-of foreground-polling — the wake replaces the poll; the poll remains the
-floor for a watchless or dead-watch session. The branch is stated at the
-poll itself, in the mid-flight questions section.
+of waiting in the foreground — the wake replaces the wait, and `mailbox
+wait` remains the floor for a watchless or dead-watch session. The branch is
+stated at the wait itself, in the mid-flight questions section.
 
 **A claimed watch carries a liveness duty.** Harnesses have dropped a
 completion wake and reported a dead watch as running, both in the field —
 so where a watch is your promptness story, every task-boundary check also
-verifies the watch process is genuinely alive (older than one poll tick).
+verifies the watch process is genuinely alive (older than one watch tick,
+30 seconds).
 Dead or unverifiable means you are on the floor: say so in your next entry
-and rely on boundary checks and the poll until a relaunch proves stable.
-
-**Every `timeout` in this protocol carries `--foreground`.** Without it,
-GNU timeout moves itself into a new process group, and a harness's
-group-directed kill reaches the shell wrapper but not the watch — one
-survived SIGTERM, the SIGKILL escalation, and its harness's shutdown
-cleanup that way in the field (process-group membership verified). An
-orphaned poll is worse than an orphaned watch: when it eventually fires it
-touches the stamp with nobody reading, which can put the next real
-delivery to sleep.
+and rely on boundary checks and `mailbox wait` until a relaunch proves
+stable.
 
 **Closing a watch means stop restarting, never trusting a kill.** When no
 channel is open (dispatcher) or the dispatcher closes the mailbox (worker),
@@ -340,7 +344,7 @@ confirmed result; an unconfirmed kill is reported as "left to expire" —
 a worker wrote "killed" in the same breath as the kill call whose result
 then said otherwise, in the field.
 
-**The delivery markers serve the watch and poll, nothing else.**
+**The delivery markers serve the watch and the wait, nothing else.**
 `.dispatcher-mail-delivered` and `.worker-mail-delivered` record that a fire
 happened — that mail was delivered, not that it was read. No boundary check,
 no freshness question, no done-decision may consult them: a worker nearly
@@ -348,8 +352,8 @@ closed a channel with the final entry unread because a marker then named
 `-last-read` answered a question it cannot answer. Unread-or-not is always
 the sequence comparison against your own disposed-through cursor.
 
-Without such a capability on either side, the floor stands on its own:
-boundary checks, the blocked poll, and the user's poke.
+Without a background capability on either side, the floor stands on its own:
+boundary checks, the blocked wait, and the user's poke.
 
 ## What the channel does not carry
 

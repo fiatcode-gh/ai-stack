@@ -127,9 +127,10 @@ check(
 	buildPrompt.includes("Place the watch block before the spec section"),
 );
 check(
-	"build prompt copy-list carries the timestamp and append rules",
-	buildPrompt.includes("clock-sourced timestamp rule") &&
-		buildPrompt.includes("true-append rule"),
+	"build prompt copy-list carries the entry format and the write rule",
+	buildPrompt.includes("the entry format it writes") &&
+		buildPrompt.includes("only-the-tool-") &&
+		buildPrompt.includes("exit-124 branch"),
 );
 check(
 	"build prompt copy-list carries the blocked-wait branch",
@@ -147,6 +148,10 @@ check(
 check(
 	"dispatch note states the tool's absolute path for the worker",
 	buildPrompt.includes("state its absolute path in that entry"),
+);
+check(
+	"build prompt carries commands, never shell blocks",
+	buildPrompt.includes("carries commands, never shell blocks"),
 );
 check(
 	"no harness lore survives in the skill",
