@@ -222,6 +222,47 @@ check(
 	existsSync(cli) && (statSync(cli).mode & 0o111) !== 0,
 );
 
+// 3b. The shipped tool is the default hand, not a footnote: the skill names
+// it, the protocol leads with it and demotes the prose to a fallback, and
+// every mechanic carries its command.
+const skillMd = collapse(readFileSync(path.join(skill, "SKILL.md"), "utf8"));
+check("SKILL.md names the shipped tool", skillMd.includes("scripts/mailbox"));
+check(
+	"SKILL.md orders the tool's path resolved once",
+	skillMd.includes("resolve its absolute path once"),
+);
+check(
+	"protocol makes the tool the default hand",
+	proto.includes("Use it wherever it is reachable"),
+);
+check(
+	"protocol demotes the by-hand prose to a fallback",
+	proto.includes("by hand only where the tool is not reachable"),
+);
+check(
+	"protocol orders the tool's path resolved once, and says it is not on PATH",
+	proto.includes("resolve its absolute path once") &&
+		proto.includes("not on `PATH`"),
+);
+check(
+	"protocol carries a command for every mechanic",
+	["init", "append", "check", "wait", "watch"].every((c) =>
+		proto.includes(`mailbox ${c}`),
+	),
+);
+check(
+	"protocol carries the tool's exit contract",
+	proto.includes("1 no new mail") && proto.includes("2 refused"),
+);
+check(
+	"a refusal is never worked around by hand",
+	proto.includes("never work around it by hand"),
+);
+check(
+	"the dispatch note carries the tool's path for the worker",
+	proto.includes("states the tool's absolute path in the dispatch note"),
+);
+
 // 4. Generalization is complete: no LDD or harness vocabulary survives.
 for (const bad of [
 	"architect",

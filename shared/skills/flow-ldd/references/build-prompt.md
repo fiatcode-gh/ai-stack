@@ -145,7 +145,10 @@ The dispatch itself, restated because a pointer is not enough:
    one option to offer, never the answer.
 2. **Create `handoff/<unit>/`** beside the ledger and append the dispatch
    note as entry 1 of `dispatcher.md` — even in an epic whose older units
-   used another channel shape.
+   used another channel shape. Append it with the mailbox tool, and state
+   its absolute path in that entry: the build session cannot discover the
+   tool on its own, and a channel written by hand on both sides is how the
+   mechanics drift.
 3. **Hand over the pointer prompt and the launch gesture the user chose.**
 
 What follows is what the *prompt* must say about the channel.
@@ -158,8 +161,11 @@ prompt must say this outright, and name the mechanism: append entries to
 
 **And restate the channel mechanics in the prompt itself.** The worker reads
 the prompt, not this skill's references — a pointer is not enough here either.
-Copy into the prompt, verbatim from the mailbox protocol: the entry
-format with its clock-sourced timestamp rule, the true-append rule with its
+Copy into the prompt, verbatim from the mailbox protocol: **the shipped
+tool's command list, with the absolute path you resolved** —
+`scripts/mailbox` performs every mechanic that follows, and the worker cannot
+find it without the path — then the entry format with its clock-sourced
+timestamp rule, the true-append rule with its
 confirm-last-header check and the failed-append repair sanction, the
 disposed-through cursor rule with its sequence-comparison freshness check, the
 blocked-wait branch — end the turn under a verified-alive watch; the bounded

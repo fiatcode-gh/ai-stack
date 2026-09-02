@@ -116,3 +116,33 @@ epic's decision log rather than by silent edit:
   fallback to another timestamp shape.
 - The cursor trailer is written canonically (`disposed through <other side>
   entry N` / `entry: none yet`) and parsed tolerantly on read.
+
+## Adoption fix (2026-09-02, after the field)
+
+Two sessions ran channels by hand after the tool shipped. Three layers, none
+of them the tool itself:
+
+- Its only mention was one hedged paragraph at the end of the protocol's
+  mechanics section — no path, no command, no imperative — surrounded by
+  300 lines of copy-ready plain shell.
+- A build session structurally never saw it: `build-prompt.md` states that
+  the worker reads the prompt, not the references, and its copy-verbatim
+  list enumerated the prose mechanics without the tool.
+- The pins asserted only that the string appeared and the file was
+  executable, so adoption could be zero with a green suite.
+
+The by-hand prose stays as the floor — the floor/upgrade doctrine requires
+every mechanic to survive an unreachable skill directory — and the tool now
+comes first wherever it applies:
+
+- A `## The shipped tool` section, met before any by-hand mechanic, with the
+  imperative, the not-on-`PATH` resolution rule, the command list, and the
+  0/1/2/124 exit contract.
+- Every mechanic names its command inline: `append` at the entry format,
+  `check` at the freshness bullet, `wait` at the blocked poll, `watch` and
+  `init` at the standing watch.
+- The dispatcher states the tool's absolute path in entry 1 of
+  `dispatcher.md`, and the build prompt's copy-verbatim list carries the
+  command list at its head — the worker cannot discover either on its own.
+- Pins in both suites now cover the imperative, the path rule, one command
+  per mechanic, the exit contract, and the build prompt's two duties.

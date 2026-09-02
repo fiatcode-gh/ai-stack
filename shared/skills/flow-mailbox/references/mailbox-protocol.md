@@ -24,6 +24,43 @@ other stateful intermediary. This method exists because sessions and channels
 die and files survive; a broker reintroduces the failure this protocol was
 designed against.
 
+## The shipped tool
+
+`scripts/mailbox` in this skill directory performs every write-side mechanic
+below: the sequence count, the clock stamp, the cursor trailer, the true
+append with its last-header check, the sequence-comparison freshness test,
+and the self-stamping bounded poll and watch. **Use it wherever it is
+reachable.** The prose that follows is the wire format the tool writes —
+follow it by hand only where the tool is not reachable.
+
+The tool is **not on `PATH`**, so resolve its absolute path once, before your
+first entry, and keep it for the session: it sits at `scripts/mailbox` inside
+this skill's own directory, wherever your harness loads this skill from. Run
+it once with no arguments to confirm the path — it prints its usage (and
+exits 2, by design). Written `mailbox` below; substitute the path you
+resolved.
+
+    mailbox init   --home <mailbox home>
+    mailbox append --as dispatcher|worker --dir <channel>
+                   --disposed-through <N|none> [--file <path>]
+    mailbox check  --as dispatcher|worker --dir <channel>
+    mailbox wait   --as worker --dir <channel>
+    mailbox watch  --as dispatcher --home <mailbox home>
+    mailbox watch  --as worker --dir <channel>
+
+Exit codes: 0 ok or mail delivered, 1 no new mail, 2 refused, 124 timeout.
+`append` reads the body from standard input or `--file`. `wait` and `watch`
+carry `--foreground` themselves and refuse a `timeout` that does not support
+it; `--timeout <seconds>` moves their window.
+
+It refuses rather than repairs — it never touches the other side's file,
+never edits an entry, never deletes. A refusal (exit 2) means nothing
+landed: fix the input and retry, and never work around it by hand.
+
+**The dispatcher states the tool's absolute path in the dispatch note**, in
+entry 1, because the worker reads the prompt and the mailbox, not this
+reference. A worker handed no path resolves its own.
+
 ## The mailbox
 
 One directory per channel — one worker session's mailbox — under the
@@ -47,11 +84,17 @@ Take the timestamp from the clock (`date -Is`), never type it from memory —
 hand-typed stamps have drifted minutes in the field, and the close-out fold
 sorts by them.
 
+`mailbox append --as <side> --dir <channel> --disposed-through <N|none>`
+writes exactly that shape — header, clock stamp, body, cursor trailer, true
+append, last-header check — and refuses anything the rules below forbid.
+
 - "New mail" means: the other side's file holds an entry with a higher
   sequence number than the "disposed through" cursor in your own last entry.
   Freshness is that **sequence comparison** — count the `## ` headers in the
   other file — never a file-timestamp test: a timestamp can say "delivered"
-  while an entry sits unread, and one did in the field.
+  while an entry sits unread, and one did in the field. `mailbox check --as
+  <side> --dir <channel>` asks exactly this question: exit 0 new mail, exit 1
+  none.
 - Every entry carries the cursor: state `disposed through <other side>
   entry N` (or `none yet`) in each entry you append.
 - No body line may be shaped like an entry header — quoting another entry's
@@ -77,14 +120,6 @@ sorts by them.
   written down by construction.
 - When the channel closes, the dispatching skill says where the two files
   are archived.
-
-
-**A shipped tool enforces these mechanics.** `scripts/mailbox` in this skill
-directory does the sequence counting, the clock stamp, the cursor trailer, the
-true append and its last-header check, and the sequence-comparison freshness
-test — prefer it when the skill directory is reachable, and follow the prose
-above by hand when it is not. It refuses rather than repairs: it never touches
-the other side's file, never edits an entry, never deletes.
 
 ## Dispatch (dispatcher → worker)
 
@@ -163,7 +198,9 @@ tick — verify it now, don't recall it.
 - **No watch, or dead or unverifiable:** wait with the bounded foreground
   poll below. A blocked worker on the floor has nothing else to do, so
   blocking in the foreground is correct behavior there, and it needs no
-  background-task capability. Run it from the channel directory:
+  background-task capability. `mailbox wait --as worker --dir <channel>` is
+  this poll. Without the tool, run the loop by hand from the channel
+  directory:
 
     timeout --foreground 570 sh -c 'until [ dispatcher.md -nt .worker-mail-delivered ]; do sleep 15; done; touch .worker-mail-delivered'
 
@@ -225,6 +262,11 @@ an existing stamp, which could swallow another channel's unread wake.
     # from the mailbox home, launched as a background task
     timeout --foreground 3600 sh -c '[ -f .dispatcher-mail-delivered ] || touch -t 197001010000 .dispatcher-mail-delivered; until [ -n "$(find . -name worker.md -newer .dispatcher-mail-delivered)" ]; do sleep 30; done; touch .dispatcher-mail-delivered'
 
+`mailbox watch --as dispatcher --home <mailbox home>` runs this block, stamp
+guard included, and `mailbox init --home <mailbox home>` is the bootstrap
+above — the home created and the stamp seeded under the same condition.
+Launch the watch as your harness's background task either way.
+
 The script stamps itself, at the moment it fires and before you wake — never
 stamp by hand. That ordering is load-bearing: a message that lands while you
 are answering is newer than the fire-time stamp, so the restarted watch
@@ -260,6 +302,8 @@ channel directory, sharing the stamp its poll uses:
 
     # launched as a background task, from the channel directory
     timeout --foreground 3600 sh -c '[ -f .worker-mail-delivered ] || touch -t 197001010000 .worker-mail-delivered; until [ dispatcher.md -nt .worker-mail-delivered ]; do sleep 30; done; touch .worker-mail-delivered'
+
+`mailbox watch --as worker --dir <channel>` runs this block.
 
 On a wake, restart the watch first, then read `dispatcher.md` in full and
 dispose of the new entry: if it changes the task you are on, stop and adjust; if

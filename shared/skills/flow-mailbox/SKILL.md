@@ -14,6 +14,16 @@ Read `references/mailbox-protocol.md` in full and follow it exactly.
 Both roles follow the same protocol; there is no role-specific
 variant.
 
+## The tool
+
+`scripts/mailbox` in this skill directory writes the protocol's
+mechanics for you — `init`, `append`, `check`, `wait`, `watch`. It is
+not on `PATH`: resolve its absolute path once, before your first entry,
+and use it for every read and write. The protocol's prose is the wire
+format the tool produces, to follow by hand only where the tool is not
+reachable. A dispatcher states that path in its dispatch note, so the
+worker never hunts for it.
+
 ## The shape
 
     <mailbox home>/<channel>/

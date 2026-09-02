@@ -141,6 +141,14 @@ check(
 		buildPrompt.includes("closing rule"),
 );
 check(
+	"build prompt copy-list carries the shipped mailbox tool",
+	buildPrompt.includes("scripts/mailbox"),
+);
+check(
+	"dispatch note states the tool's absolute path for the worker",
+	buildPrompt.includes("state its absolute path in that entry"),
+);
+check(
 	"no harness lore survives in the skill",
 	!body.includes("harness-upgrades") &&
 		!buildPrompt.includes("harness-upgrades") &&
