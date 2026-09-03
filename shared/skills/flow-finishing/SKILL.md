@@ -12,12 +12,12 @@ description: Use when implementation is complete and reviewed and the branch mus
 2. Spec file exists? Compare the final diff against it; update the
    spec to what was actually built, commit it (`docs:`). A deliberate
    divergence gets one sentence of reason.
-3. Measure the change: `git diff <base>...<branch> --stat`. More
+3. Confirm the base branch (usually main). Unsure? Ask: "This branch
+   split from <guess> - correct?".
+4. Measure the change: `git diff <base>...<branch> --stat`. More
    than 400 changed lines: say so. Add a fourth menu option: split
    into smaller branches first.
-4. Confirm the base branch (usually main). Unsure? Ask: "This branch
-   split from <guess> - correct?".
-5. Present exactly these options and wait for the answer:
+5. Present these options and wait for the answer:
 
    1. Merge back to <base> locally
    2. Push and create a Pull Request

@@ -10,8 +10,9 @@ implement and review; you dispatch, judge, and track progress.
 
 If the user asks for direct execution instead (no subagents, ceremony
 scaled to a small task), follow their choice: implement each task
-yourself under flow-tdd, then still dispatch ONE reviewer over the whole
-branch before flow-finishing (the dual-review step below applies).
+yourself under flow-tdd, then still run the whole-branch review before
+flow-finishing - the After the last task section applies unchanged, so
+a high-risk branch may take dual review, otherwise ONE reviewer.
 Direct mode drops per-task review, not all review. Build and lint
 gates are not a review - they say nothing about spec compliance or
 design. Commit per delivered behavior unit: one purpose per commit,
@@ -77,9 +78,13 @@ tests with the code they verify, never by file type.
    Suggest dual review: TWO of your strongest reviewers in parallel,
    same prompt, blind to each other; merge and deduplicate. Declined or
    not high-risk: ONE reviewer. Fix rounds: ONE reviewer, never loop.
-2. Dispatch the final whole-branch review on your strongest model:
-   same prompt over MERGE_BASE..HEAD, plus the recorded Minor findings
-   for triage.
+2. Dispatch the final whole-branch review on your strongest model.
+   The prompt: "Review commits MERGE_BASE..HEAD (run
+   `git diff MERGE_BASE..HEAD`) against the whole plan: <every task's
+   text + global constraints>. Check BOTH: (1) spec compliance; (2)
+   code quality. Report APPROVED, or findings as
+   Critical/Important/Minor with file:line." Append the recorded
+   Minor findings for triage.
 3. One fix dispatch for all findings, one re-review. Residual findings
    go to the user.
 4. Read flow-finishing and follow it.

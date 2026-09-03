@@ -15,15 +15,18 @@ cheaper model, or when this session must stay clean for review.
 ## Phase 1 - hand over
 
 1. Read flow-workspace and follow it. Recommend the worktree here: it
-   frees this checkout while the labor session runs. Record the base
-   commit: `git rev-parse HEAD`.
+   frees this checkout while the labor session runs. Name the branch
+   after the spec topic - recovery below depends on that. Record the
+   base commit: `git rev-parse HEAD`.
 2. Append `docs/reports/` to the repository exclude file if missing:
 
        echo 'docs/reports/' >> "$(git rev-parse --git-common-dir)/info/exclude"
 
    Local and uncommitted; the report is temporary, so never use
    `.gitignore`. Use that path, not a literal `.git/` one - inside a
-   worktree the literal path fails.
+   worktree the literal path fails. (flow-auditing-codebases asks
+   before this same write - its contract allows only the report;
+   this skill owns its workspace.)
 3. Print the starter prompt below as chat text. Never write it to a file.
 4. End by stating four facts: workspace path, branch name, base commit,
    report path. Lost them later? The topic name gives the branch and the
@@ -43,9 +46,8 @@ topic name as the spec and the plan.
 
     Invoke flow-using-skills natively and follow it - skip the load if
     your session already injected its bootstrap; never load it twice.
-    No plan
-    yet? Read flow-writing-plans, write the plan, get the user's
-    approval. Then read flow-executing-plans and flow-tdd, and
+    No plan yet? Read flow-writing-plans, write the plan, get the
+    user's approval. Then read flow-executing-plans and flow-tdd, and
     implement the plan task by task.
     Do NOT merge, push, open a pull request, run flow-finishing, hand
     this work on again, or delete the report. Integration belongs to the

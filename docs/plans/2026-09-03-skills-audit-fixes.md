@@ -59,16 +59,16 @@
 
 **Files:** shared/skills/flow-executing-plans/SKILL.md, shared/skills/flow-finishing/SKILL.md, shared/skills/flow-handover/SKILL.md
 
-- [ ] executing-plans, direct-mode paragraph: replace "then still dispatch ONE reviewer over the whole branch before flow-finishing (the dual-review step below applies)." with "then still run the whole-branch review before flow-finishing - the After the last task section applies unchanged, so a high-risk branch may take dual review, otherwise ONE reviewer."
-- [ ] executing-plans, After the last task step 2: replace "same prompt over MERGE_BASE..HEAD, plus the recorded Minor findings for triage." with:
+- [x] executing-plans, direct-mode paragraph: replace "then still dispatch ONE reviewer over the whole branch before flow-finishing (the dual-review step below applies)." with "then still run the whole-branch review before flow-finishing - the After the last task section applies unchanged, so a high-risk branch may take dual review, otherwise ONE reviewer."
+- [x] executing-plans, After the last task step 2: replace "same prompt over MERGE_BASE..HEAD, plus the recorded Minor findings for triage." with:
   "The prompt: "Review commits MERGE_BASE..HEAD (run `git diff MERGE_BASE..HEAD`) against the whole plan: <every task's text + global constraints>. Check BOTH: (1) spec compliance; (2) code quality. Report APPROVED, or findings as Critical/Important/Minor with file:line." Append the recorded Minor findings for triage."
-- [ ] finishing: swap steps 3 and 4 so "Confirm the base branch (usually main). Unsure? Ask…" comes before "Measure the change: `git diff <base>...<branch> --stat`…". Renumber nothing else.
-- [ ] finishing step 5: "Present exactly these options" becomes "Present these options".
-- [ ] handover step 1: after "…frees this checkout while the labor session runs.", insert "Name the branch after the spec topic - recovery below depends on that."
-- [ ] handover step 2: append to the exclude-file paragraph: "(flow-auditing-codebases asks before this same write - its contract allows only the report; this skill owns its workspace.)"
-- [ ] handover starter prompt: re-flow the orphaned "No plan / yet?" wrap into "No plan yet? Read flow-writing-plans, write the plan, get the user's approval." across clean lines. No content change.
-- [ ] Verify: all three files ≤ 120 lines; "dual review", "not all review", "400 changed lines", "Invoke flow-using-skills natively" all still present.
-- [ ] Commit: `git commit -am "fix(flow): base-first finishing, direct-mode review wording, handover naming rule"`
+- [x] finishing: swap steps 3 and 4 so "Confirm the base branch (usually main). Unsure? Ask…" comes before "Measure the change: `git diff <base>...<branch> --stat`…". Renumber nothing else.
+- [x] finishing step 5: "Present exactly these options" becomes "Present these options".
+- [x] handover step 1: after "…frees this checkout while the labor session runs.", insert "Name the branch after the spec topic - recovery below depends on that."
+- [x] handover step 2: append to the exclude-file paragraph: "(flow-auditing-codebases asks before this same write - its contract allows only the report; this skill owns its workspace.)"
+- [x] handover starter prompt: re-flow the orphaned "No plan / yet?" wrap into "No plan yet? Read flow-writing-plans, write the plan, get the user's approval." across clean lines. No content change.
+- [x] Verify: all three files ≤ 120 lines; "dual review", "not all review", "400 changed lines", "Invoke flow-using-skills natively" all still present.
+- [x] Commit: `git commit -am "fix(flow): base-first finishing, direct-mode review wording, handover naming rule"`
 
 ### Task 5: PR skills and build prompt — routing guards, taxonomy, shell-block clause
 
