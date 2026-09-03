@@ -20,13 +20,13 @@
 
 - [x] Append to the docs-locations paragraph (ends "…is a tool label, not a content kind."):
   " One exception: an epic run under flow-ldd keeps its story specs in the epic's ledger directory (`docs/<domain>/`), beside the decisions that cite them."
-- [ ] Replace the paragraph "Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks." with:
+- [x] Replace the paragraph "Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks." with:
   "Calibrate ceremony to one ladder, everywhere: a trivial mechanical edit (about ten lines, no design decision) is a direct edit plus fresh verification; small work (under about thirty lines, no real logic) is test-first implementation with no plan document; thirty lines or more, or any real logic, takes the full flow — spec, plan, then implementer and reviewer subagents, with both reviews (spec compliance, then quality) on every delegated task. Handoff and session prompts embed this ladder."
-- [ ] Delete the paragraph "When delegating a task to a subagent, run both reviews (spec, then quality) per task — do not skip on "trivial" tasks. But scale the ceremony to the task: …" (its surviving content now lives in the ladder). The subagent-hearsay paragraph between the two stays.
-- [ ] Replace the Forgejo bullet "- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, …" with:
+- [x] Delete the paragraph "When delegating a task to a subagent, run both reviews (spec, then quality) per task — do not skip on "trivial" tasks. But scale the ceremony to the task: …" (its surviving content now lives in the ladder). The subagent-hearsay paragraph between the two stays.
+- [x] Replace the Forgejo bullet "- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, …" with:
   "- Forge mechanics on `git.fiatcode.dev` (PR status/open/checkout/merge, issues, releases, CI status, notifications) → use the `forgejo` skill, which wraps the `tea` CLI. Judgment work goes to the flow pair instead: forming a review verdict is `flow-reviewing-prs`; triaging feedback on the user's own pull request is `flow-receiving-pr-reviews`. Auth is a dedicated scoped token registered in `tea` (one-time). GitHub repos still use `gh`."
-- [ ] Verify: `grep -c "Never drop planning" shared/agents/GLOBAL.md` prints 0; `grep -c "flow-reviewing-prs" shared/agents/GLOBAL.md` prints 1.
-- [ ] Commit: `git commit -am "docs(doctrine): one ceremony ladder, ldd spec carve-out, forgejo routing split"`
+- [x] Verify: `grep -c "Never drop planning" shared/agents/GLOBAL.md` prints 0; `grep -c "flow-reviewing-prs" shared/agents/GLOBAL.md` prints 1.
+- [x] Commit: `git commit -am "docs(doctrine): one ceremony ladder, ldd spec carve-out, forgejo routing split"`
 
 ### Task 2: flow-using-skills — mailbox row, gate clause, write grant
 
@@ -45,15 +45,15 @@
 
 **Files:** shared/skills/flow-brainstorming/SKILL.md
 
-- [ ] Replace step 2 with:
+- [x] Replace step 2 with:
   "2. Open with an opinionated read: your reading of the intent, the forks
      it implies, and a recommendation - in prose. Then converge with
      clarifying questions ONE at a time, structured multiple-choice where
      the fork is enumerable. Cover purpose, constraints, success criteria."
-- [ ] Step 6: drop " and commit it" — becomes "On approval, write the spec to `docs/specs/YYYY-MM-DD-<topic>-design.md`."
-- [ ] Step 8: becomes "Ask the user to review the spec file. Wait for approval, then commit it."
-- [ ] Verify: `wc -l` ≤ 120; "ONE at a time" and "docs/specs/" present.
-- [ ] Commit: `git commit -am "fix(flow-brainstorming): opinionated read first, review the spec before committing"`
+- [x] Step 6: drop " and commit it" — becomes "On approval, write the spec to `docs/specs/YYYY-MM-DD-<topic>-design.md`."
+- [x] Step 8: becomes "Ask the user to review the spec file. Wait for approval, then commit it."
+- [x] Verify: `wc -l` ≤ 120; "ONE at a time" and "docs/specs/" present.
+- [x] Commit: `git commit -am "fix(flow-brainstorming): opinionated read first, review the spec before committing"`
 
 ### Task 4: executing-plans, finishing, handover — ordering and wording
 
