@@ -182,6 +182,21 @@ Neither `flow-reviewing-prs` nor `flow-receiving-pr-reviews` currently names
 the `forgejo` skill; each gains one scope-guard line pointing at it for
 mechanics-only asks on git.fiatcode.dev.
 
+## Second sweep (as built)
+
+A fresh-eyes re-audit after the fixes above found a second, smaller round,
+shipped on `skills-audit-fixes-2`: the author-operations reference realigned
+with its SKILL (resolve set; the Forgejo no-resolution claim corrected to
+per-comment resolution via `tea pr resolve`; `reviewer_login` derived from
+the review records instead of appearing unset); the receiving skill's
+re-anchor marks declared terminal beside the four dispositions; memory-gc's
+touch-set and never-list now both carry the placement-move exception; the
+find-todo, recall-memory, flow-mailbox, flow-handover, flow-using-skills,
+flow-auditing-codebases, and ledger-skeleton wording defects fixed; and the
+doctrine ladder clarified ("one reviewer may carry both"). Out of scope, by
+decision: frontend-design's duplicated font ban (upstream text) and
+blog-post's hardcoded site paths (deliberate).
+
 ## Preconditions
 
 The working tree already carries uncommitted changes to
