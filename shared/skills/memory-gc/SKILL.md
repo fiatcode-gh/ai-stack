@@ -212,6 +212,7 @@ passes, `memory-update`'s dedupe-on-write is the day-to-day defense.
   text.
 - Don't split a deliberate rule + counter-rule pair into a "cleaner" single
   rule that loses the tension — flag, ask.
-- Don't touch journals or non-memory pages — that's `retrofit`'s turf.
+- Don't touch journals or non-memory pages — that's `retrofit`'s turf. The
+  one exception: the destination page of an approved placement move.
 - Don't add new memories mid-pass — hand off to `memory-update`.
 - Don't commit or sync the graph.
