@@ -65,12 +65,14 @@ source files.
 
 ## One directory per epic, flat inside
 
-Every artifact the epic produces lives in that one directory. **No per-story
-subdirectories** — a handoff often bundles several stories onto one branch, so a
-story-shaped tree would have to split a build prompt that is deliberately single,
-or duplicate it. `handoff/<unit>/` is a directory, but it is unit-shaped, not
-story-shaped, so it splits nothing; its files are single-writer per side, which
-is why it cannot be flattened into prefixed filenames.
+Every artifact the epic produces lives in that one directory, as a flat file.
+The only subdirectories are the unit mailboxes, shared-mode `decisions/`, and
+`adr/`. **No per-story subdirectories** — a handoff often bundles several stories
+onto one branch, so a story-shaped tree would have to split a build prompt that
+is deliberately single, or duplicate it. `handoff/<unit>/` is a directory, but it
+is unit-shaped, not story-shaped, so it splits nothing; its files are
+single-writer per side, which is why it cannot be flattened into prefixed
+filenames.
 
 Grouping comes from the filename instead. **Prefix is the unit, suffix is the
 artifact type**, so a flat listing sorts every unit's files together:

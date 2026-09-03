@@ -20,7 +20,9 @@ cheaper model, or when this session must stay clean for review.
    base commit: `git rev-parse HEAD`.
 2. Append `docs/reports/` to the repository exclude file if missing:
 
-       echo 'docs/reports/' >> "$(git rev-parse --git-common-dir)/info/exclude"
+       exclude="$(git rev-parse --git-common-dir)/info/exclude"
+       grep -qxF 'docs/reports/' "$exclude" 2>/dev/null ||
+         echo 'docs/reports/' >> "$exclude"
 
    Local and uncommitted; the report is temporary, so never use
    `.gitignore`. Use that path, not a literal `.git/` one - inside a

@@ -21,11 +21,10 @@ mechanics for you — `init`, `append`, `check`, `wait`, `watch`. It is
 not on `PATH`: resolve its absolute path once, before your first entry,
 and use it for every write and every freshness check — it has no read
 command, so reading a mailbox file stays yours. The protocol's prose is
-the wire
-format the tool produces and the rules for reading it — there is no
-by-hand write path, so if you cannot reach the tool, stop and say so
-rather than improvising a channel. A dispatcher states that path in its
-dispatch note, so the worker never hunts for it.
+the wire format the tool produces and the rules for reading it — there
+is no by-hand write path, so if you cannot reach the tool, stop and say
+so rather than improvising a channel. A dispatcher states that path in
+its dispatch note, so the worker never hunts for it.
 
 ## The shape
 

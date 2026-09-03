@@ -101,9 +101,9 @@ verified.
 ## 5. Write the report
 
 Path: docs/reports/YYYY-MM-DD-audit-<slug>.md in the audited repository
-(slug = repository name, or repo-scope when scoped). If docs/reports/ is
-not git-excluded, ask the user before touching any exclude file — the
-report stays the audit's only write.
+(slug = repository name, or `<repo>-<scope>` when scoped). If
+docs/reports/ is not git-excluded, ask the user before touching any
+exclude file — the report stays the audit's only write.
 
 Sections: header (repository, head hash, working-tree state verbatim,
 date, scope, lens provenance); executive summary with the rating; packet

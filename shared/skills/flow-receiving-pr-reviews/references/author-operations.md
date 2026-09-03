@@ -108,7 +108,8 @@ reply.
 ## Replying
 
 GitHub has a per-thread reply and a resolution mutation. Reply first, then
-resolve only threads that were fixed, accepted as disproved, or obsolete.
+resolve only threads that were fixed, accepted as disproved, already addressed,
+or obsolete — never a clarification or deferred thread.
 
 ```bash
 gh api graphql -f threadId="$thread_id" -f body="$reply_body" \
@@ -123,14 +124,22 @@ gh api graphql -f threadId="$thread_id" \
       thread { id isResolved }
     }
   }'
+reviewer_login=$(jq -r --arg me "$account" \
+  '[.[] | select(.user.login != $me)] | last | .user.login' \
+  "$packet_dir/pull-reviews.json")
 gh pr edit "$number" --add-reviewer "$reviewer_login"
 ```
 
-Forgejo has no per-thread reply and no resolution endpoint, because a review
-comment carries no thread identifier. Post one consolidated comment that walks
-the findings by `file:line`, then re-request review.
+Forgejo has no per-thread reply and no thread identifier. Resolution exists
+only per individual review comment — `tea pr resolve <comment-id>` — which
+cannot mark a whole discussion the way a GitHub thread resolution can, so the
+consolidated comment carries the state. Post one consolidated comment that
+walks the findings by `file:line`, then re-request review.
 
 ```bash
+reviewer_login=$(jq -r --arg me "$account" \
+  '[.[] | select(.user.login != $me)] | last | .user.login' \
+  "$packet_dir/reviews.json")
 jq -n --rawfile body "$packet_dir/response.md" '{body:$body}' \
   > "$packet_dir/response.json"
 tea api -X POST "/repos/{owner}/{repo}/issues/$number/comments" \

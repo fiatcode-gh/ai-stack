@@ -63,8 +63,9 @@ decomposition, layout, taste. Authority settles it. Comply with a maintainer by
 default, noting real cost once and without argument. A bot's judgment call
 carries no authority.
 
-Assign one disposition: **fix**, **disproved**, **deferred** with a named
-destination, or **needs clarification**. Coupled findings that cannot be
+The step 2 marks already addressed and obsolete are themselves terminal. Every
+other finding takes one disposition: **fix**, **disproved**, **deferred** with a
+named destination, or **needs clarification**. Coupled findings that cannot be
 understood separately block together; never implement half a set.
 
 Show the full list with evidence and wait. This is the first gate.

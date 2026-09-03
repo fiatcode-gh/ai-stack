@@ -51,9 +51,10 @@ clarifying questions. If a skill might apply, read it and follow it.
 - Direct instructions from the user override skills.
 - A skill step that mandates subagent dispatch is user-requested by
   that mandate. Dispatch read-only reviewers, lenses, and researchers
-  without a separate ask; work that writes still needs the user - and
-  a user-approved plan, or a direct instruction to execute one, is
-  that authorization for the write dispatches its execution defines.
+  without a separate ask; work that writes still needs the user.
+  Approving a plan - or directly ordering it executed - authorizes the
+  write dispatches that executing it requires; every other write
+  dispatch still needs the user.
 - A skill step skipped or degraded by a higher-priority instruction is
   restated in every round's report, with what covered it instead.
   Disclosing once is not disclosure.
