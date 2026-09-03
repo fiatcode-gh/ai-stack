@@ -17,7 +17,7 @@ anchors for whole-tree ones.
   the user's own pending changes stay in the implementation workflow.
 - Target defaults to the current repository. A named path or named areas
   shrink the scope. Ambiguous target: ask, never guess.
-- Docs layouts vary in the wild (docs/superpowers/, leftover docs/flow/,
+- Docs layouts vary in the wild (leftover directories from other tools,
   or nothing). Treat what exists as evidence; assume nothing.
 
 ## Read-only rules
@@ -115,6 +115,6 @@ table (every Important and Minor maps to fix via flow, backlog entry, or
 watch); dispatch log (one line per specialist).
 
 Write the file, then present the executive summary and path. No approval
-gate: nothing leaves the machine. Afterwards offer both, never auto-run:
-persist follow-ups to the weft graph backlog, and invoke journal-update
-with the finding counts — its own approval gate covers wording.
+gate: nothing leaves the machine. Where available, offer both, never
+auto-run: persist follow-ups to the weft graph backlog, and invoke
+journal-update with the finding counts — its own approval gate covers wording.

@@ -13,6 +13,7 @@ Review as a reviewer. Never modify the contributor's branch.
   the implementation workflow.
 - "Fetch/receive/check the review on our pull request" means forge-status
   retrieval, not this code-review workflow. Read flow-receiving-pr-reviews.
+- Mechanics-only asks (merge, status, a decided approve): the forgejo skill.
 - Detect GitHub or Forgejo from the remote. Unsupported or ambiguous: stop.
 
 ## Hard gates
@@ -112,8 +113,7 @@ post nothing and restart against the new head. Validate every inline anchor,
 then use the detected forge's batched review endpoint.
 
 Partial write: report exactly what posted and never retry blindly. Success:
-report the review URL, invoke `journal-update` with head/action/blocker/follow-up
-counts — its own approval gate covers the journal wording and never blocks the
-finished review or the next pull request — then remove the worktree and ref. On
-any pre-publication stop, clean up too; report the retained path or ref if
-cleanup fails.
+report the review URL; invoke `journal-update` (where available) with the
+head/action/blocker/follow-up counts — its own gate covers the wording and
+never blocks the finished review — then remove the worktree and ref. On any
+pre-publication stop, clean up too; report the retained path or ref if cleanup fails.

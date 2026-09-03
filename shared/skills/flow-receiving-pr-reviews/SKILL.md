@@ -13,6 +13,8 @@ You are the author. A reviewer's finding is a claim, not a verdict.
   flow-reviewing-prs instead.
 - Feedback on a local branch with no pull request stays in the implementation
   workflow.
+- Mechanics-only forge asks (merge, re-request, status) belong to the
+  forgejo skill; this workflow triages and answers the feedback itself.
 - Detect GitHub or Forgejo from the remote. Unsupported or ambiguous: stop.
 
 ## Hard gates
@@ -81,10 +83,10 @@ that carries it. Replies are short plain prose, with no bold-heavy formatting
 and no multi-option menus. A disproof states its evidence, never a verdict on
 the reviewer.
 
-GitHub replies once per thread, then resolves only threads that were fixed,
-accepted as disproved, or obsolete — never a clarification thread. Forgejo posts
-one consolidated comment walking the findings by `file:line`. Both re-request
-review afterwards.
+GitHub replies once per thread, then resolves the threads whose finding was
+fixed, accepted as disproved, already addressed, or obsolete — never a
+clarification or deferred thread. Forgejo posts one consolidated comment
+walking the findings by `file:line`. Both re-request review afterwards.
 
 Show the exact reply text, the resolve set, and the re-request target, then
 wait. This is the second gate. Declined: post nothing and report what is unsent.

@@ -175,11 +175,14 @@ order, wake-disposition and restart-first rules, its boundary liveness duty,
 and its closing rule (stop restarting and let the final instance expire — a
 kill claim needs the kill's confirmed result).
 
-**The prompt carries commands, never shell blocks.** The protocol has no
-by-hand write path, and a prompt must not reinvent one: a build session that
-meets a copy-ready `timeout ... sh -c '...'` block runs the block, because a
-fence is the strongest thing on a page — one did, with the tool's own line
-sitting further down the same prompt. Name the command for every mechanic.
+**The prompt carries commands, never shell blocks.** Allowed, and required
+verbatim: the shipped tool's own command lines, with the absolute path you
+resolved. Banned: any copy-ready compound shell — a `timeout ... sh -c '...'`
+wrapper, a heredoc, a redirection — that reinvents a mechanic the tool owns.
+The protocol has no by-hand write path, and a prompt must not reinvent one:
+a build session that meets such a block runs the block, because a fence is
+the strongest thing on a page — one did, with the tool's own line sitting
+further down the same prompt. Name the tool's command for every mechanic.
 If the worker cannot reach the tool, its instruction is to stop and say so.
 
 **Place the watch block before the spec section.** The block orders itself

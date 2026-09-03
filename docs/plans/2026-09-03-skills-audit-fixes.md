@@ -74,16 +74,16 @@
 
 **Files:** shared/skills/flow-reviewing-prs/SKILL.md, shared/skills/flow-receiving-pr-reviews/SKILL.md, shared/skills/flow-auditing-codebases/SKILL.md, shared/skills/flow-ldd/references/build-prompt.md
 
-- [ ] reviewing-prs scope guard, add bullet: "- Mechanics-only asks on git.fiatcode.dev (status, checkout, merge, an approve the user already decided) belong to the forgejo skill."
-- [ ] reviewing-prs step 5: tighten the success sentence to fit the cap: "Success: report the review URL; invoke `journal-update` (where available) with head/action/blocker/follow-up counts — its approval gate covers the wording, never blocking the review — then remove the worktree and ref." File must end ≤ 120 lines; reflow this paragraph to absorb the added guard bullet.
-- [ ] receiving-pr-reviews scope guard, add bullet: "- Mechanics-only forge asks on git.fiatcode.dev (merge, re-request, status) belong to the forgejo skill; this workflow triages and answers the feedback itself."
-- [ ] receiving-pr-reviews step 5: replace "then resolves only threads that were fixed, accepted as disproved, or obsolete — never a clarification thread." with "then resolves the threads whose finding was fixed, accepted as disproved, already addressed, or obsolete — never a clarification or deferred thread."
-- [ ] auditing-codebases scope guard: "(docs/superpowers/, leftover docs/flow/, or nothing)" becomes "(leftover directories from other tools, or nothing)".
-- [ ] auditing-codebases closing paragraph: "Afterwards offer both, never auto-run:" becomes "Where available, offer both, never auto-run:". Net line count must not grow — the file is exactly at the cap.
-- [ ] build-prompt.md: replace the shell-blocks paragraph with:
+- [x] reviewing-prs scope guard, add bullet: "- Mechanics-only asks on git.fiatcode.dev (status, checkout, merge, an approve the user already decided) belong to the forgejo skill."
+- [x] reviewing-prs step 5: tighten the success sentence to fit the cap: "Success: report the review URL; invoke `journal-update` (where available) with head/action/blocker/follow-up counts — its approval gate covers the wording, never blocking the review — then remove the worktree and ref." File must end ≤ 120 lines; reflow this paragraph to absorb the added guard bullet.
+- [x] receiving-pr-reviews scope guard, add bullet: "- Mechanics-only forge asks on git.fiatcode.dev (merge, re-request, status) belong to the forgejo skill; this workflow triages and answers the feedback itself."
+- [x] receiving-pr-reviews step 5: replace "then resolves only threads that were fixed, accepted as disproved, or obsolete — never a clarification thread." with "then resolves the threads whose finding was fixed, accepted as disproved, already addressed, or obsolete — never a clarification or deferred thread."
+- [x] auditing-codebases scope guard: "(docs/superpowers/, leftover docs/flow/, or nothing)" becomes "(leftover directories from other tools, or nothing)".
+- [x] auditing-codebases closing paragraph: "Afterwards offer both, never auto-run:" becomes "Where available, offer both, never auto-run:". Net line count must not grow — the file is exactly at the cap.
+- [x] build-prompt.md: replace the shell-blocks paragraph with:
   "**The prompt carries commands, never shell blocks.** Allowed, and required verbatim: the shipped tool's own command lines, with the absolute path you resolved. Banned: any copy-ready compound shell — a `timeout ... sh -c '...'` wrapper, a heredoc, a redirection — that reinvents a mechanic the tool owns. The protocol has no by-hand write path, and a prompt must not reinvent one: a build session that meets such a block runs the block, because a fence is the strongest thing on a page — one did, with the tool's own line sitting further down the same prompt. Name the tool's command for every mechanic. If the worker cannot reach the tool, its instruction is to stop and say so." (Re-wrap to the file's column width.)
-- [ ] Verify: the three SKILL.md files ≤ 120 lines each; "journal-update" present in both reviewing and auditing; "carries commands, never shell blocks" present in build-prompt.md; `node tests/flow-ldd.test.mjs` passes.
-- [ ] Commit: `git commit -am "fix(flow): forge-mechanics guards, resolve-set taxonomy, build-prompt shell-block clause"`
+- [x] Verify: the three SKILL.md files ≤ 120 lines each; "journal-update" present in both reviewing and auditing; "carries commands, never shell blocks" present in build-prompt.md; `node tests/flow-ldd.test.mjs` passes.
+- [x] Commit: `git commit -am "fix(flow): forge-mechanics guards, resolve-set taxonomy, build-prompt shell-block clause"`
 
 ### Task 6: weft — shell-neutral setup, DOING, grep -rl, portable injector path
 
