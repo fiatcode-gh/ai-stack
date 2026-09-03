@@ -116,4 +116,4 @@ Partial write: report exactly what posted and never retry blindly. Success:
 report the review URL; invoke `journal-update` (where available) with the
 head/action/blocker/follow-up counts — its own gate covers the wording and
 never blocks the finished review — then remove the worktree and ref. On any
-pre-publication stop, clean up too; report the retained path or ref if cleanup fails.
+pre-publication stop, clean up too; report what cleanup fails to remove.

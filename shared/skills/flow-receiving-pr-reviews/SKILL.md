@@ -13,8 +13,9 @@ You are the author. A reviewer's finding is a claim, not a verdict.
   flow-reviewing-prs instead.
 - Feedback on a local branch with no pull request stays in the implementation
   workflow.
-- Mechanics-only forge asks (merge, re-request, status) belong to the
-  forgejo skill; this workflow triages and answers the feedback itself.
+- Mechanics-only forge asks on git.fiatcode.dev (merge, re-request, status)
+  belong to the forgejo skill; this workflow triages and answers the
+  feedback itself.
 - Detect GitHub or Forgejo from the remote. Unsupported or ambiguous: stop.
 
 ## Hard gates

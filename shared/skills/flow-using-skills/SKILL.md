@@ -44,8 +44,8 @@ clarifying questions. If a skill might apply, read it and follow it.
   lines). Make the edit directly in this session. This gate skips the
   whole flow; a workflow above it may separately drop just the plan
   document for small work. Before claiming done, read flow-verification
-  and prove the edit with fresh evidence - the
-  edit tool's success line is not proof. If you are unsure whether it is
+  and prove the edit with fresh evidence - the edit tool's success line
+  is not proof. If you are unsure whether it is
   trivial, it is not - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
