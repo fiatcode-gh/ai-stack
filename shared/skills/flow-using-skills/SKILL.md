@@ -26,6 +26,7 @@ clarifying questions. If a skill might apply, read it and follow it.
 | flow-workspace            | Implementation is about to start and no branch or worktree exists yet     |
 | flow-executing-plans      | An approved plan exists and you must implement it                         |
 | flow-handover             | The labor work runs in a separate session, or that session reported back  |
+| flow-mailbox              | Two sessions must converse durably through files, or a skill names the mailbox |
 | flow-tdd                  | You (or a subagent) are about to write implementation code                |
 | flow-debugging            | A bug, test failure, or unexpected behavior appears                       |
 | flow-verification         | You are about to claim work is done, fixed, or passing                    |
@@ -40,15 +41,19 @@ clarifying questions. If a skill might apply, read it and follow it.
 - Process order: design, then plan, then execute. Never skip ahead to code.
 - Exception - trivial change: a mechanical edit with no design decision
   (typo, rename, config value, dependency bump, one-file fix under ~10
-  lines). Make the edit directly in this session. Before claiming done,
-  read flow-verification and prove the edit with fresh evidence - the
+  lines). Make the edit directly in this session. This gate skips the
+  whole flow; a workflow above it may separately drop just the plan
+  document for small work. Before claiming done, read flow-verification
+  and prove the edit with fresh evidence - the
   edit tool's success line is not proof. If you are unsure whether it is
   trivial, it is not - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
 - A skill step that mandates subagent dispatch is user-requested by
   that mandate. Dispatch read-only reviewers, lenses, and researchers
-  without a separate ask; work that writes still needs the user.
+  without a separate ask; work that writes still needs the user - and
+  a user-approved plan, or a direct instruction to execute one, is
+  that authorization for the write dispatches its execution defines.
 - A skill step skipped or degraded by a higher-priority instruction is
   restated in every round's report, with what covered it instead.
   Disclosing once is not disclosure.

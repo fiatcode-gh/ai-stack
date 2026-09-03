@@ -18,7 +18,7 @@
 
 **Files:** shared/agents/GLOBAL.md
 
-- [ ] Append to the docs-locations paragraph (ends "…is a tool label, not a content kind."):
+- [x] Append to the docs-locations paragraph (ends "…is a tool label, not a content kind."):
   " One exception: an epic run under flow-ldd keeps its story specs in the epic's ledger directory (`docs/<domain>/`), beside the decisions that cite them."
 - [ ] Replace the paragraph "Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks." with:
   "Calibrate ceremony to one ladder, everywhere: a trivial mechanical edit (about ten lines, no design decision) is a direct edit plus fresh verification; small work (under about thirty lines, no real logic) is test-first implementation with no plan document; thirty lines or more, or any real logic, takes the full flow — spec, plan, then implementer and reviewer subagents, with both reviews (spec compliance, then quality) on every delegated task. Handoff and session prompts embed this ladder."
@@ -32,14 +32,14 @@
 
 **Files:** shared/skills/flow-using-skills/SKILL.md
 
-- [ ] Insert a table row after the flow-handover row:
+- [x] Insert a table row after the flow-handover row:
   `| flow-mailbox              | Two sessions must converse durably through files, or a skill names the mailbox |`
-- [ ] In the trivial-change bullet, after "Make the edit directly in this session.", insert:
+- [x] In the trivial-change bullet, after "Make the edit directly in this session.", insert:
   "This gate skips the whole flow; a workflow above it may separately drop just the plan document for small work."
-- [ ] Replace the dispatch-rule bullet's ending "; work that writes still needs the user." with:
+- [x] Replace the dispatch-rule bullet's ending "; work that writes still needs the user." with:
   "; work that writes still needs the user - and a user-approved plan, or a direct instruction to execute one, is that authorization for the write dispatches its execution defines."
-- [ ] Verify: `wc -l` ≤ 120; `grep -c "flow-mailbox" SKILL.md` ≥ 1; the two pinned phrases still present; no "fallback".
-- [ ] Commit: `git commit -am "fix(flow-using-skills): mailbox row, trivial-gate scope, plan-approval write grant"`
+- [x] Verify: `wc -l` ≤ 120; `grep -c "flow-mailbox" SKILL.md` ≥ 1; the two pinned phrases still present; no "fallback".
+- [x] Commit: `git commit -am "fix(flow-using-skills): mailbox row, trivial-gate scope, plan-approval write grant"`
 
 ### Task 3: flow-brainstorming — read first, review before commit
 
