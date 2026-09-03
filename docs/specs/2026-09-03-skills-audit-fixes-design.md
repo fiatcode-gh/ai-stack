@@ -115,9 +115,10 @@ edit lands everywhere at once; no sync step.
   - Scope guard (line 21): drop the `docs/superpowers/` example; keep the
     point that docs layouts vary ("leftover docs directories from other
     tools, or nothing").
-  - Report step (lines 103-105): add the half-sentence rationale — the audit
-    asks before touching an exclude file because its contract allows exactly
-    one write, the report.
+  - Report step: as built, the exclude-policy rationale landed in
+    flow-handover as a contrast note instead — the audit file sits exactly at
+    its 120-line test cap, and its existing "the report stays the audit's
+    only write" sentence already carries the reason locally.
   - Closing step (lines 118-120): same "when the skill is available" guard on
     journal-update as flow-reviewing-prs.
 - **`flow-ldd/references/build-prompt.md`**
@@ -172,7 +173,10 @@ edit lands everywhere at once; no sync step.
   here only when the user already decided the verdict. Mirror the same
   boundary in the frontmatter description (drop "check the review on my PR"
   from the trigger phrasings; add the already-decided qualifier to the
-  review/approve/reject row).
+  review/approve/reject row). As built, "fetch a review or CI status" also
+  became "fetch CI status" in the trigger list — one step beyond the letter
+  of this spec, because "fetch a review" is the synonym trigger the flow
+  pair now owns.
 
 Neither `flow-reviewing-prs` nor `flow-receiving-pr-reviews` currently names
 the `forgejo` skill; each gains one scope-guard line pointing at it for
