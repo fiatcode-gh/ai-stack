@@ -1,6 +1,6 @@
 ---
 name: forgejo
-description: Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — the gh-equivalent for forge work, wrapping the `tea` CLI. Covers the everyday PR loop (open, read with CI + reviews, checkout, review/approve/reject, merge), issues, review comments, releases, and "what needs my attention". Trigger whenever the user wants to open/read/merge a PR, fetch a review or CI status, list notifications, or file an issue on a git.fiatcode.dev repo — phrasings include "open a PR", "merge this PR", "check the review on my PR", "is CI green", "what needs my attention on Forgejo", "file an issue". Do NOT trigger when the repo's git remote is github.com — that stays `gh`'s job; this skill is Forgejo-only. Not for repo/org admin or CI secrets (migration one-offs).
+description: Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — the gh-equivalent for forge work, wrapping the `tea` CLI. Covers the everyday PR loop (open, read with CI + reviews, checkout, record an approve/reject the user already decided, merge), issues, review comments, releases, and "what needs my attention". Trigger whenever the user wants to open/read/merge a PR, fetch CI status, list notifications, or file an issue on a git.fiatcode.dev repo — phrasings include "open a PR", "merge this PR", "is CI green", "what needs my attention on Forgejo", "file an issue". Do NOT trigger when the repo's git remote is github.com — that stays `gh`'s job; this skill is Forgejo-only. Not for forming a review verdict (flow-reviewing-prs), not for triaging feedback on the user's own PR (flow-receiving-pr-reviews), and not for repo/org admin or CI secrets (migration one-offs).
 ---
 
 # Forgejo — daily driver (`gh`-equivalent for git.fiatcode.dev)
@@ -21,6 +21,11 @@ git remote get-url origin
 - Host is `github.com` → **stop**, use `gh` instead. This skill does not apply.
 - No remote / different host → ask the user which instance they mean, or use
   `tea --repo <owner>/<repo>` explicitly.
+
+This skill is the mechanics layer. Forming a review verdict on a pull
+request is `flow-reviewing-prs`; triaging review feedback on the user's own
+pull request is `flow-receiving-pr-reviews`. `tea pr approve` / `reject`
+run here only when the user has already decided the verdict.
 
 ## Setup (one-time)
 
@@ -51,7 +56,7 @@ below "just work".
 | Open a PR off my branch | `gh pr create` | `tea pr create` |
 | Read a PR (CI + reviews) | `gh pr view` / `checks` | `tea pr <n>` |
 | Check out a PR locally | `gh pr checkout` | `tea pr co <n>` |
-| Review / approve / reject | `gh pr review` | `tea pr approve` / `reject` / `review` |
+| Record a decided verdict | `gh pr review` | `tea pr approve` / `reject` / `review` |
 | Merge | `gh pr merge --squash` | `tea pr merge <n> -s squash` |
 
 Full flags, JSON output, issues, review comments, and releases →

@@ -126,13 +126,13 @@
 
 **Files:** shared/skills/blog-post/SKILL.md, shared/skills/forgejo/SKILL.md
 
-- [ ] blog-post description tail: replace "even if the user hasn't explicitly framed it as a post. Do not trigger for weft journal entries (that's `journal-update`), for one-line fixes, or for work the user hasn't approved as publishable." with "even if the user hasn't explicitly framed it as a post — a proactive trigger means offering a draft, drafting waits for the user's yes, and publishing is always the user's call. Do not trigger for weft journal entries (that's `journal-update`) or for one-line fixes."
-- [ ] forgejo description: drop the phrase ", "check the review on my PR"" from the trigger phrasings; "checkout, review/approve/reject, merge" becomes "checkout, record an approve/reject the user already decided, merge"; extend the do-not-trigger sentence with "Not for forming a review verdict (flow-reviewing-prs) or triaging feedback on the user's own PR (flow-receiving-pr-reviews)," before "Not for repo/org admin…" (merge into one sentence cleanly).
-- [ ] forgejo guard section, append paragraph:
+- [x] blog-post description tail: replace "even if the user hasn't explicitly framed it as a post. Do not trigger for weft journal entries (that's `journal-update`), for one-line fixes, or for work the user hasn't approved as publishable." with "even if the user hasn't explicitly framed it as a post — a proactive trigger means offering a draft, drafting waits for the user's yes, and publishing is always the user's call. Do not trigger for weft journal entries (that's `journal-update`) or for one-line fixes."
+- [x] forgejo description: drop the phrase ", "check the review on my PR"" from the trigger phrasings; "checkout, review/approve/reject, merge" becomes "checkout, record an approve/reject the user already decided, merge"; extend the do-not-trigger sentence with "Not for forming a review verdict (flow-reviewing-prs) or triaging feedback on the user's own PR (flow-receiving-pr-reviews)," before "Not for repo/org admin…" (merge into one sentence cleanly).
+- [x] forgejo guard section, append paragraph:
   "This skill is the mechanics layer. Forming a review verdict on a pull request is `flow-reviewing-prs`; triaging review feedback on the user's own pull request is `flow-receiving-pr-reviews`. `tea pr approve` / `reject` run here only when the user has already decided the verdict."
-- [ ] forgejo everyday-loop table: "| Review / approve / reject |" becomes "| Record a decided verdict |" (commands cell unchanged).
-- [ ] Verify: `grep -c "check the review on my PR" shared/skills/forgejo/SKILL.md` prints 0; `grep -c "hasn't approved as publishable" shared/skills/blog-post/SKILL.md` prints 0.
-- [ ] Commit: `git commit -am "fix(skills): blog-post proactive-offer trigger, forgejo mechanics boundary"`
+- [x] forgejo everyday-loop table: "| Review / approve / reject |" becomes "| Record a decided verdict |" (commands cell unchanged).
+- [x] Verify: `grep -c "check the review on my PR" shared/skills/forgejo/SKILL.md` prints 0; `grep -c "hasn't approved as publishable" shared/skills/blog-post/SKILL.md` prints 0.
+- [x] Commit: `git commit -am "fix(skills): blog-post proactive-offer trigger, forgejo mechanics boundary"`
 
 ### Task 8: Acceptance
 
