@@ -32,13 +32,7 @@ The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any ot
 [ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
 ```
 
-If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
-
-```bash
-echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
-```
-
-Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
+On MISSING, stop and ask the user to configure it — the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path"). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside commands so it expands correctly when concatenated with subpaths.
 
 ## Why this skill is the dangerous one in the memory trio
 
@@ -94,10 +88,12 @@ crept into an injected section. Ask this before the five verdicts:
   go with nothing to move.
 
 Report the injected slice size at the start of every pass, so growth is visible
-before it becomes truncation rather than after:
+before it becomes truncation rather than after. The injector ships beside this
+skill set — `hooks/load-ai-memory.sh`, two levels up from this skill's own
+directory in both the shared checkout and the installed plugin:
 
 ```bash
-sh ~/Development/Projects/fiatcode/ai-stack/shared/hooks/load-ai-memory.sh claude | wc -c
+sh "<this skill's base directory>/../../hooks/load-ai-memory.sh" claude | wc -c
 ```
 
 When a call is genuinely close, leave the bullet injected. A misclassified

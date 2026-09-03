@@ -24,13 +24,7 @@ The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any ot
 [ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
 ```
 
-If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
-
-```bash
-echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
-```
-
-Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
+On MISSING, stop and ask the user to configure it — the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path"). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside commands so it expands correctly when concatenated with subpaths.
 
 ## Graph layout & TODO conventions
 
@@ -43,7 +37,7 @@ ${WEFT_GRAPH}/
 - `TODO ...` — open work the user intends to do.
 - `LATER ...` — open work, lower urgency / less committed.
 - `DONE ...` — completed; *not* a target for this skill, but useful as a "this got handled" signal when grading staleness.
-- `DOING` is not in active use — the graph's TODO workflow uses `TODO`/`DONE` only. If you encounter one, treat it as `TODO`.
+- `DOING` is not in active use — the graph's TODO workflow uses `TODO`/`DONE` only. The search still includes it so a stray one surfaces; report it as a `TODO`.
 
 Markers appear at the start of a bullet's text, after the `- ` dash: `- TODO foo`. They are case-sensitive. Sub-bullets under a TODO carry context (the why, the approach, related links) and should be surfaced *with* their parent so the user can act on it.
 
@@ -65,8 +59,8 @@ When in doubt, ask the user to confirm scope before pulling results — a wrong 
 Run the search in parallel — the graph is small enough that two `rg` passes cost nothing.
 
 ```bash
-# Open TODOs (open = TODO or LATER, not DONE)
-rg --line-number -e '^\s*-\s+(TODO|LATER)\b' "${WEFT_GRAPH}/journals/" "${WEFT_GRAPH}/pages/"
+# Open TODOs (open = TODO, LATER, or a stray DOING — not DONE)
+rg --line-number -e '^\s*-\s+(TODO|LATER|DOING)\b' "${WEFT_GRAPH}/journals/" "${WEFT_GRAPH}/pages/"
 ```
 
 Then filter the matches by topic. For wiki-link topics, prefer exact match on `[[Topic]]` — that's the deliberate, indexed reference. Also accept bare-token mentions in the same bullet text (the user often writes a topic without bracketing when it's the obvious subject), but treat those as weaker evidence — flag them in the output so the user can spot false positives.

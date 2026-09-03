@@ -24,13 +24,7 @@ The weft graph root lives in the shell variable `${WEFT_GRAPH}`. **Before any ot
 [ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
 ```
 
-If that prints `MISSING` (or `${WEFT_GRAPH}` is unset/empty), **stop and ask the user to configure it.** Recommend they pick the graph root (commonly `~/Documents/fiat-codex`) and persist it in their shell rc, then start a fresh session:
-
-```bash
-echo 'export WEFT_GRAPH="$HOME/Documents/fiat-codex"' >> ~/.bashrc   # or ~/.zshrc
-```
-
-Do **not** fall back to a hardcoded default — that is the failure mode this env var exists to prevent. Use `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside any `rg` / `cat` / `ls` / `grep` command in this skill so it expands correctly when concatenated with subpaths.
+On MISSING, stop and ask the user to configure it — the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path"). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` (braces, never bare `$WEFT_GRAPH`) inside commands so it expands correctly when concatenated with subpaths.
 
 ## Why this skill is the dangerous one
 
@@ -250,7 +244,7 @@ On user say-so, apply the changes. Match exactly what was proposed — no silent
 
 After a substantial retrofit (>5 files modified or any new page created), do a quick post-hoc check:
 
-- `grep -l "<old form>" "${WEFT_GRAPH}/pages/" "${WEFT_GRAPH}/journals/"` to confirm no missed mentions of what you renamed.
+- `grep -rl "<old form>" "${WEFT_GRAPH}/pages/" "${WEFT_GRAPH}/journals/"` to confirm no missed mentions of what you renamed.
 - For new pages: confirm the tag prefix (`[[Service]]`, `[[Pattern]]`, etc.) is present.
 - For cleanups: re-read one or two of the rewritten bullets and ask yourself: *does this still sound like the user?* If no, propose the revert.
 

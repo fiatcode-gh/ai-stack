@@ -17,7 +17,7 @@ The job: distill the session, append bullets in the user's voice, create or exte
 [ -n "${WEFT_GRAPH:-}" ] && [ -d "${WEFT_GRAPH}" ] && echo "ok: ${WEFT_GRAPH}" || echo "MISSING"
 ```
 
-On MISSING, stop and ask the user to configure it (`export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in their shell rc). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` with braces inside commands.
+On MISSING, stop and ask the user to configure it — persist commands per shell: `references/conventions.md` ("Graph path"). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` with braces inside commands.
 
 ## Step 1 — recon
 

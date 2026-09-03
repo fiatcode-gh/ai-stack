@@ -89,7 +89,7 @@
 
 **Files:** shared/skills/journal-update/references/conventions.md, shared/skills/journal-update/SKILL.md, shared/skills/find-todo/SKILL.md, shared/skills/memory-update/SKILL.md, shared/skills/memory-gc/SKILL.md, shared/skills/recall-memory/SKILL.md, shared/skills/retrofit/SKILL.md
 
-- [ ] conventions.md, new section after "Git and sync":
+- [x] conventions.md, new section after "Git and sync":
 
   "## Graph path — `WEFT_GRAPH`
 
@@ -99,7 +99,7 @@
   - POSIX shells (bash, zsh): `export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in the shell's rc file
 
   Then have the user start a fresh session so the variable is present."
-- [ ] In find-todo, memory-update, memory-gc, recall-memory, retrofit: replace the whole "Graph path — required env var" section body with:
+- [x] In find-todo, memory-update, memory-gc, recall-memory, retrofit: replace the whole "Graph path — required env var" section body with:
 
   "Before any other step, confirm the graph root is set and exists:
 
@@ -108,19 +108,19 @@
   ```
 
   On MISSING, stop and ask the user to configure it — the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path"). Never fall back to a hardcoded path. Always write `${WEFT_GRAPH}` with braces inside commands."
-- [ ] journal-update Step 0: replace "(`export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in their shell rc)" with "— the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path")".
-- [ ] find-todo DOING bullet: replace "If you encounter one, treat it as `TODO`." with "The search still includes it so a stray one surfaces; report it as a `TODO`."
-- [ ] find-todo search block: comment becomes "# Open TODOs (open = TODO, LATER, or a stray DOING - not DONE)"; pattern becomes `'^\s*-\s+(TODO|LATER|DOING)\b'`.
-- [ ] retrofit Step 5: `grep -l` becomes `grep -rl`.
-- [ ] memory-gc injected-size block: replace the paragraph and command with:
+- [x] journal-update Step 0: replace "(`export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in their shell rc)" with "— the persist command, fitted to their login shell, is in `references/conventions.md` ("Graph path")".
+- [x] find-todo DOING bullet: replace "If you encounter one, treat it as `TODO`." with "The search still includes it so a stray one surfaces; report it as a `TODO`."
+- [x] find-todo search block: comment becomes "# Open TODOs (open = TODO, LATER, or a stray DOING - not DONE)"; pattern becomes `'^\s*-\s+(TODO|LATER|DOING)\b'`.
+- [x] retrofit Step 5: `grep -l` becomes `grep -rl`.
+- [x] memory-gc injected-size block: replace the paragraph and command with:
 
   "Report the injected slice size at the start of every pass, so growth is visible before it becomes truncation rather than after. The injector ships beside this skill set — `hooks/load-ai-memory.sh`, two levels up from this skill's own directory in both the shared checkout and the installed plugin:
 
   ```bash
   sh "<this skill's base directory>/../../hooks/load-ai-memory.sh" claude | wc -c
   ```"
-- [ ] Verify: `grep -rn "bashrc" shared/skills/` empty; `grep -rn "DOING" shared/skills/find-todo/SKILL.md` shows the new pattern; `grep -c "ai-stack" shared/skills/memory-gc/SKILL.md` prints 0; `node tests/journal-update-slim.test.mjs` passes.
-- [ ] Commit: `git commit -am "fix(weft): shell-neutral graph-path setup, DOING in search, grep -rl, portable injector path"`
+- [x] Verify: `grep -rn "bashrc" shared/skills/` empty; `grep -rn "DOING" shared/skills/find-todo/SKILL.md` shows the new pattern; `grep -c "ai-stack" shared/skills/memory-gc/SKILL.md` prints 0; `node tests/journal-update-slim.test.mjs` passes.
+- [x] Commit: `git commit -am "fix(weft): shell-neutral graph-path setup, DOING in search, grep -rl, portable injector path"`
 
 ### Task 7: blog-post and forgejo — trigger fixes and boundary
 

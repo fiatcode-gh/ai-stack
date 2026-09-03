@@ -6,6 +6,15 @@ Operational rules shared across the weft skill set — the real file lives under
 
 The graph at `${WEFT_GRAPH}` is in git. Do not run `git commit`. Do not sync. Both are manual steps the user owns — even reverts are theirs.
 
+## Graph path — `WEFT_GRAPH`
+
+The graph root lives in the shell variable `${WEFT_GRAPH}` (commonly `~/Documents/fiat-codex`). Every skill checks it before touching the graph and stops on MISSING — never a hardcoded default. To persist it, hand the user a command in their login shell's own syntax — check the shell first (`basename "$SHELL"`), never assume bash:
+
+- fish: `set -Ux WEFT_GRAPH ~/Documents/fiat-codex`
+- POSIX shells (bash, zsh): `export WEFT_GRAPH="$HOME/Documents/fiat-codex"` in the shell's rc file
+
+Then have the user start a fresh session so the variable is present.
+
 ## Block indentation — 2 spaces per nesting level
 
 Never a tab, never 4 spaces. A level-1 child is 2 spaces in, level-2 is 4. A rare block property (`alias::`) sits 2 more spaces in from its parent bullet's text. Code inside fenced blocks keeps its own indentation verbatim — only the structural prefix that positions the fence follows the rule. retrofit's Cleanup treats stray tab/4-space nesting as a scan target.
