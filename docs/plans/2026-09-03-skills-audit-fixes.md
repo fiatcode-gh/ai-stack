@@ -138,10 +138,10 @@
 
 **Files:** none (verification only)
 
-- [ ] `grep -rn "Never drop planning" shared/` — empty.
-- [ ] `grep -rn "docs/superpowers" shared/` — empty.
-- [ ] `grep -rn "bashrc" shared/skills/` — empty.
-- [ ] `grep -rn "check the review on my PR" shared/skills/forgejo/` — empty.
-- [ ] `wc -l shared/skills/flow-*/SKILL.md` — every file ≤ 120.
-- [ ] Full suite: `sh tests/run.sh` — everything that passed before passes.
-- [ ] No commit; this task gates the whole-branch review.
+- [x] `grep -rn "Never drop planning" shared/` — empty.
+- [x] `grep -rn "docs/superpowers" shared/` — empty.
+- [x] `grep -rn "bashrc" shared/skills/` — empty.
+- [x] `grep -rn "check the review on my PR" shared/skills/forgejo/` — empty.
+- [x] `wc -l shared/skills/flow-*/SKILL.md` — every file ≤ 120.
+- [x] Full suite: `sh tests/run.sh` — everything that passed before passes.
+- [x] No commit; this task gates the whole-branch review.
