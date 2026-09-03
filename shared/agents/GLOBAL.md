@@ -9,13 +9,11 @@ Follow this sequence for all non-trivial work:
 3. **Plan** — Break into small, independently executable tasks.
 4. **Implement** — Execute one task at a time.
 
-Design records go in `docs/specs/`, implementation plans in `docs/plans/`, and handover reports in `docs/reports/` (git-excluded, never committed). This overrides any default a skill carries — a directory named after the skill set that wrote the file is a tool label, not a content kind.
+Design records go in `docs/specs/`, implementation plans in `docs/plans/`, and handover reports in `docs/reports/` (git-excluded, never committed). This overrides any default a skill carries — a directory named after the skill set that wrote the file is a tool label, not a content kind. One exception: an epic run under flow-ldd keeps its story specs in the epic's ledger directory (`docs/<domain>/`), beside the decisions that cite them.
 
-Handoff and session prompts must embed this full execution workflow (plan → delegate-and-review → TDD). Never drop planning for "small" tasks.
+Calibrate ceremony to one ladder, everywhere: a trivial mechanical edit (about ten lines, no design decision) is a direct edit plus fresh verification; small work (under about thirty lines, no real logic) is test-first implementation with no plan document; thirty lines or more, or any real logic, takes the full flow — spec, plan, then implementer and reviewer subagents, with both reviews (spec compliance, then quality) on every delegated task. Handoff and session prompts embed this ladder.
 
 A subagent's "verified" on a registry, version, or API-shape claim is hearsay. Re-check the literal response yourself before shipping destructive edits — a subagent's confidence scales with how detailed its report sounds, not with whether the call was actually run.
-
-When delegating a task to a subagent, run both reviews (spec, then quality) per task — do not skip on "trivial" tasks. But scale the ceremony to the task: do trivial one or two line edits directly, or bundle them, and reserve the full implementer-plus-two-reviewers pass for diffs of roughly thirty lines or more, or for real logic.
 
 For a "this used to work" bug, do a regression bisect (git log plus dependency bumps) before proposing a forward fix.
 
@@ -101,4 +99,4 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
 
 ## Forgejo (git.fiatcode.dev)
 
-- Forge/CI ops on `git.fiatcode.dev` (PRs, reviews, issues, releases, CI status) → use the `forgejo` skill, which wraps the `tea` CLI. Auth is a dedicated scoped token registered in `tea` (one-time). GitHub repos still use `gh`.
+- Forge mechanics on `git.fiatcode.dev` (PR status/open/checkout/merge, issues, releases, CI status, notifications) → use the `forgejo` skill, which wraps the `tea` CLI. Judgment work goes to the flow pair instead: forming a review verdict is `flow-reviewing-prs`; triaging feedback on the user's own pull request is `flow-receiving-pr-reviews`. Auth is a dedicated scoped token registered in `tea` (one-time). GitHub repos still use `gh`.
