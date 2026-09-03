@@ -55,6 +55,10 @@ clarifying questions. If a skill might apply, read it and follow it.
   Approving a plan - or directly ordering it executed - authorizes the
   write dispatches that executing it requires; every other write
   dispatch still needs the user.
+- Every dispatch says where it routed and why. In the same turn as the
+  dispatch, print one line per subagent: `<code or role> -> <model>`,
+  then the load that earned it in one clause - scope, judgment or
+  mechanics, risk. Name the load, never the tier rule behind it.
 - A skill step skipped or degraded by a higher-priority instruction is
   restated in every round's report, with what covered it instead.
   Disclosing once is not disclosure.

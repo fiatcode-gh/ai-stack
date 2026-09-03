@@ -29,6 +29,7 @@ function check(name, cond) {
 const EXPECTED = {
 	"flow-using-skills": [
 		"BEFORE any response or action",
+		"Every dispatch says where it routed and why.",
 		"trivial, it is not - use the full flow",
 		"prove the edit with fresh evidence",
 		"never substitutes for native invocation",
@@ -204,6 +205,18 @@ const usingSkills = readFileSync(
 check(
 	"flow-using-skills: no fallback wording survives",
 	!/fallback/i.test(usingSkills),
+);
+
+// The dispatch-routing summary is prose that will be re-wrapped one day, so
+// the whole sentence is matched against whitespace-collapsed text - a golden
+// string spanning a line break would fail silently against raw includes().
+check(
+	"flow-using-skills: dispatch routing summary names format and reason",
+	usingSkills
+		.replace(/\s+/g, " ")
+		.includes(
+			"In the same turn as the dispatch, print one line per subagent: `<code or role> -> <model>`, then the load that earned it in one clause - scope, judgment or mechanics, risk. Name the load, never the tier rule behind it.",
+		),
 );
 check(
 	"flow-executing-plans: no <skills-dir> file-read gesture",
