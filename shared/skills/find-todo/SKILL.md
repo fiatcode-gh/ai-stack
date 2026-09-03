@@ -37,7 +37,7 @@ ${WEFT_GRAPH}/
 - `TODO ...` — open work the user intends to do.
 - `LATER ...` — open work, lower urgency / less committed.
 - `DONE ...` — completed; *not* a target for this skill, but useful as a "this got handled" signal when grading staleness.
-- `DOING` is not in active use — the graph's TODO workflow uses `TODO`/`DONE` only. The search still includes it so a stray one surfaces; report it as a `TODO`.
+- Open work is `TODO`/`LATER`, completed is `DONE`; `DOING` is not in active use. The search still includes it so a stray one surfaces; report it as a `TODO`.
 
 Markers appear at the start of a bullet's text, after the `- ` dash: `- TODO foo`. They are case-sensitive. Sub-bullets under a TODO carry context (the why, the approach, related links) and should be surfaced *with* their parent so the user can act on it.
 
@@ -56,7 +56,7 @@ When in doubt, ask the user to confirm scope before pulling results — a wrong 
 
 ### Step 2 — Search the graph
 
-Run the search in parallel — the graph is small enough that two `rg` passes cost nothing.
+One `rg` pass over both directories covers it — the graph is small enough that a full scan costs nothing.
 
 ```bash
 # Open TODOs (open = TODO, LATER, or a stray DOING — not DONE)

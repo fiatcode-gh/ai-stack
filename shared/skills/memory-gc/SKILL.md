@@ -10,7 +10,8 @@ description: Prune and consolidate the AI memory hub in the user's weft graph (p
 > it *shrinks* the hub. If the user wants to add or change one fact, that's
 > `memory-update`; if they want journal/page cleanup, that's `retrofit`. This
 > skill only ever touches `pages/AI Memory.md` and its graduated
-> `AI Memory/<slug>` pages.
+> `AI Memory/<slug>` pages — plus, on an approved placement move, the
+> destination project page.
 
 The hub grows monotonically: `memory-update` adds and updates bullets but
 nothing ever removes, demotes, or merges them. The `## Global` section is

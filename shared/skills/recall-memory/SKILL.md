@@ -59,8 +59,8 @@ retrieval path rather than a fallback. Invoke it for:
 Do **not** invoke it — and don't offer to "pull the full detail" — just to
 re-read bullets already in your context. If the relevant bullets carry no
 pointer and no project page is in play, the baseline is already complete for that
-topic; answer from it directly. The hook reloads fresh every session, so the
-baseline is never stale mid-session.
+topic; answer from it directly. The hook reloads the baseline at every session
+start, so a new session never begins on a stale one.
 
 ## Process
 
