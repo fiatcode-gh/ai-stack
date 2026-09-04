@@ -447,7 +447,38 @@ printf '## 1 — dispatcher — 2026-01-01T00:00:00+07:00\nq\n\ndisposed through
 expect_exit "check refuses when the other side holds an unreadable header" 2 \
 	"$MB" check --as dispatcher --dir "$CH"
 
-# 33. A missing delivery marker must make the first wait fire at once, the
+# 33. The write guard must refuse every line shape the reader refuses, not
+#     only a canonically-shaped one. Reproduced in the field: a body line
+#     reading "## Findings" passed the write, and from then on every append
+#     and every check on that channel refused as unreadable — entry 1 already
+#     on disk, no sanctioned repair, the channel wedged. Sections 31 and 32
+#     are the reader; this is the writer asking the same question.
+CH=$(new_channel append-prose-heading)
+expect_exit "append refuses a body line the reader would call unreadable" 2 \
+	sh -c 'printf "here is what i found:\n## Findings\nall good\n" | "$1" append --as worker --dir "$2" --disposed-through none' \
+	sh "$MB" "$CH"
+if [ -f "$CH/worker.md" ]; then
+	fail "the refused prose-heading append still wrote to worker.md"
+else
+	pass "the refused prose-heading append wrote nothing"
+fi
+expect_exit "the channel still takes a normal append afterwards" 0 \
+	sh -c 'printf "ordinary body\n" | "$1" append --as worker --dir "$2" --disposed-through none' \
+	sh "$MB" "$CH"
+expect_exit "and the other side can still read that channel" 0 \
+	"$MB" check --as dispatcher --dir "$CH"
+
+# 34. A deeper heading is prose to the reader, so the writer must let it
+#     through. Refusing it would push writers into the indent escape for a
+#     line that was never ambiguous.
+CH=$(new_channel append-deep-heading)
+expect_exit "append accepts a level-three heading in the body" 0 \
+	sh -c 'printf "### Findings\nall good\n" | "$1" append --as worker --dir "$2" --disposed-through none' \
+	sh "$MB" "$CH"
+expect_exit "the other side reads the entry carrying it" 0 \
+	"$MB" check --as dispatcher --dir "$CH"
+
+# 35. A missing delivery marker must make the first wait fire at once, the
 #     same crash net watch has. Without the guard this rests on `-nt`
 #     treating an absent operand as true, which POSIX does not define: where
 #     it does not, the floor's blocked wait silently burns its whole window.
@@ -463,7 +494,7 @@ else
 	fail "the fired wait left no delivery marker"
 fi
 
-# 34. wait belongs to the worker. A dispatcher that blocks cannot answer, and
+# 36. wait belongs to the worker. A dispatcher that blocks cannot answer, and
 #     its wait would stamp the channel marker while its watch stamps the
 #     home's — two markers, one role, and a wake lost between them.
 expect_exit "wait refuses --as dispatcher" 2 \

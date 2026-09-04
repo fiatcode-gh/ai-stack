@@ -65,7 +65,7 @@ wrapper but not the watch, and an orphaned wait later stamps a delivery
 nobody is reading.
 
 It refuses rather than repairs, at exit 2: a missing cursor, an empty body,
-a body line shaped like an entry header, a channel directory that does not
+a body line that is a level-two heading, a channel directory that does not
 exist, a file whose numbering it cannot account for or whose headers it
 cannot read, `wait` asked for by a dispatcher, and an environment whose
 `timeout` lacks `--foreground`. It never touches the other side's
@@ -129,10 +129,13 @@ and an author still have to obey:
 - The cursor is yours to state on every entry — the other side's entry
   number you have now dealt with, or `none` before there is one. Only you
   know what you disposed of, so the tool demands it and never guesses.
-- No body line may be shaped like an entry header — quoting another entry's
-  `## ` header verbatim corrupts the sequence count, and the format has no
-  escape. Indent the quoted header by one space and it is prose again; the
-  tool refuses such a body before anything lands.
+- No body line may be a level-two heading at column 0 — not a quoted `## `
+  header, and not a plain `## Findings` either. The format has no escape, so
+  the reader cannot tell one from a real header: a quoted header corrupts the
+  sequence count, and a prose heading makes every later append and check on
+  that file refuse. Indent it by one space and it is prose again, or deepen
+  it to `### `, which both sides read as body. The tool refuses such a body
+  before anything lands.
 - An entry, once appended, is never edited — **a correction is a new entry**.
   An in-place revision races every reader's stamp, and one lost that race in
   the field. So **only the tool writes** a mailbox file: never an anchored

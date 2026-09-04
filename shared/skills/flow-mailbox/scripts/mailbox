@@ -41,6 +41,14 @@ USAGEEOF
 # "## " from being counted as an entry.
 HEADER_RE='^## [0-9]+ — '
 
+# What the READ side keys on when it hunts for a header it cannot parse: any
+# level-two heading at column 0. The write guard asks this same question, from
+# one constant, on purpose. A shape the writer accepts and the reader later
+# refuses wedges the channel: the entry is already on disk, and from then on
+# every append and every check on that file refuses, with no sanctioned
+# repair. A deeper heading ("### ") matches neither side.
+HEADING_RE='^## '
+
 
 entry_count() {
 	if [ ! -f "$1" ]; then
@@ -58,18 +66,19 @@ last_seq() {
 	awk -v re="$HEADER_RE" '$0 ~ re { s = $2 + 0 } END { print s + 0 }' "$1"
 }
 
-# Prints the first line at column 0 that starts with "## " but is not a
-# canonical header, or nothing. Such a line means the file was written by
-# something other than this tool — an older channel shape, a hand-written
-# entry — because a body line shaped like a header is refused on the way in
-# and the indent escape puts a quoted header at column 1. The counters skip
-# what they cannot match, so one unreadable header makes append write a
-# duplicate sequence number and the other side's check report "no new mail"
-# over an unread entry. Missed mail is the failure this protocol exists to
-# prevent, so both sides refuse rather than guess.
+# Prints the first level-two heading at column 0 that is not a canonical
+# header, or nothing. Such a line means the file was written by something
+# other than this tool — an older channel shape, a hand-written entry —
+# because append refuses the same shape on the way in and the indent escape
+# puts a quoted heading at column 1. The counters skip what they cannot
+# match, so one unreadable header makes append write a duplicate sequence
+# number and the other side's check report "no new mail" over an unread
+# entry. Missed mail is the failure this protocol exists to prevent, so both
+# sides refuse rather than guess.
 foreign_header() {
 	[ -f "$1" ] || return 0
-	awk -v re="$HEADER_RE" '/^## / && $0 !~ re { print; exit }' "$1"
+	awk -v re="$HEADER_RE" -v hre="$HEADING_RE" \
+		'$0 ~ hre && $0 !~ re { print; exit }' "$1"
 }
 
 refuse_foreign_header() {
@@ -211,13 +220,14 @@ cmd_append() {
 		body=$(cat)
 	fi
 	[ -n "$body" ] || die 'refusing to append an empty entry'
-	# Refuse BEFORE anything lands. A body line shaped like an entry header
-	# would pass the write and fail the check afterwards, leaving the bad
-	# entry in the file and every later append refusing as mis-numbered —
-	# a wedged channel with no sanctioned repair. The format has no escape,
-	# so indent the quoted header by one space and it is prose again.
-	if printf '%s\n' "$body" | grep -Eq "$HEADER_RE"; then
-		die 'refusing to append: a body line is shaped like an entry header — indent it so it cannot be read as one'
+	# Refuse BEFORE anything lands, and refuse every shape the read side
+	# refuses — not only a canonically-shaped one. A body heading the writer
+	# lets through fails the NEXT append and every check afterwards, with the
+	# entry already in the file and no sanctioned repair: a wedged channel.
+	# The format has no escape, so indent the heading by one space and it is
+	# prose again, or write it as "### ".
+	if printf '%s\n' "$body" | grep -Eq "$HEADING_RE"; then
+		die 'refusing to append: a body line is a level-two heading ("## ...") — the read side would then refuse the whole file; indent it by one space, or deepen it to "### "'
 	fi
 
 	own=$dir/$role.md
