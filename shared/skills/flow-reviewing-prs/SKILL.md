@@ -19,7 +19,7 @@ Review as a reviewer. Never modify the contributor's branch.
 ## Hard gates
 
 - Read [`references/forge-operations.md`](references/forge-operations.md).
-- Keep the active checkout untouched. Use a disposable review worktree.
+- Keep the active checkout untouched; verify the worktree the user names.
 - Read no code until worktree `HEAD` equals the forge-reported exact head.
 - Specialists are read-only. The controller owns every final judgment.
 - Posting needs explicit approval of the exact action, summary, and inline set.
@@ -27,8 +27,8 @@ Review as a reviewer. Never modify the contributor's branch.
 ## 1. Build the review packet
 
 1. Verify forge authentication and resolve pull request metadata.
-2. Fetch with pruning, fetch the pull head ref, create the worktree, hard-reset
-   it to the reported head, and prove equality.
+2. Ask the user for the review worktree and verify it, then fetch with pruning,
+   fetch the pull head ref, detach and hard-reset to the head, prove equality.
 3. In that worktree, read project instructions, architecture docs, pull request
    text, linked requirements, commits, checks, and existing review threads.
 4. Conflict between requirements? Stop and ask which text governs.
@@ -114,6 +114,7 @@ then use the detected forge's batched review endpoint.
 
 Partial write: report exactly what posted and never retry blindly. Success:
 report the review URL; invoke `journal-update` (where available) with the
-head/action/blocker/follow-up counts — its own gate covers the wording and
-never blocks the finished review — then remove the worktree and ref. On any
-pre-publication stop, clean up too; report what cleanup fails to remove.
+head/action/blocker/follow-up counts — its own gate covers the wording and never
+blocks the finished review — then delete the ref and report the worktree as free
+to remove. On any pre-publication stop, clean up the same way, and report what
+cleanup fails to remove.

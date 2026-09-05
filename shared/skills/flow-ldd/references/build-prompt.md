@@ -15,9 +15,9 @@ them forward is exactly how a retired ritual propagates into new units. The
 channel text comes from the flow-mailbox skill's
 `references/mailbox-protocol.md` — read it in full before writing the prompt.
 
-1. **The worktree path, and whether it already exists.** Say explicitly
-   "**already created — do NOT create it**" or "**create it**". Ambiguity here
-   costs real time.
+1. **The worktree path.** The worktree is **already created — do NOT create
+   it**, and **never remove it**: the directory belongs to the user. Ask the
+   user for the path before writing the prompt.
 
 2. **The working-directory hazard.** A fresh session's shell does not reliably
    inherit the intended directory, and sibling worktrees may be on disk. Require

@@ -92,7 +92,7 @@ is enough to proceed.
 | Where | Delegate to | Fallback if absent |
 |---|---|---|
 | Confirming the work against what the user actually wants, before specifying (phase 3 → 4) | `flow-brainstorming` | State your reading of the intent, the forks it implies, and a recommendation — then get a decision before writing any spec. |
-| Worktree preparation (phase 5) | `flow-workspace` | Branch off the named base commit into a fresh worktree directory. |
+| Worktree preparation (phase 5) | `flow-workspace` | Take the worktree path from the user, then put it on the story branch off the named base commit. |
 | The handoff channel (phases 5-7) | `flow-mailbox` | — |
 | Inside the build prompt | `flow-writing-plans`, then `flow-executing-plans` and `flow-tdd` | Write the plan before any code; then red, green, refactor per unit. |
 | The worker's closing self-check | `flow-verification` | Run the commands and quote the output before claiming anything passes. |

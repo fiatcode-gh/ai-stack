@@ -107,7 +107,8 @@ for (const phrase of [
 	"REQUEST_REVIEW",
 	"recheck every prior finding",
 	"git fetch --prune",
-	"git worktree add --detach",
+	"switch --detach",
+	"review worktree is dirty",
 	"headRefOid",
 	".head.sha",
 	"gh pr checks",
@@ -121,6 +122,31 @@ for (const phrase of [
 	"`position` is deprecated",
 	"second head check",
 	"never retry blindly",
+	"is a main checkout, not a worktree",
+	"belongs to another repository",
+	// Both directory probes take the absolute flag or the recipe
+	// refuses a valid worktree as "belongs to another repository": a
+	// plain --git-dir prints .git in a main checkout and an absolute
+	// path in a worktree. The backslash continuation splits the line,
+	// so this is a fragment of the whitespace-collapsed text.
+	"rev-parse --path-format=absolute --git-dir",
+	// biome-ignore-start lint/suspicious/noTemplateCurlyInString: shell parameter expansion inside an asserted phrase, not a JS template.
+	// The probe resolves the path and refuses a nonexistent one before
+	// any git call, so a bad path refuses with its own reason.
+	'cd -- "${review_dir:?}" && pwd',
+	// Every git use of $review_dir is guarded: run line-by-line an unset
+	// variable makes `git -C ""` probe the current directory and exit 0.
+	'git -C "${review_dir:?}"',
+	// The intermediates too - unset, `test "" != ""` fires the
+	// main-checkout refusal for a perfectly valid worktree.
+	'"${wt_git:?}"',
+	// biome-ignore-end lint/suspicious/noTemplateCurlyInString: end of the shell-phrase block.
+	// The reset must not run on a failed switch: unchained, a failed
+	// switch leaves the worktree on its branch and the reset moves that
+	// branch, while both equality proofs still pass.
+	'switch --detach "$review_ref" &&',
+	// The session's own worktree is refused by name.
+	"is the worktree this session runs in",
 ])
 	check(`forge operations contain ${phrase}`, has(forge, phrase));
 check(
@@ -133,7 +159,13 @@ check(
 );
 
 check("review skill exists", skill.length > 0);
-check("review skill stays within 120 lines", skill.split("\n").length <= 120);
+// Strip the trailing newline before counting, exactly as
+// tests/flow-skills.test.mjs does, so both 120-line caps mean the same
+// thing: without it a 119-line file measures 120 here.
+check(
+	"review skill stays within 120 lines",
+	skill.replace(/\n$/, "").split("\n").length <= 120,
+);
 check(
 	"review skill frontmatter name matches",
 	has(skill, "name: flow-reviewing-prs"),
@@ -213,6 +245,10 @@ for (const phrase of [
 for (const phrase of [
 	"three independent `Critical` or `Important` findings",
 	"never blocks the finished review",
+	// Step 1.2 states the recipe's order: verification comes first.
+	"verify it, then fetch with pruning",
+	// Lost in an earlier re-wrap.
+	"report what cleanup fails to remove",
 ])
 	check(`review skill contains ${phrase}`, has(skill, phrase));
 

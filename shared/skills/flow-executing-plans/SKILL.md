@@ -21,7 +21,8 @@ tests with the code they verify, never by file type.
 ## Setup
 
 1. Read flow-workspace and follow it. It asks branch or worktree,
-   creates the one chosen, and gives you the absolute working path.
+   takes the worktree path the user gives or creates the branch
+   here, and gives you the absolute working path.
 2. Read the plan file once. Note its global constraints.
 3. Record the branch base: `git rev-parse HEAD` (call it MERGE_BASE).
 

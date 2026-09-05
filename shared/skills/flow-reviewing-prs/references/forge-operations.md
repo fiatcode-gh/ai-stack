@@ -128,8 +128,32 @@ temporary remote.
 ```bash
 canonical_head_ref="refs/pull/$number/head"
 review_ref="refs/flow-review/pr-$number"
-review_root=$(mktemp -d "${TMPDIR:-/tmp}/flow-pr-review.XXXXXX")
-review_dir="$review_root/worktree"
+# $review_dir is the worktree the user created for this pull request.
+# Never created here, never removed here. Verify it before touching
+# it, as flow-workspace does: a hard reset into the wrong tree
+# detaches it and destroys the work there, and both equality proofs
+# below would still pass. The standalone unset guard is deliberate
+# redundancy at a destructive step: the cd -- ... && pwd line already
+# refuses unset, empty and missing on its own - verified - but this
+# one names the variable before anything runs. The intermediates carry
+# the same guard: run genuinely line-by-line they do not survive
+# between calls, and `test "" != ""` would then fire the main-checkout
+# refusal for a perfectly valid worktree.
+: "${review_dir:?review worktree path not set}"
+review_dir=$(cd -- "${review_dir:?}" && pwd) ||
+  { echo "review worktree path is unset or missing" >&2; exit 1; }
+wt_git=$(git -C "${review_dir:?}" \
+  rev-parse --path-format=absolute --git-dir)
+wt_common=$(git -C "${review_dir:?}" \
+  rev-parse --path-format=absolute --git-common-dir)
+repo_git=$(git rev-parse --path-format=absolute --git-dir)
+repo_common=$(git rev-parse --path-format=absolute --git-common-dir)
+test "${wt_git:?}" != "${wt_common:?}" ||
+  { echo "$review_dir is a main checkout, not a worktree" >&2; exit 1; }
+test "${wt_common:?}" = "${repo_common:?}" ||
+  { echo "$review_dir belongs to another repository" >&2; exit 1; }
+test "${wt_git:?}" != "${repo_git:?}" ||
+  { echo "$review_dir is the worktree this session runs in" >&2; exit 1; }
 git fetch --prune origin
 git update-ref -d "$review_ref"
 if git ls-remote --exit-code origin "$canonical_head_ref" >/dev/null 2>&1; then
@@ -142,32 +166,41 @@ else
   git fetch "$head_clone_url" "+refs/heads/$head_branch:$review_ref"
 fi
 test "$(git rev-parse "$review_ref")" = "$head_oid"
-git worktree add --detach "$review_dir" "$review_ref"
-git -C "$review_dir" reset --hard "$head_oid"
-test "$(git -C "$review_dir" rev-parse HEAD)" = "$head_oid"
-merge_base=$(git -C "$review_dir" merge-base "$base_oid" "$head_oid")
-git -C "$review_dir" diff --find-renames --stat "$merge_base..$head_oid" \
+test -z "$(git -C "${review_dir:?}" status --porcelain)" ||
+  { echo "review worktree is dirty; stop and ask the user" >&2; exit 1; }
+# The reset is chained to the switch on purpose. Unchained, a failed
+# switch leaves the worktree on its branch and the reset then moves
+# that branch, while both equality proofs still pass.
+git -C "${review_dir:?}" switch --detach "$review_ref" &&
+  git -C "${review_dir:?}" reset --hard "$head_oid"
+test "$(git -C "${review_dir:?}" rev-parse HEAD)" = "$head_oid"
+merge_base=$(git -C "${review_dir:?}" merge-base "$base_oid" "$head_oid")
+git -C "${review_dir:?}" diff --find-renames --stat "$merge_base..$head_oid" \
   > "$packet_dir/full.stat"
-git -C "$review_dir" diff --find-renames -U10 "$merge_base..$head_oid" \
+git -C "${review_dir:?}" diff --find-renames -U10 "$merge_base..$head_oid" \
   > "$packet_dir/full.diff"
 ```
 
-Only after both equality checks may code be read. The direct clone URL fallback
-creates no remote configuration, so cleanup still removes only the worktree,
-custom ref, and packet directory. For re-review, also compare the prior reviewed
-tree to `head_oid`; this remains valid after a force-push. If the prior object is
-absent locally, fetch it from the validated head repository before comparing;
-failure to recover it makes the re-review lens incomplete.
+Only after both equality checks may code be read. The probe resolves
+`$review_dir` to an absolute path before any git call, so a nonexistent path
+refuses with its own reason and a relative one still satisfies the `pwd` check
+every specialist runs. The direct clone URL fallback creates no remote
+configuration, so cleanup still removes only the custom ref and the packet
+directory. For re-review, also compare the prior reviewed tree to `head_oid`;
+this remains valid after a force-push. If the prior object is absent locally,
+fetch it from the validated head repository before comparing; failure to
+recover it makes the re-review lens incomplete.
 
 Cleanup after a declined draft or successful publication, once no specialist is
 using the worktree:
 
 ```bash
-git worktree remove --force "$review_dir"
 git update-ref -d "$review_ref"
-rmdir "$review_root"
 rm -rf -- "${packet_dir:?packet directory not set}"
 ```
+
+The review worktree is the user's: report `$review_dir` as free to
+remove and delete nothing there.
 
 ## Publication payloads
 

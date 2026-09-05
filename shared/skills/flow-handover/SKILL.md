@@ -15,9 +15,9 @@ cheaper model, or when this session must stay clean for review.
 ## Phase 1 - hand over
 
 1. Read flow-workspace and follow it. Recommend the worktree here: it
-   frees this checkout while the labor session runs. Name the branch
-   after the spec topic - recovery below depends on that. Record the
-   base commit: `git rev-parse HEAD`.
+   frees this checkout while the labor session runs, and the user
+   creates it. Name the branch after the spec topic - recovery below
+   depends on that. Record the base commit: `git rev-parse HEAD`.
 2. Append `docs/reports/` to the repository exclude file if missing:
 
        exclude="$(git rev-parse --git-common-dir)/info/exclude"
@@ -91,7 +91,7 @@ or cut scope.
 - Never trust the report over the repository.
 - Branch mode: both sessions share one checkout. Do not edit files in
   it while the labor session works. Worktree mode has no such limit -
-  the labor session has its own directory.
+  the labor session works in a directory separate from this checkout.
 - Sessions that must converse mid-flight (questions, corrections) use
   the flow-mailbox skill; the floor here stays stop-and-wait through
   the user.

@@ -154,6 +154,15 @@ check(
 	buildPrompt.includes("carries commands, never shell blocks"),
 );
 check(
+	"build prompt states the worktree already exists and is the user's",
+	buildPrompt.includes("already created — do NOT create it") &&
+		buildPrompt.includes("never remove it"),
+);
+check(
+	"build prompt drops the create-it alternative",
+	!buildPrompt.includes('or "**create it**"'),
+);
+check(
 	"no harness lore survives in the skill",
 	!body.includes("harness-upgrades") &&
 		!buildPrompt.includes("harness-upgrades") &&

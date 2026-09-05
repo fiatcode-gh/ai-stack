@@ -7,6 +7,7 @@ import {
 	readFileSync,
 	readdirSync,
 	realpathSync,
+	statSync,
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,11 +76,29 @@ const EXPECTED = {
 	],
 	"flow-workspace": [
 		"Never pick silently",
-		"git worktree add",
-		"cd <abs path> && pwd",
+		"wait for it",
+		// Whole recipe lines, so the guard and the flag are pinned
+		// together: a bare `--path-format=absolute` is also satisfied
+		// by the prose below the block, and a mutant that strips
+		// `${wt:?}` off the git commands still passed it.
+		// biome-ignore-start lint/suspicious/noTemplateCurlyInString: shell parameter expansion inside an asserted phrase, not a JS template.
+		'git -C "${wt:?}" rev-parse --path-format=absolute --git-dir',
+		'git -C "${wt:?}" show-ref --verify --quiet',
+		// The `<branch>` suffix is what makes this pin line 63 and not
+		// line 64: `switch -c <branch>` does not contain it, so neither
+		// line can satisfy the other's phrase on its own.
+		'git -C "${wt:?}" switch <branch>',
+		'git -C "${wt:?}" switch -c',
+		// biome-ignore-end lint/suspicious/noTemplateCurlyInString: end of the shell-phrase block.
+		// The teardown probe, which has no `-C`. Both halves need the
+		// absolute flag or a main checkout's subdirectory reads as a
+		// worktree and `git branch -d` never runs.
+		"git rev-parse --path-format=absolute --git-dir",
 		"--git-common-dir",
-		"git worktree remove",
-		"rmdir",
+		"status --porcelain",
+		"cd <abs path> && pwd",
+		"free to remove",
+		"never create it",
 		"main or master",
 	],
 	"flow-tdd": [
@@ -102,6 +121,7 @@ const EXPECTED = {
 		"not all review",
 		"dual review",
 		"Invoke flow-tdd natively",
+		"takes the worktree path the user gives",
 	],
 	"flow-handover": [
 		"EVIDENCE FIRST, REPORT SECOND",
@@ -195,6 +215,45 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 		check(`${name}: no "${bad}"`, !text.includes(bad));
 	for (const phrase of mustContain)
 		check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
+}
+
+// Worktree directories belong to the user (2026-09-04 spec). No flow
+// skill may create or remove one - not in a SKILL.md, not in a
+// reference, not in a shipped script. The phrase lists above pin what
+// the text says; this pins what it must never say again, across every
+// flow file at once, so the next edit to a recipe cannot quietly
+// restore session-side creation. Scoped to flow-* on purpose:
+// blog-post cites `git worktree add ../pr-42` as an example of
+// concrete prose, which is not a recipe.
+const OWNERSHIP_BANNED = ["git worktree add", "git worktree remove"];
+// Every file under the skill directory, at any depth. A hardcoded
+// ["references", "scripts"] walk lets a new subdirectory - or a
+// top-level flow-x/NOTES.md - out of the net.
+function filesUnder(dir) {
+	const out = [];
+	for (const entry of readdirSync(dir).sort()) {
+		const full = path.join(dir, entry);
+		// statSync follows symlinks: lstatSync reports a symlinked
+		// reference as not-a-file and would skip it silently. existsSync
+		// stays so a broken symlink is skipped instead of throwing.
+		if (!existsSync(full)) continue;
+		const st = statSync(full);
+		if (st.isDirectory()) out.push(...filesUnder(full));
+		else if (st.isFile()) out.push(full);
+	}
+	return out;
+}
+for (const skill of readdirSync(skillsDir).sort()) {
+	if (!skill.startsWith("flow-")) continue;
+	const dir = path.join(skillsDir, skill);
+	for (const file of filesUnder(dir)) {
+		const text = readFileSync(file, "utf8");
+		for (const bad of OWNERSHIP_BANNED)
+			check(
+				`${path.relative(skillsDir, file)}: no "${bad}"`,
+				!text.includes(bad),
+			);
+	}
 }
 
 // Native invocation is the only loading path - no file-read fallback.
