@@ -117,6 +117,10 @@ check(
 	buildPrompt.includes("capability condition included"),
 );
 check(
+	"build prompt carries the code standard",
+	buildPrompt.includes("flow-reviewing-prs/references/review-lenses.md"),
+);
+check(
 	"build prompt makes the watch condition the worker's to evaluate",
 	buildPrompt.includes(
 		"the worker evaluates that condition against its own tool list",

@@ -73,6 +73,7 @@ const EXPECTED = {
 		"flow-handover",
 		"offer two ways forward",
 		"Default to (1)",
+		"flow-reviewing-prs/references/review-lenses.md",
 	],
 	"flow-workspace": [
 		"Never pick silently",
@@ -105,6 +106,11 @@ const EXPECTED = {
 		"NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST",
 		"Watch it fail",
 		"SAFETY NET",
+		// The standard of record: without this pin the self-review step
+		// can be deleted and the writer side silently reverts to its
+		// pre-2026-09 ad-hoc habits while the reviewer keeps the lenses.
+		"Self-review the diff as a reviewer would",
+		"flow-reviewing-prs/references/review-lenses.md",
 	],
 	"flow-debugging": [
 		"NO FIX WITHOUT ROOT CAUSE FIRST",
@@ -122,6 +128,9 @@ const EXPECTED = {
 		"dual review",
 		"Invoke flow-tdd natively",
 		"takes the worktree path the user gives",
+		// Pins the lens citation in the reviewer prompts; the
+		// occurrence count is asserted separately below.
+		"the three review lenses in flow-reviewing-prs/references/review-lenses.md",
 	],
 	"flow-handover": [
 		"EVIDENCE FIRST, REPORT SECOND",
@@ -136,6 +145,9 @@ const EXPECTED = {
 		"Never improvise",
 		"Invoke flow-using-skills natively",
 		"flow-mailbox",
+		// The starter prompt is the only standard source for a labor
+		// session on a harness that injects nothing.
+		"flow-reviewing-prs/references/review-lenses.md",
 	],
 	"flow-mailbox": [
 		"mailbox-protocol.md",
@@ -272,6 +284,22 @@ const usingSkills = readFileSync(
 check(
 	"flow-using-skills: no fallback wording survives",
 	!/fallback/i.test(usingSkills),
+);
+
+// Both reviewer prompts (per-task and whole-branch) must cite the
+// lenses: presence alone passes while one prompt regresses to an
+// ad-hoc quality clause, so count the occurrences.
+const executingPlans = readFileSync(
+	path.join(skillsDir, "flow-executing-plans/SKILL.md"),
+	"utf8",
+).replace(/\s+/g, " ");
+const lensPhrase =
+	"the three review lenses in flow-reviewing-prs/references/review-lenses.md";
+check(
+	"flow-executing-plans: both reviewer prompts cite the lenses",
+	(executingPlans.match(
+		new RegExp(lensPhrase.replace(/[.]/g, "\\."), "g"),
+	) || []).length >= 2,
 );
 
 // The dispatch-routing summary is prose that will be re-wrapped one day, so
