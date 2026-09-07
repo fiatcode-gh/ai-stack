@@ -20,6 +20,7 @@
 		"npm:@ayulab/pi-rewind",
 		"npm:@tintinweb/pi-subagents",
 		"npm:pi-mcp-adapter",
-		"npm:pi-background-tasks"
+		"npm:pi-background-tasks",
+		"npm:context-mode"
 	]
 }

@@ -238,7 +238,8 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
 - **`packages`** — the provider/subagent/todo/support packages
   (`pi-ollama-cloud`, `pi-web-access`, `@juicesharp/rpiv-ask-user-question`,
   `pi-lens`, `@juicesharp/rpiv-todo`, `@ayulab/pi-rewind`,
-  `@tintinweb/pi-subagents`, `pi-mcp-adapter`, `pi-background-tasks`).
+  `@tintinweb/pi-subagents`, `pi-mcp-adapter`, `pi-background-tasks`,
+  `context-mode`).
 
 `pi-web-access` reads a **second** config file, which `settings.json` does not
 carry — copy `web-search.example.json` to `~/.pi/web-search.json`. Note the path:
@@ -276,8 +277,11 @@ MCP servers live at `~/.pi/agent/mcp.json` (the adapter's "Pi global override"
 layer, or `$PI_CODING_AGENT_DIR/mcp.json` when that is set). The adapter also
 reads the tool-agnostic `~/.agents/mcp.json` at lower precedence — that is
 where this config used to live, and it moved here when `~/.agents/` was retired
-(2026-08-01). It holds a plaintext API key, so it stays out of this repo:
-untracked, machine-local, no example file.
+(2026-08-01). The API key means the live file itself stays out of this repo,
+but a sanitized template ships as `mcp.example.json` — the installer
+deliberately never copies it (a placeholder key would leave a config that
+looks wired but silently fails), so copy it by hand, once, and replace the
+placeholder.
 
 Plus two Pi-specific symlinks — a per-file one for the global doctrine, and a
 whole-directory one for the agent definitions (skills need none; the
