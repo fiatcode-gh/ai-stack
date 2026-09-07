@@ -41,6 +41,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:
 - **YAGNI** — Don't build what isn't needed yet
 - **DRY** — Don't repeat yourself, but don't abstract prematurely either
 - **Separation of concerns** — Keep layers and modules focused on a single responsibility
+- **Self-explaining code** — code explains itself; a comment exists only to say *why*, never *how*, and only when the reason cannot live in the code. No narration, no restating the next line, no comments that describe the change instead of the code.
 
 ## Communication
 
