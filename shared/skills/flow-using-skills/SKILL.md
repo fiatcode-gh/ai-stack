@@ -39,14 +39,21 @@ clarifying questions. If a skill might apply, read it and follow it.
 ## Rules
 
 - Process order: design, then plan, then execute. Never skip ahead to code.
-- Exception - trivial change: a mechanical edit with no design decision
-  (typo, rename, config value, dependency bump, one-file fix under ~10
-  lines). Make the edit directly in this session. This gate skips the
-  whole flow; a workflow above it may separately drop just the plan
-  document for small work. Before claiming done, read flow-verification
-  and prove the edit with fresh evidence - the edit tool's success line
-  is not proof. If you are unsure whether it is
-  trivial, it is not - use the full flow.
+- A directory named after the skill set that wrote a file is a tool
+  label, not a content kind. Specs, plans, and reports are filed by
+  document kind, at the path the governing skill names.
+- Ceremony ladder, calibrate it everywhere:
+  - Trivial change: a mechanical edit with no design decision (typo,
+    rename, config value, dependency bump, one-file fix under ~10
+    lines). Make the edit directly in this session. Before claiming
+    done, read flow-verification and prove the edit with fresh
+    evidence - the edit tool's success line is not proof.
+  - Small work: under ~30 lines, no real logic. Implement here,
+    test-first under flow-tdd, no plan document.
+  - Everything else takes the full flow: flow-brainstorming, then
+    flow-writing-plans, then flow-executing-plans.
+  Only the trivial tier skips the whole flow. If you are unsure which
+  tier work falls in, it is not trivial - use the full flow.
 - Questions are tasks too. Check for a skill before answering.
 - Direct instructions from the user override skills.
 - A skill step that mandates subagent dispatch is user-requested by

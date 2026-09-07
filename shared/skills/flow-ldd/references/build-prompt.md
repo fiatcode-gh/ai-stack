@@ -91,7 +91,8 @@ channel text comes from the flow-mailbox skill's
 
 11. **The delegation line, sized to the wave.** Say which execution phases this
     wave actually needs, and do not demand a written plan for work that does not
-    warrant one:
+    warrant one (the thresholds below are the ceremony ladder owned by
+    flow-using-skills - change there, not here):
     - **Roughly thirty changed lines or more, or any real logic** — a written
       plan first (`flow-writing-plans`), then execute test-first.
     - **Smaller than that** — execute test-first, no plan document. Deleting a

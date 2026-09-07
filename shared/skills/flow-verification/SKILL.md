@@ -23,7 +23,9 @@ Before saying done, fixed, passing, or working:
 - "Build works" = the build command, exit 0.
 - "Bug fixed" = the original symptom re-tested and gone.
 - "Subagent finished it" = you ran `git diff` and saw the changes.
-  A subagent's own success report proves nothing.
+  A subagent's own success report proves nothing. The same goes for a
+  subagent's claim about a registry, version, or API shape - hearsay.
+  Re-check the literal response yourself before any destructive edit.
 
 ## Banned without evidence
 

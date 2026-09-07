@@ -39,6 +39,17 @@ as reference.
 - One behavior per test. An "and" in the test name means split it.
 - Hard to test = design problem. Simplify the interface.
 
+## Test craft
+
+- Treat test code as clean code: structure test bodies as `// arrange`,
+  `// act`, `// assert`; keep the file readable even without the
+  comments; decouple repeated setup into shared helper functions or
+  types rather than copy-pasting.
+- A required-phrase test over hard-wrapped prose asserts the wrap, not
+  the phrase - a golden string that spans a line break fails silently,
+  and reading never catches it. Keep asserted phrases short enough to
+  survive a manual re-flow, or match against whitespace-collapsed text.
+
 ## Done checklist
 
 - Every new function has a test you watched fail first.

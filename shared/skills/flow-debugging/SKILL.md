@@ -12,6 +12,8 @@ NO FIX WITHOUT ROOT CAUSE FIRST. A fix for a symptom is a failure.
 1. Read the full error message and stack trace. Slowly.
 2. Reproduce it reliably. Cannot reproduce? Gather data; do not guess.
 3. Check what changed: `git diff`, `git log`, new dependencies, config.
+   "This used to work"? Regression bisect first: git log plus
+   dependency bumps, before proposing a forward fix.
 4. Multi-component systems: log the data at each boundary, run once,
    and find WHICH layer breaks before touching anything.
 5. Trace the bad value backward to where it originates. Fix at the
