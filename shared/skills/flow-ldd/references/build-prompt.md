@@ -60,7 +60,11 @@ channel text comes from the flow-mailbox skill's
    **unmodified** code before anything changes — if they do not, the worker's
    understanding of current behaviour is wrong, and that is a stop-and-report,
    not a thing to work around. Then the change. **Every commit's exit state is
-   green** (doctrine rule 10); no reviewable unit is left red.
+   green** (doctrine rule 10); no reviewable unit is left red. The code
+   standard travels with the method: the standing principles in
+   `shared/agents/GLOBAL.md` plus the three review lenses in
+   `flow-reviewing-prs/references/review-lenses.md` — `flow-tdd`
+   enforces them.
 
 7. **The project's environment traps, restated verbatim.** See below.
 

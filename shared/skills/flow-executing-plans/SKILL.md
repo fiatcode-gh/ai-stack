@@ -53,8 +53,10 @@ they verify, never by file type.
 5. Dispatch ONE reviewer subagent on a stronger model. The prompt:
    "Review commits BASE..HEAD (run `git diff BASE..HEAD`) against this
    task spec: <task text + global constraints>. Check BOTH: (1) spec
-   compliance - everything required, nothing extra; (2) code quality -
-   correctness, tests that assert real behavior, no dead code.
+   compliance - everything required, nothing extra; (2) code quality
+   against the three review lenses in
+   flow-reviewing-prs/references/review-lenses.md: Correctness,
+   Tests and contracts, Craft.
    Report APPROVED, or findings as Critical/Important/Minor with
    file:line."
 6. Critical or Important findings start a fix round: re-dispatch the
@@ -90,7 +92,9 @@ they verify, never by file type.
    The prompt: "Review commits MERGE_BASE..HEAD (run
    `git diff MERGE_BASE..HEAD`) against the whole plan: <every task's
    text + global constraints>. Check BOTH: (1) spec compliance; (2)
-   code quality. Report APPROVED, or findings as
+   code quality against the three review lenses in
+   flow-reviewing-prs/references/review-lenses.md: Correctness,
+   Tests and contracts, Craft. Report APPROVED, or findings as
    Critical/Important/Minor with file:line." Append the recorded
    Minor findings for triage.
 3. One fix dispatch for all findings, one re-review. Residual findings

@@ -37,6 +37,10 @@ it. Save it to `docs/plans/YYYY-MM-DD-<name>.md` and commit.
 
 - No placeholders. Never write "TBD", "handle errors appropriately",
   or "similar to Task N". Write the real content in every task.
+- Code embedded in tasks follows the code standard: the review
+  lenses in `flow-reviewing-prs/references/review-lenses.md` and the
+  standing principles (why-only comments, behavior tests, no
+  swallowed errors). The implementer copies this code as written.
 - Each task is independently testable and ends in a commit.
 - Keep tasks small: minutes of work, not hours.
 - After writing, check the plan against the spec section by section.

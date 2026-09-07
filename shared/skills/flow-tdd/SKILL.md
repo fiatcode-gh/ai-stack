@@ -54,3 +54,13 @@ as reference.
 
 - Every new function has a test you watched fail first.
 - The full suite passes with clean output.
+- Self-review the diff as a reviewer would, against the standard of
+  record: the three review lenses in
+  `flow-reviewing-prs/references/review-lenses.md`.
+  - Correctness - trace every failure path; no swallowed errors,
+    overly broad catches, or unjustified fallbacks.
+  - Tests and contracts - every new behavior maps to a test that
+    would fail on regression; behavior assertions, not
+    implementation coupling.
+  - Craft - comments say why only; precise names; no duplication,
+    deep nesting, or mixed responsibilities.

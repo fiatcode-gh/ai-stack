@@ -51,6 +51,11 @@ topic name as the spec and the plan.
     No plan yet? Read flow-writing-plans, write the plan, get the
     user's approval. Then read flow-executing-plans and flow-tdd, and
     implement the plan task by task.
+    The code standard is the standing principles (GLOBAL.md or your
+    harness equivalent) plus the review lenses in
+    flow-reviewing-prs/references/review-lenses.md; flow-tdd
+    enforces them. The plan's Global constraints override only where
+    stated.
     Do NOT merge, push, open a pull request, run flow-finishing, hand
     this work on again, or delete the report. Integration belongs to the
     session that sent you. Plan wrong, or blocked? Stop and ask the
