@@ -49,8 +49,8 @@ ledger edits land on `main` rather than on feature branches.
 
 ## The spawn boundary: authorization, not risk
 
-**Spawn agents freely for read-only work. Never spawn an agent for work that
-writes.**
+**Architect rule: spawn agents freely for read-only work; never spawn an
+agent for work that writes.**
 
 The reason: read-only work needs no permission the user must grant — its
 failure mode is a wrong claim, and phase 6 catches those. Writing work needs
@@ -65,7 +65,9 @@ user's creating the build session is the authorization; the architect never
 spawned it — it converses with an already-authorized session through the
 unit's mailbox. See the flow-mailbox skill. The cost belongs in the ledger:
 authorization becomes per-session rather than per-action, because a
-background session acts without prompting.
+background session acts without prompting. Nor the build session itself:
+its per-session authorization covers writer subagents dispatched under
+`flow-executing-plans` (complexity decides the mode; `flow-tdd` mandatory).
 
 ## The handoff channel
 

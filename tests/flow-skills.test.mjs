@@ -31,7 +31,7 @@ const EXPECTED = {
 	"flow-using-skills": [
 		"BEFORE any response or action",
 		"Every dispatch says where it routed and why.",
-		"trivial, it is not - use the full flow",
+		"it is not trivial - use the full flow",
 		"prove the edit with fresh evidence",
 		"never substitutes for native invocation",
 		"flow-brainstorming",
@@ -213,8 +213,16 @@ for (const [name, mustContain] of Object.entries(EXPECTED)) {
 	);
 	for (const bad of FORBIDDEN)
 		check(`${name}: no "${bad}"`, !text.includes(bad));
+	// Phrase guards match whitespace-collapsed text (flow-tdd, Test
+	// craft): a golden string that spans a hard wrap must not assert
+	// the wrap. This failure mode is not hypothetical - reflows broke
+	// two guards here on 2026-01-15.
+	const flat = text.replace(/\s+/g, " ");
 	for (const phrase of mustContain)
-		check(`${name}: contains "${phrase.slice(0, 40)}"`, text.includes(phrase));
+		check(
+			`${name}: contains "${phrase.slice(0, 40)}"`,
+			flat.includes(phrase),
+		);
 }
 
 // Worktree directories belong to the user (2026-09-04 spec). No flow

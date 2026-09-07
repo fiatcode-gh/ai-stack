@@ -1,22 +1,29 @@
 ---
 name: flow-executing-plans
-description: Use when an approved implementation plan exists - orchestrate implementer and reviewer subagents task by task
+description: Use when an approved implementation plan exists - execute it task by task in orchestrator or direct mode, judged by complexity
 ---
 
 # Executing plans
 
-You are the orchestrator. You never write code yourself. Subagents
-implement and review; you dispatch, judge, and track progress.
+Choose the mode before the first task and say which you chose; the user's
+explicit choice overrides the judgment.
 
-If the user asks for direct execution instead (no subagents, ceremony
-scaled to a small task), follow their choice: implement each task
-yourself under flow-tdd, then still run the whole-branch review before
-flow-finishing - the After the last task section applies unchanged, so
-a high-risk branch may take dual review, otherwise ONE reviewer.
-Direct mode drops per-task review, not all review. Build and lint
-gates are not a review - they say nothing about spec compliance or
-design. Commit per delivered behavior unit: one purpose per commit,
-tests with the code they verify, never by file type.
+- **Orchestrator mode** - the default for a complex plan: many tasks,
+  sizable tasks, or tasks sharing interfaces. You never write code
+  yourself; subagents implement and review; you dispatch, judge, and
+  track progress.
+- **Direct mode** - the default for a small plan (a few small tasks), or
+  when the user prefers inline execution: implement each task yourself
+  under flow-tdd.
+
+flow-tdd governs every line of production code in both modes. Direct
+mode still runs the whole-branch review before flow-finishing - the
+After the last task section applies unchanged, so a high-risk branch
+may take dual review, otherwise ONE reviewer. Direct mode drops
+per-task review, not all review. Build and lint gates are not a
+review - they say nothing about spec compliance or design. Commit per
+delivered behavior unit: one purpose per commit, tests with the code
+they verify, never by file type.
 
 ## Setup
 
@@ -26,7 +33,7 @@ tests with the code they verify, never by file type.
 2. Read the plan file once. Note its global constraints.
 3. Record the branch base: `git rev-parse HEAD` (call it MERGE_BASE).
 
-## Per task, in plan order
+## Per task, in plan order (orchestrator mode)
 
 1. Record BASE: `git rev-parse HEAD`.
 2. Dispatch ONE implementer subagent on your cheapest capable model.

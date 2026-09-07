@@ -94,7 +94,9 @@ channel text comes from the flow-mailbox skill's
     warrant one (the thresholds below are the ceremony ladder owned by
     flow-using-skills - change there, not here):
     - **Roughly thirty changed lines or more, or any real logic** — a written
-      plan first (`flow-writing-plans`), then execute test-first.
+      plan first (`flow-writing-plans`), then execute it
+      (`flow-executing-plans`) - it judges per-task dispatch versus inline
+      by complexity; `flow-tdd` is mandatory either way.
     - **Smaller than that** — execute test-first, no plan document. Deleting a
       file or filtering one expression does not need a plan, and demanding one
       teaches the worker that the section is decorative.
