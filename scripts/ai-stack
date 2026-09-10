@@ -11,6 +11,15 @@
 # between them; `--all` is the default. `--pi` predates the second tenant and
 # keeps its original meaning.
 #
+# Package sync: pi/settings.example.json's packages array is the single source
+# of truth. install runs `pi install` for packages listed there but missing
+# from the live settings, and `pi remove` for live-only packages, before the
+# settings merge — which then pins packages to exactly the example list
+# (extensions/skills stay union-merge; packages deliberately do not). With no
+# pi CLI on PATH the merge still pins settings.json, and pi installs missing
+# packages on its own next startup; live-only packages then linger on disk
+# until install re-runs with pi available.
+#
 #   scripts/ai-stack install [--pi|--claude|--all] [--dry-run]
 #   scripts/ai-stack verify  [--pi|--claude|--all]
 set -eu
@@ -26,6 +35,7 @@ GLOBAL_MD="$ROOT/shared/agents/GLOBAL.md"
 PI_AGENTS_SRC="$ROOT/pi/agents"
 PI_SETTINGS_EX="$ROOT/pi/settings.example.json"
 PI_WEB_EX="$ROOT/pi/web-search.example.json"
+PI_SUBAGENTS_EX="$ROOT/pi/subagents.example.json"
 CLAUDE_DIR="$HOME/.claude"
 MARKETPLACE="$ROOT/claude/marketplace"
 
@@ -71,6 +81,7 @@ install_pi() {
     info "mkdir -p $PI_DIR"
     info "ln -sfn $GLOBAL_MD $PI_DIR/AGENTS.md"
     info "ln -sfn $PI_AGENTS_SRC $PI_DIR/agents"
+    sync_pi_packages 1
     info "merge $PI_SETTINGS_EX into $PI_DIR/settings.json (non-destructive union)"
   else
     mkdir -p "$PI_DIR"
@@ -78,6 +89,7 @@ install_pi() {
     link "$PI_AGENTS_SRC" "$PI_DIR/agents"
     info "linked $PI_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
     info "linked $PI_DIR/agents -> pi/agents"
+    sync_pi_packages 0
     merge_pi_settings
   fi
   if [ ! -e "$PI_WEB_DIR/web-search.json" ]; then
@@ -92,6 +104,64 @@ install_pi() {
   else
     info "left $PI_WEB_DIR/web-search.json as-is (differs from example — pi's /curator may have rewritten it; not clobbered)"
   fi
+  if [ -e "$PI_SUBAGENTS_EX" ]; then
+    if [ ! -e "$PI_DIR/subagents.json" ]; then
+      if [ "$dry" = 1 ]; then
+        info "cp $PI_SUBAGENTS_EX $PI_DIR/subagents.json"
+      else
+        cp "$PI_SUBAGENTS_EX" "$PI_DIR/subagents.json"
+        info "copied $PI_DIR/subagents.json"
+      fi
+    elif cmp -s "$PI_DIR/subagents.json" "$PI_SUBAGENTS_EX"; then
+      info "subagents.json up-to-date"
+    else
+      info "left $PI_DIR/subagents.json as-is (differs from example — may carry personal settings; not clobbered)"
+    fi
+  fi
+}
+
+sync_pi_packages() { # $1 dry — reconcile packages with settings.example.json, the single source of truth
+  dry=$1
+  if ! command -v pi >/dev/null 2>&1; then
+    info "pi CLI not on PATH — package sync skipped (pi installs example packages on its next startup; re-run install with pi available to also uninstall live-only packages)"
+    return 0
+  fi
+  # Best-effort diff: an unparseable live file defers to merge_pi_settings,
+  # which fails loudly on exactly that a step later. The example's packages
+  # list is the truth, so a missing live file simply means "nothing installed
+  # yet" and every example package becomes an install action.
+  actions=$(node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" <<'JS' 2>/dev/null || true
+const fs = require('fs');
+const [exPath, livePath] = process.argv.slice(2);
+let livePkgs = [];
+try {
+  livePkgs = JSON.parse(fs.readFileSync(livePath, 'utf8')).packages || [];
+} catch (e) {
+  if (fs.existsSync(livePath)) process.exit(0);
+}
+const exPkgs = JSON.parse(fs.readFileSync(exPath, 'utf8')).packages || [];
+for (const p of exPkgs) if (!livePkgs.includes(p)) console.log('install ' + p);
+for (const p of livePkgs) if (!exPkgs.includes(p)) console.log('remove ' + p);
+JS
+)
+  if [ -z "$actions" ]; then
+    info "pi packages match the example"
+    return 0
+  fi
+  printf '%s\n' "$actions" | while IFS= read -r action; do
+    [ -n "$action" ] || continue
+    verb=${action%% *}
+    pkg=${action#* }
+    if [ "$dry" = 1 ]; then
+      info "pi $verb $pkg"
+    else
+      if pi "$verb" "$pkg" --no-approve; then
+        info "pi $verb $pkg"
+      else
+        info "WARN: pi $verb $pkg failed — run it manually, then re-run install"
+      fi
+    fi
+  done
 }
 
 install_claude() {
@@ -156,8 +226,9 @@ const base = p => p.split('/').pop();
 // The example is checked BEFORE the live file, so when both hold a bad value
 // for the same key the example's error is the one reported. Deliberate: the
 // example is repo-controlled and breaks install for every user, so it is the
-// one to fix first.
-for (const key of ['extensions', 'skills', 'packages']) {
+// one to fix first. packages is NOT in the union loop: it is exact-synced to
+// the example below (source of truth), so its example-side guard lives there.
+for (const key of ['extensions', 'skills']) {
   const exVal = ex[key];
   if (exVal !== undefined && exVal !== null && !Array.isArray(exVal)) {
     console.error('error: ' + exPath + ' has a non-array value for key "' + key + '" — fix pi/settings.example.json, then re-run install');
@@ -183,6 +254,22 @@ for (const key of ['extensions', 'skills', 'packages']) {
   for (const e of exArr) if (!seen.has(e)) { out.push(e); seen.add(e); }
   if (out.length > 0 || key in live) live[key] = out;
 }
+// packages: the example is the single source of truth — unlike
+// extensions/skills, live-only entries are NOT preserved. sync_pi_packages ran
+// just before this merge and already installed the missing entries and
+// removed the live-only ones (when the pi CLI was available); pinning here
+// makes the settings file match the example regardless, so a CLI-less run
+// still yields the right list — missing entries are installed by pi on its
+// next startup, and removed-but-on-disk packages linger until install re-runs
+// with pi available (the verify drift check reports them).
+const exPkgs = ex['packages'];
+if (exPkgs !== undefined && exPkgs !== null && !Array.isArray(exPkgs)) {
+  console.error('error: ' + exPath + ' has a non-array value for key "packages" — fix pi/settings.example.json, then re-run install');
+  console.error('  packages is ' + typeof exPkgs + ', expected an array');
+  process.exit(1);
+}
+const pkgs = exPkgs ? exPkgs.map(atRoot) : [];
+if (pkgs.length > 0 || 'packages' in live) live.packages = pkgs;
 for (const k of Object.keys(ex)) if (!(k in live)) live[k] = ex[k];
 const merged = JSON.stringify(live, null, 2) + '\n';
 if (merged === raw) {
@@ -265,6 +352,45 @@ check_pi_websearch() {
     fi
   else
     fail "pi web-search.json missing"
+  fi
+}
+
+check_pi_package_drift() {
+  if ! command -v node >/dev/null 2>&1; then
+    fail "node not found (needed to check package drift)"
+    return 0
+  fi
+  if extras=$(node - "$PI_SETTINGS_EX" "$PI_DIR/settings.json" <<'JS'
+const fs = require('fs');
+try {
+  const ex = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).packages || [];
+  const live = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).packages || [];
+  for (const p of live) if (!ex.includes(p)) console.log('  ' + p);
+} catch {}
+JS
+); then
+    if [ -n "$extras" ]; then
+      warncheck "packages in settings.json not listed in the example (example is the source of truth; re-run install with pi on PATH to remove them):"
+      printf '%s\n' "$extras"
+    else
+      ok "pi settings.json carries no live-only packages"
+    fi
+  else
+    fail "could not read pi settings.json for the package drift check"
+  fi
+}
+
+check_pi_subagents() {
+  if [ ! -e "$PI_SUBAGENTS_EX" ]; then
+    warncheck "pi subagents.example.json missing — subagents.json not verified"
+    return 0
+  fi
+  if [ ! -f "$PI_DIR/subagents.json" ]; then
+    fail "pi subagents.json missing (re-run install)"
+  elif cmp -s "$PI_DIR/subagents.json" "$PI_SUBAGENTS_EX"; then
+    ok "pi subagents.json matches example"
+  else
+    warncheck "pi subagents.json differs from example (may carry personal settings)"
   fi
 }
 
@@ -393,6 +519,8 @@ verify_pi() {
   check_symlink "pi agents/ -> pi/agents" "$PI_DIR/agents" "$PI_AGENTS_SRC"
   check_pi_settings
   check_pi_skills_paths
+  check_pi_package_drift
+  check_pi_subagents
   check_pi_websearch
 }
 

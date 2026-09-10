@@ -237,14 +237,21 @@ Merge into `~/.pi/agent/settings.json` (see `settings.example.json`):
   thinking fold, plus the tool-args CR stripper).
 - **`packages`** — the provider/subagent/todo/support packages
   (`pi-ollama-cloud`, `pi-web-access`, `@juicesharp/rpiv-ask-user-question`,
-  `pi-lens`, `@juicesharp/rpiv-todo`, `@ayulab/pi-rewind`,
-  `@tintinweb/pi-subagents`, `pi-mcp-adapter`, `pi-background-tasks`,
-  `context-mode`).
+  `@juicesharp/rpiv-todo`, `@ayulab/pi-rewind`,
+  `@tintinweb/pi-subagents`, `pi-mcp-adapter`, `pi-background-tasks`).
+  The example's list is the single source of truth: `scripts/ai-stack install`
+  runs `pi install` for listed-but-missing packages and `pi remove` for
+  live-only ones (skipped when the pi CLI is off PATH).
 
 `pi-web-access` reads a **second** config file, which `settings.json` does not
 carry — copy `web-search.example.json` to `~/.pi/web-search.json`. Note the path:
 `~/.pi/`, **not** `~/.pi/agent/` alongside `settings.json`. It pins search to the
 two backends that cost nothing and synthesize nothing:
+
+`pi-subagents` reads its own — copy `subagents.example.json` to
+`~/.pi/agent/subagents.json`. It pins `workflowsEnabled: false`: the scripted
+`SubagentWorkflow` tool's schema costs ~6k tokens on every session start and
+was never used; bare `Agent` dispatch is the workflow here.
 
 - **`workflow: "none"`** — raw results. The default `summary-review` opens a
   browser curator and drafts a summary with `summaryModel`; `auto-summary` skips

@@ -15,12 +15,10 @@
 		"npm:pi-ollama-cloud",
 		"npm:pi-web-access",
 		"npm:@juicesharp/rpiv-ask-user-question",
-		"npm:pi-lens",
 		"npm:@juicesharp/rpiv-todo",
 		"npm:@ayulab/pi-rewind",
 		"npm:@tintinweb/pi-subagents",
 		"npm:pi-mcp-adapter",
-		"npm:pi-background-tasks",
-		"npm:context-mode"
+		"npm:pi-background-tasks"
 	]
 }

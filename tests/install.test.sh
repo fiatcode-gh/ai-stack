@@ -21,7 +21,16 @@ assert() { # $1 name, rest = condition command
   name=$1; shift
   if "$@"; then pass=$((pass+1)); echo "ok: $name"; else fail=$((fail+1)); echo "FAIL: $name"; fi
 }
-run() { HOME="$TMP" "$SCRIPT" "$@"; }
+# pi stub: shadows any real pi on PATH so package-sync calls are recorded,
+# never executed — without it, every drifted-settings install test would drive
+# the real pi CLI (network, real installs) inside the sandbox. run() prepends
+# stubbin and points the stub's log at $TMP.
+mkdir -p "$TMP/stubbin"
+printf '#!/bin/sh\necho "$*" >> "${PI_CALLS_LOG:?}"\nexit 0\n' > "$TMP/stubbin/pi"
+chmod +x "$TMP/stubbin/pi"
+PI_CALLS_LOG="$TMP/pi-calls.log"
+: > "$PI_CALLS_LOG"
+run() { HOME="$TMP" PI_CALLS_LOG="$PI_CALLS_LOG" PATH="$TMP/stubbin:$PATH" "$SCRIPT" "$@"; }
 make_fixture_repo() { # $1 dir  rest = opt-in bundles: skills | pi
   # Common core, shared by every fixture-repo scaffold below: a copied-script
   # technique so ROOT derives from the fixture, not the real checkout, plus
@@ -43,6 +52,7 @@ make_fixture_repo() { # $1 dir  rest = opt-in bundles: skills | pi
       pi)
         mkdir -p "$fxdir/pi/agents"
         printf '{}\n' > "$fxdir/pi/web-search.example.json"
+        printf '%s\n' '{"workflowsEnabled":false}' > "$fxdir/pi/subagents.example.json"
         ;;
       claude)
         mkdir -p "$fxdir/claude/marketplace/.claude-plugin" \
@@ -83,22 +93,29 @@ assert "agents/ symlinks to pi/agents" sh -c "test -L \"$TMP/.pi/agent/agents\" 
 expect_rc 0 "verify green after install" run verify --pi
 
 # --- Task 2: settings merge + web-search ---
-printf '%s\n' '{"defaultProvider":"deepseek","packages":["npm:pi-mcp-adapter"]}' > "$TMP/.pi/agent/settings.json"
+printf '%s\n' '{"defaultProvider":"deepseek","packages":["npm:pi-lens"]}' > "$TMP/.pi/agent/settings.json"
 run install
-expect_rc 0 "merge adds example keys and entries, keeps personal key and live package" \
+expect_rc 0 "merge adds example keys and entries, keeps personal key; live-only package dropped (example is the package source of truth)" \
   node -e '
 const fs = require("fs");
 const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const ex = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const miss = [];
 if (s.defaultProvider !== "deepseek") miss.push("defaultProvider overwritten");
-if (!(s.packages || []).includes("npm:pi-mcp-adapter")) miss.push("pi-mcp-adapter dropped");
-for (const k of ["extensions","skills","packages"]) {
+if ((s.packages || []).some(e => e.includes("pi-lens"))) miss.push("live-only pi-lens kept");
+const livePkgs = (s.packages || []).map(e => e.split("/").pop()).sort();
+const exPkgs = (ex.packages || []).map(e => e.split("/").pop()).sort();
+if (JSON.stringify(livePkgs) !== JSON.stringify(exPkgs)) miss.push("packages not exact-synced: " + JSON.stringify(livePkgs));
+for (const k of ["extensions","skills"]) {
   const have = new Set((s[k] || []).map(e => e.split("/").pop()));
   for (const e of (ex[k] || [])) if (!have.has(e.split("/").pop())) miss.push(k + ": " + e);
 }
 if (miss.length) { console.error(miss.join("\n")); process.exit(1); }
 ' "$TMP/.pi/agent/settings.json" "$ROOT/pi/settings.example.json"
+assert "package sync ran pi remove for the live-only package" \
+  sh -c "grep -qF 'remove npm:pi-lens --no-approve' \"$TMP/pi-calls.log\""
+assert "package sync ran pi install for a missing example package" \
+  sh -c "grep -qF 'install npm:pi-ollama-cloud --no-approve' \"$TMP/pi-calls.log\""
 printf '%s\n' '{"extensions":["~/Development/Projects/fiatcode/ai-stack/pi/extensions/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
 run install
 assert "stale ~/… extension entry normalized to derived root" \
@@ -111,6 +128,49 @@ run install
 assert "web-search.json left as-is when differing" \
   sh -c "grep -q summary-review \"$TMP/.pi/web-search.json\""
 expect_rc 0 "verify tolerates differing web-search.json (warning only)" run verify --pi
+
+# --- Sweep-06 Task 1: subagents.example.json copy semantics (web-search twin) ---
+assert "subagents.json copied on install" \
+  cmp -s "$TMP/.pi/agent/subagents.json" "$ROOT/pi/subagents.example.json"
+printf '%s\n' '{"workflowsEnabled":true}' > "$TMP/.pi/agent/subagents.json"
+run install --pi
+assert "subagents.json left as-is when differing" \
+  sh -c "grep -qF '{\"workflowsEnabled\":true}' \"$TMP/.pi/agent/subagents.json\""
+expect_rc 0 "verify tolerates differing subagents.json (warning only)" run verify --pi
+rm -f "$TMP/.pi/agent/subagents.json"
+expect_rc 1 "verify fails when subagents.json missing" run verify --pi
+run install --pi
+assert "subagents.json restored by install" \
+  cmp -s "$TMP/.pi/agent/subagents.json" "$ROOT/pi/subagents.example.json"
+
+# --- Sweep-06 Task 2: package sync degrades gracefully without the pi CLI ---
+# PATH gives node (so need_node passes and the merge runs) but no pi: the
+# merge still pins settings.json to the example list, and the sync reports its
+# skip instead of failing the whole install. NOPI_FAKEBIN mirrors the FAKEBIN
+# scaffold used by the node-guard tests below, plus a node symlink — FAKEBIN
+# itself is deliberately node-less and is only defined later in the file.
+NOPI_HOME="$TMP/nopi-home"
+mkdir -p "$NOPI_HOME/.pi/agent" "$TMP/nodebin" "$TMP/nopi-fakebin"
+ln -s "$(command -v node)" "$TMP/nodebin/node"
+for t in sh dirname mkdir ln cp cmp cat readlink awk; do
+  ln -s "$(command -v "$t")" "$TMP/nopi-fakebin/$t"
+done
+printf '%s\n' '{"packages":["npm:gone-package"]}' > "$NOPI_HOME/.pi/agent/settings.json"
+: > "$TMP/pi-calls.log"
+set +e
+HOME="$NOPI_HOME" PI_CALLS_LOG="$TMP/pi-calls.log" PATH="$TMP/nodebin:$TMP/nopi-fakebin" \
+  "$SCRIPT" install --pi > "$TMP/nopi.out" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 0 ] \
+  && grep -q 'package sync skipped' "$TMP/nopi.out" \
+  && ! [ -s "$TMP/pi-calls.log" ]; then
+  pass=$((pass+1)); echo "ok: install --pi without pi CLI skips sync, still exits 0"
+else
+  fail=$((fail+1)); echo "FAIL: install --pi without pi CLI (rc=$rc)"; cat "$TMP/nopi.out"
+fi
+assert "CLI-less install still pins settings.json packages to the example" \
+  sh -c "! grep -qF 'npm:gone-package' \"$NOPI_HOME/.pi/agent/settings.json\""
 # --- Task 2 fix round (reviewer Important): stale-path entry dedup ---
 printf '%s\n' '{"extensions":["/tmp/elsewhere/ai-memory.ts"]}' > "$TMP/.pi/agent/settings.json"
 run install

@@ -9,9 +9,6 @@
 				"--api-key",
 				"ctx7sk-REPLACE-WITH-YOUR-KEY"
 			]
-		},
-		"context-mode": {
-			"command": "context-mode"
 		}
 	}
 }
