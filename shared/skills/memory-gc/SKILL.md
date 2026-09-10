@@ -1,6 +1,6 @@
 ---
 name: memory-gc
-description: Prune and consolidate the AI memory hub in the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — the periodic garbage-collection pass over pages/AI Memory.md that keeps session-start injection lean. Trigger explicitly when the user says "gc memory", "prune my AI memory", "clean up the memory hub", "memory is getting long", or asks for periodic memory maintenance; also OFFER a pass (never run one unasked) when injected memory visibly carries stale, superseded, or contradictory bullets — e.g. facts about a tool the hub itself says is retired. Do not trigger for writing a new memory (that's memory-update), reading memories back (recall-memory), or human-graph cleanup of journals and pages (retrofit). Propose-first with per-bullet consent — never deletes silently.
+description: Garbage-collect the AI memory hub in the user's weft graph (`${WEFT_GRAPH}`) — prune and consolidate stale, superseded, or contradictory bullets from pages/AI Memory.md so session-start injection stays lean. Trigger explicitly on "gc memory", "prune my AI memory", "clean up the memory hub", "memory is getting long", or asks for periodic memory maintenance; also OFFER a pass (never run one unasked) when injected memory visibly contradicts itself. Not for writing memories (memory-update), reading them back (recall-memory), or human-graph cleanup (retrofit). Propose-first with per-bullet consent — never deletes silently.
 ---
 
 # weft — Memory GC

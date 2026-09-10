@@ -1,6 +1,6 @@
 ---
 name: forgejo
-description: Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — the gh-equivalent for forge work, wrapping the `tea` CLI. Covers the everyday PR loop (open, read with CI + reviews, checkout, record an approve/reject the user already decided, merge), issues, review comments, releases, and "what needs my attention". Trigger whenever the user wants to open/read/merge a PR, fetch CI status, list notifications, or file an issue on a git.fiatcode.dev repo — phrasings include "open a PR", "merge this PR", "is CI green", "what needs my attention on Forgejo", "file an issue". Do NOT trigger when the repo's git remote is github.com — that stays `gh`'s job; this skill is Forgejo-only. Not for forming a review verdict (flow-reviewing-prs), not for triaging feedback on the user's own PR (flow-receiving-pr-reviews), and not for repo/org admin or CI secrets (migration one-offs).
+description: Daily-driver for the self-hosted Forgejo at git.fiatcode.dev — the gh-equivalent wrapping the `tea` CLI: the everyday PR loop (open, read with CI + reviews, checkout, merge), issues, review comments, releases, and "what needs my attention". Trigger on any forge work on a git.fiatcode.dev repo — "open a PR", "merge this PR", "is CI green", "what needs my attention", "file an issue". Not for github.com remotes (that's `gh`'s job), forming review verdicts (flow-reviewing-prs), triaging feedback on the user's own PR (flow-receiving-pr-reviews), or repo/org admin and CI secrets.
 ---
 
 # Forgejo — daily driver (`gh`-equivalent for git.fiatcode.dev)

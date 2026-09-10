@@ -1,6 +1,6 @@
 ---
 name: find-todo
-description: Surface outstanding TODOs and LATERs from the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — either filtered by a topic the user names ("what's open for Fruit Tracker?", "any TODOs on OpenClaw?", "show me my pending weft tasks about X") or auto-pulled at the end of a session to remind the user of follow-ups touching whatever they just worked on. Trigger this whenever the user asks what's left to do, what's outstanding, what they were going to follow up on, or what pending items exist in their notes — phrasings include "what's open", "follow-ups", "pending", "still to do", "what was I going to revisit", and "show me TODOs". Also trigger proactively at the end of substantive work on a project to surface any stale TODOs touching it. Do not trigger when the user is asking about external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
+description: Surface outstanding TODOs and LATERs from the user's weft graph (`${WEFT_GRAPH}`, typically `~/Documents/fiat-codex`) — filtered by a topic the user names, or auto-pulled at the end of a session to remind them of follow-ups on what they just worked on. Trigger on asks like "what's open", "what's left", "follow-ups", "pending", "show me TODOs", "what was I going to revisit", and proactively at the end of substantive work on a project. Not for external task systems (ClickUp, Linear, GitHub issues) — those have their own integrations.
 ---
 
 # weft — Find TODO

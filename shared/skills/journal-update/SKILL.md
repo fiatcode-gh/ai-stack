@@ -1,6 +1,6 @@
 ---
 name: journal-update
-description: Log just-finished agent work into the user's weft graph (path controlled by the shell variable `${WEFT_GRAPH}` — typically `~/Documents/fiat-codex`) — appends a journal bullet for today, creates or extends any wiki-linked pages it touches, and matches the user's terse engineer-direct style. Trigger this whenever the user signals a task is wrapping up ("log this", "update weft", "write it up", "add to journal", "fiat-codex this", "I'm done"), and also proactively at the end of substantive coding work (a feature shipped, a bug rooted-caused, a service deployed, a learning worth remembering) — even if the user doesn't explicitly ask. Do not trigger for trivial one-line fixes, exploratory chatter, or work the user has not approved as finished.
+description: Log just-finished agent work into the user's weft graph (`${WEFT_GRAPH}`, typically `~/Documents/fiat-codex`) — append a journal bullet for today, create or extend wiki-linked pages it touches, in the user's terse engineer-direct style. Trigger when the user signals wrap-up ("log this", "update weft", "write it up", "add to journal", "I'm done"), and proactively at the end of substantive coding work (feature shipped, bug root-caused, service deployed) even unasked. Not for trivial one-line fixes, exploratory chatter, or work the user hasn't approved as finished.
 ---
 
 # weft — Journal Update
