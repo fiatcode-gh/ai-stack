@@ -87,6 +87,24 @@ for (const file of files) {
 	const text = readFileSync(file, "utf8");
 	for (const bad of FORBIDDEN)
 		check(`${rel}: no "${bad}"`, !text.includes(bad));
+	// Frontmatter YAML validity, cheap form: an unquoted scalar value carrying
+	// ": " is a compact-mapping breaker (the parser reads the tail as a nested
+	// key), which is exactly the shape a trimmed description can introduce. A
+	// quoted value is fine — colons may appear freely inside it.
+	const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
+	if (fm) {
+		for (const line of fm[1].split("\n")) {
+			const kv = line.match(/^(\w+):\s(.*)$/);
+			if (!kv) continue;
+			const [, key, raw] = kv;
+			if (raw.startsWith('"') || raw.startsWith("'") || raw.startsWith("["))
+				continue;
+			check(
+				`${rel}: ${key} value has no compact-mapping ": "`,
+				!/:\s/.test(raw),
+			);
+		}
+	}
 }
 
 // Cross-reference integrity: conventions.md delegates two structural migrations
