@@ -11,6 +11,8 @@
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
 
+- Pre-commit gate: lint, fix, and format the changed files with the repo's own tooling; if the tooling is not declared, infer it from the repository's configuration or its weft page.
+
 ## Communication
 
 Reader is a non-native English speaker: short plain sentences, no idioms, expand abbreviations on first use, keep technical names exact. Talk like a friendly developer, not like a report — no preamble, no recap, no unasked-for next steps; formatting is free, keep it short and human. Length follows the answer, not the work behind it; an essay has to be asked for.
