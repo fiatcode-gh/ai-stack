@@ -11,6 +11,14 @@
 # between them; `--all` is the default. `--pi` predates the second tenant and
 # keeps its original meaning.
 #
+# A third tenant, the omp harness (~/.omp), joined on 2026-09-10. It has no
+# package sync (omp's built-ins replaced pi's npm packages) and no settings
+# merge: omp's live config is YAML (config.yml) and carrying personal keys
+# there, so install only seeds a MISSING config.yml from omp/config.example.yml
+# and reports any managed entry it cannot find in an existing one as an
+# explicit add-this-line instruction — the same printing-beats-silence stance
+# install_claude takes for the marketplace commands a shell cannot run.
+#
 # Package sync: pi/settings.example.json's packages array is the single source
 # of truth. install runs `pi install` for packages listed there but missing
 # from the live settings, and `pi remove` for live-only packages, before the
@@ -38,6 +46,9 @@ PI_WEB_EX="$ROOT/pi/web-search.example.json"
 PI_SUBAGENTS_EX="$ROOT/pi/subagents.example.json"
 CLAUDE_DIR="$HOME/.claude"
 MARKETPLACE="$ROOT/claude/marketplace"
+OMP_DIR="$HOME/.omp/agent"
+OMP_CONFIG_EX="$ROOT/omp/config.example.yml"
+OMP_MCP_EX="$ROOT/omp/mcp.example.json"
 
 info() { printf '%s\n' "$*"; }
 badusage() { printf 'error: %s\n' "$*" >&2; usage >&2; exit 2; }
@@ -69,7 +80,8 @@ usage: ai-stack {install|verify} [--pi|--claude|--all] [--dry-run]
   verify     check the deployment matches the repo; exit 1 on any failure
   --pi       the pi harness (~/.pi)
   --claude   the Claude Code harness (~/.claude) and the local marketplace
-  --all      both tenants (default)
+  --omp      the omp harness (~/.omp)
+  --all      all three tenants (default)
   --dry-run  install only: print what would be done without writing
 EOF
 }
@@ -185,6 +197,68 @@ install_claude() {
   info "  /plugin install weft@fiatcode"
   info "  /plugin install flow@fiatcode"
   info "then /reload-plugins after any SKILL.md edit."
+}
+
+# Managed-entry tails derived from the example, so omp/config.example.yml stays
+# the single source of truth. Each entry is reduced to its ai-stack/... tail so
+# the checks match either the ~ or absolute spelling of the same path — the
+# same ~/ rendering problem check_pi_skills_paths solves for pi, without a YAML
+# parser (omp's live config is YAML; parsing it here would need a dependency).
+omp_managed_entries() {
+	sed -n 's/^[[:space:]]*-[[:space:]]*\(~\/\?.*\)$/\1/p' "$OMP_CONFIG_EX"
+}
+
+install_omp() {
+  dry=$1
+  if [ "$dry" = 1 ]; then
+    info "mkdir -p $OMP_DIR"
+    info "ln -sfn $GLOBAL_MD $OMP_DIR/AGENTS.md"
+    sync_omp_config 1
+  else
+    mkdir -p "$OMP_DIR"
+    link "$GLOBAL_MD" "$OMP_DIR/AGENTS.md"
+    info "linked $OMP_DIR/AGENTS.md -> shared/agents/GLOBAL.md"
+    sync_omp_config 0
+  fi
+  if [ ! -e "$OMP_DIR/mcp.json" ]; then
+    info "copy $OMP_MCP_EX to $OMP_DIR/mcp.json by hand and replace the placeholder API key (the example's _comment explains why install does not copy it)"
+  else
+    info "$OMP_DIR/mcp.json present (not compared — carries the personal API key)"
+  fi
+}
+
+sync_omp_config() { # $1 dry — seed or report; never rewrite an existing config.yml
+  dry=$1
+  if [ ! -f "$OMP_DIR/config.yml" ]; then
+    if [ "$dry" = 1 ]; then
+      info "cp $OMP_CONFIG_EX $OMP_DIR/config.yml"
+    else
+      cp "$OMP_CONFIG_EX" "$OMP_DIR/config.yml"
+      info "copied $OMP_DIR/config.yml from the example"
+    fi
+    return 0
+  fi
+  # An existing config.yml is never rewritten (it carries personal keys), so a
+  # missing managed entry is reported as an explicit instruction instead.
+  for entry in $(omp_managed_entries); do
+    if omp_registered "$entry"; then
+      info "config.yml registers $entry"
+    else
+      info "add to $OMP_DIR/config.yml under the matching key:"
+      info "  - $entry"
+    fi
+  done
+}
+
+# True when config.yml carries the managed entry. Strict on purpose: accept the
+# example's ~/ spelling (omp expands it at load) or this checkout's absolute
+# path ($ROOT/..., replacing everything up to ai-stack/ the same way pi's
+# merge does), but NOT a loose ai-stack/... tail match — a tail would also pass
+# for a different checkout's registration, which verify must not bless.
+omp_registered() { # $1 entry path from the example
+  [ -f "$OMP_DIR/config.yml" ] || return 1
+  suffix="${1#*ai-stack/}"
+  grep -qF "$ROOT/$suffix" "$OMP_DIR/config.yml" || grep -qF "$1" "$OMP_DIR/config.yml"
 }
 
 merge_pi_settings() {
@@ -524,12 +598,47 @@ verify_pi() {
   check_pi_websearch
 }
 
+verify_omp() {
+  check_symlink "omp AGENTS.md -> shared/agents/GLOBAL.md" "$OMP_DIR/AGENTS.md" "$GLOBAL_MD"
+  if [ ! -f "$OMP_DIR/config.yml" ]; then
+    fail "omp config.yml missing (re-run install)"
+  else
+    for entry in $(omp_managed_entries); do
+      if omp_registered "$entry"; then
+        ok "omp config.yml registers $entry"
+      else
+        fail "omp config.yml missing managed entry: $entry (re-run install)"
+      fi
+    done
+    # The skills entry is the only one that must also EXIST on disk: omp loads
+    # zero skills from a registered-but-absent directory while every grep above
+    # still passes — the same silently-broken-install trap
+    # check_pi_skills_paths exists to catch for pi.
+    skills_suffix=$(omp_managed_entries | sed -n 's/.*ai-stack\/\(.*\)/\1/p' | grep '^shared/' || true)
+    if [ -n "$skills_suffix" ] && [ -d "$ROOT/$skills_suffix" ]; then
+      ok "omp config.yml skills path exists on disk"
+    else
+      fail "omp config.yml registers shared/skills, which is not a directory"
+    fi
+  fi
+  if [ -f "$OMP_DIR/mcp.json" ]; then
+    if command -v node >/dev/null 2>&1 && node -e 'const c=require(process.argv[1]);if(!c.mcpServers||!c.mcpServers.context7)process.exit(1)' "$OMP_DIR/mcp.json" 2>/dev/null; then
+      ok "omp mcp.json parses and carries context7"
+    else
+      fail "omp mcp.json is unparseable or has no context7 server"
+    fi
+  else
+    warncheck "omp mcp.json missing — copy omp/mcp.example.json by hand and replace the placeholder key (context7 unavailable until then)"
+  fi
+}
+
 verify() {
   CHECKS=0; FAILS=0
   case "$TENANT" in
     pi)     verify_pi ;;
     claude) verify_claude ;;
-    all)    verify_pi; verify_claude ;;
+    omp)    verify_omp ;;
+    all)    verify_pi; verify_claude; verify_omp ;;
   esac
   printf '%s checks, %s failed\n' "$CHECKS" "$FAILS"
   [ "$FAILS" -eq 0 ]
@@ -545,6 +654,7 @@ for arg in "$@"; do
     verify)  MODE=verify ;;
     --pi)     TENANT=pi ;;
     --claude) TENANT=claude ;;
+    --omp)    TENANT=omp ;;
     --all)    TENANT=all ;;
     --dry-run) DRY=1 ;;
     *) badusage "unknown argument: $arg" ;;
@@ -557,7 +667,8 @@ case "$MODE" in
     case "$TENANT" in
       pi)     install_pi "$DRY" ;;
       claude) install_claude "$DRY" ;;
-      all)    install_pi "$DRY"; install_claude "$DRY" ;;
+      omp)    install_omp "$DRY" ;;
+      all)    install_pi "$DRY"; install_claude "$DRY"; install_omp "$DRY" ;;
     esac
     ;;
   verify)  verify ;;

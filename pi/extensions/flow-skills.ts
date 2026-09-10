@@ -9,7 +9,12 @@
 // harness-bound: registers on pi's session-start and post-compaction
 // extension events. Claude Code's peer is the flow plugin's SessionStart
 // hook (claude/hooks/flow-session-start.sh), held byte-identical by
-// tests/flow-bootstrap-parity.test.mjs.
+// tests/flow-bootstrap-parity.test.mjs. omp ([[oh-my-pi]]) shares this file
+// through the symlink omp/extensions/flow-skills.ts: its event surface is
+// API-identical to pi's, the type-only import never resolves at runtime
+// (transpilers erase it), and both extension dirs sit at the same
+// <tenant>/extensions depth, so ../../shared/skills resolves identically
+// whichever path imports the file.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
