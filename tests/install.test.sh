@@ -44,20 +44,6 @@ make_fixture_repo() { # $1 dir  rest = opt-in bundles: skills | pi
   # self-evident without relying on that cp behaviour.
   chmod +x "$fxdir/scripts/ai-stack"
   printf 'fixture GLOBAL\n' > "$fxdir/shared/agents/GLOBAL.md"
-  # omp tenant: bare install/verify cover all three tenants, so every fixture
-  # carries the omp examples. shared/skills exists too — omp verify requires
-  # the registered skills path to be a directory on disk.
-  mkdir -p "$fxdir/omp/extensions" "$fxdir/shared/skills"
-  printf '%s\n' \
-    'extensions:' \
-    '  - ~/Development/Projects/fiatcode/ai-stack/omp/extensions/ai-memory.ts' \
-    '  - ~/Development/Projects/fiatcode/ai-stack/omp/extensions/flow-skills.ts' \
-    'skills:' \
-    '  customDirectories:' \
-    '    - ~/Development/Projects/fiatcode/ai-stack/shared/skills' \
-    > "$fxdir/omp/config.example.yml"
-  printf '%s\n' '{"mcpServers":{"context7":{"command":"true"}}}' \
-    > "$fxdir/omp/mcp.example.json"
   for fxbundle in "$@"; do
     case "$fxbundle" in
       skills)
@@ -328,12 +314,9 @@ assert "second install run reports settings up-to-date" \
 # was reachable through pi the whole time, and became the ONLY reachable one
 # once reasonix was dropped. The fixture omits the `skills` bundle, so
 # shared/skills is absent while settings.json still registers it.
-# The fixture needs the skills dir ABSENT for the gate below — the omp fixture
-# files added to the common core create it, so drop it explicitly.
 PIMISS_HOME="$TMP/pimiss-home"
 PIMISS_REPO="$PIMISS_HOME/repo"
 make_fixture_repo "$PIMISS_REPO" pi
-rmdir "$PIMISS_REPO/shared/skills"
 printf '%s\n' "{\"skills\":[\"$PIMISS_REPO/shared/skills\"]}" \
   > "$PIMISS_REPO/pi/settings.example.json"
 HOME="$PIMISS_HOME" "$PIMISS_REPO/scripts/ai-stack" install --pi >/dev/null
@@ -808,79 +791,11 @@ rm -f "$TMP/.claude/CLAUDE.md"
 # tenants, a bare verify must be green for both. That is the whole point — a
 # bare verify covering half the deployment was the defect.
 expect_rc 0 "bare install exits 0" run install
-expect_rc 0 "bare verify is green for all tenants after a bare install" run verify
+expect_rc 0 "bare verify is green for both tenants after a bare install" run verify
 run verify > "$TMP/both-verify.out" 2>&1
 assert "bare verify reports pi checks" grep -q 'pi AGENTS.md' "$TMP/both-verify.out"
 assert "bare verify reports claude checks" \
   grep -q 'claude CLAUDE.md' "$TMP/both-verify.out"
-assert "bare verify reports omp checks" \
-  grep -q 'omp AGENTS.md' "$TMP/both-verify.out"
-
-# --- omp tenant -----------------------------------------------------------
-# install seeds a MISSING config.yml from the example and NEVER rewrites an
-# existing one (it carries personal keys); a managed entry missing from an
-# existing file is reported as an instruction, not written. verify accepts the
-# ~ spelling from the example or this checkout's absolute path — but not a
-# wrong-checkout path, which a loose ai-stack/... tail match would bless.
-OMFR="$TMP/repo-omp"; OMHOME="$TMP/home-omp"
-make_fixture_repo "$OMFR"
-omrun() { HOME="$OMHOME" PATH="$TMP/stubbin:$PATH" "$OMFR/scripts/ai-stack" "$@"; }
-
-omrun install --omp --dry-run > "$TMP/omp-dry.out" 2>&1
-assert "install --omp --dry-run names the AGENTS.md symlink" \
-  grep -q "$OMHOME/.omp/agent/AGENTS.md" "$TMP/omp-dry.out"
-assert "install --omp --dry-run writes nothing" \
-  sh -c "test ! -e '$OMHOME/.omp'"
-
-expect_rc 0 "install --omp exits 0" omrun install --omp
-assert "omp AGENTS.md is a symlink to GLOBAL.md" \
-  sh -c "test -L '$OMHOME/.omp/agent/AGENTS.md' && \
-         [ \"\$(readlink -f '$OMHOME/.omp/agent/AGENTS.md')\" = '$OMFR/shared/agents/GLOBAL.md' ]"
-assert "omp config.yml seeded from the example" \
-  cmp -s "$OMHOME/.omp/agent/config.yml" "$OMFR/omp/config.example.yml"
-expect_rc 0 "verify --omp green after seed install" omrun verify --omp
-
-# An existing config.yml is sacred: personal keys stay, and a missing managed
-# entry is PRINTED as an instruction rather than written. A wrong-checkout
-# registration must NOT satisfy the check.
-printf '%s\n' \
-  'modelRoles:' \
-  '  default: ollama-cloud/glm-5.3' \
-  'extensions:' \
-  '  - /opt/other-checkout/ai-stack/omp/extensions/ai-memory.ts' \
-  > "$OMHOME/.omp/agent/config.yml"
-omrun install --omp > "$TMP/omp-merge.out" 2>&1
-assert "install --omp leaves a personal config.yml untouched" \
-  grep -q 'modelRoles' "$OMHOME/.omp/agent/config.yml"
-assert "install --omp reports the missing managed entry" \
-  grep -q 'flow-skills.ts' "$TMP/omp-merge.out"
-assert "install --omp does not treat a wrong-checkout path as registered" \
-  grep -q 'add to' "$TMP/omp-merge.out"
-expect_rc 1 "verify --omp fails while a managed entry is missing" omrun verify --omp
-omrun verify --omp > "$TMP/omp-verify.out" 2>&1 || true
-assert "verify --omp names the missing entry" \
-  grep -q 'flow-skills.ts' "$TMP/omp-verify.out"
-
-# Both accepted spellings satisfy the same check: this checkout's absolute
-# path, and the ~ spelling from the example.
-printf '%s\n' \
-  'extensions:' \
-  "  - $OMFR/omp/extensions/ai-memory.ts" \
-  '  - ~/Development/Projects/fiatcode/ai-stack/omp/extensions/flow-skills.ts' \
-  'skills:' \
-  '  customDirectories:' \
-  "    - $OMFR/shared/skills" \
-  > "$OMHOME/.omp/agent/config.yml"
-expect_rc 0 "verify --omp accepts absolute and ~ spellings" omrun verify --omp
-
-# mcp.json is a copy-by-hand file carrying the personal API key: its absence is
-# a warning, its presence is only checked for parse + context7 presence.
-printf 'not json at all\n' > "$OMHOME/.omp/agent/mcp.json"
-expect_rc 1 "verify --omp fails on an unparseable mcp.json" omrun verify --omp
-printf '%s\n' '{"mcpServers":{"other":{}}}' > "$OMHOME/.omp/agent/mcp.json"
-expect_rc 1 "verify --omp fails when mcp.json lacks context7" omrun verify --omp
-rm -f "$OMHOME/.omp/agent/mcp.json"
-expect_rc 0 "verify --omp green without mcp.json (warn only)" omrun verify --omp
 
 if [ "$fail" -eq 0 ]; then
   echo "install.test: all $pass assertions passed"

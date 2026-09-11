@@ -4,8 +4,7 @@
 // skills-content-guard.test.mjs proves the shared/skills side of that rule
 // (content there stays neutral); nothing proved the other side, so either
 // tenant could silently accumulate content that belonged in shared/. This
-// suite closes that direction: an in-scope unit under claude/, omp/ or pi/
-// must
+// suite closes that direction: an in-scope unit under claude/ or pi/ must
 // carry a justification, and shared/ must carry none.
 //
 // Scope is units that could PLAUSIBLY have lived in shared/. Manifests,
@@ -66,9 +65,6 @@ function codeUnits() {
 			out.push(`pi/extensions/${e.name}`);
 	for (const e of entries("pi/agents"))
 		if (e.isFile() && e.name.endsWith(".md")) out.push(`pi/agents/${e.name}`);
-	for (const e of entries("omp/extensions"))
-		if (e.isFile() && e.name.endsWith(".ts"))
-			out.push(`omp/extensions/${e.name}`);
 	return out;
 }
 
@@ -91,10 +87,7 @@ function reasonFrom(text) {
 }
 
 const units = codeUnits();
-check(
-	"found in-scope code units under claude/, pi/ and omp/",
-	units.length > 0,
-);
+check("found in-scope code units under claude/ and pi/", units.length > 0);
 
 for (const rel of units) {
 	const reason = reasonFrom(readFileSync(path.join(root, rel), "utf8"));
